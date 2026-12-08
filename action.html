@@ -3,43 +3,200 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>CET-6 Dorm Talk · 2D 横版动作 Demo</title>
-  <link rel="stylesheet" href="action.css">
+  <title>CET-6 Dorm Talk · 留学生公寓口语探索</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="stage">
-    <canvas id="actionCanvas" aria-label="宿舍横版场景，方向键移动，空格跳跃"></canvas>
+  <div class="game-shell" id="gameShell">
+    <canvas id="worldCanvas" aria-label="留学生公寓场景，可用 WASD 行走"></canvas>
 
     <div class="hud">
-      <div class="brand-card">
-        <span class="kicker">DORM 302 · CET-6 DORM TALK</span>
-        <h1>2D 横版动作</h1>
-        <p>原生 HTML / CSS / Canvas 实现 · 无游戏引擎</p>
-      </div>
-
-      <a class="mode-link" href="index.html">返回对话模式</a>
-
-      <div class="mission-card">
-        <span class="mission-dot"></span>
-        <span>目标：跳过纸箱，爬上书桌，走到门边看看</span>
-      </div>
-
-      <div class="controls-card" aria-hidden="true">
-        <span><kbd>←</kbd><kbd>→</kbd><em>/</em><kbd>A</kbd><kbd>D</kbd> 移动</span>
-        <span><kbd>Space</kbd><em>/</em><kbd>↑</kbd><em>/</em><kbd>W</kbd> 跳跃</span>
-        <span><kbd>R</kbd> 回到起点</span>
-      </div>
-
-      <div class="touch-controls" aria-hidden="true">
-        <div class="touch-move">
-          <button type="button" data-key="left" aria-label="向左移动">←</button>
-          <button type="button" data-key="right" aria-label="向右移动">→</button>
+      <div class="location-card">
+        <span class="loc-kicker">DORM 302 · 留学生公寓</span>
+        <div class="loc-row">
+          <strong id="chapterLabel">CH 01 · 初次见面</strong>
+          <span class="loc-dot" aria-hidden="true"></span>
         </div>
-        <button type="button" class="touch-jump" data-key="jump" aria-label="跳跃">跳</button>
+        <p class="goal" id="goalLabel">走近 Emma，开始今天的对话</p>
+      </div>
+
+      <div class="top-actions">
+        <span class="save-tag" id="saveTag" title="切换存档请回到首页">存档位 1</span>
+        <button class="ghost-btn" id="speakBtn" type="button" aria-pressed="true">朗读：开</button>
+        <button class="ghost-btn" id="settingsBtn" type="button">接口设置</button>
+        <button class="ghost-btn" id="restartBtn" type="button">重新开始</button>
+        <button class="ghost-btn" id="wordBookBtn" type="button">词汇本</button>
+        <a class="ghost-btn" href="index.html?play=1" title="同一个存档，切换到 2D 横版场景">2D 横版</a>
+        <a class="ghost-btn" href="index.html" title="切换存档只能在首页进行">首页 · 切换存档</a>
+      </div>
+
+      <div class="controls-hint" aria-hidden="true">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+        <span><kbd>E</kbd> 交互</span>
+        <span>点击地面寻路</span>
+      </div>
+
+      <button class="interact-prompt" id="interactPrompt" type="button" hidden>
+        <span class="key">E</span>
+        <span id="interactLabel">与 Emma 对话</span>
+      </button>
+
+      <div class="joystick" id="joystick" aria-hidden="true">
+        <div class="stick" id="stick"></div>
+      </div>
+    </div>
+
+    <div class="drawer-scrim" id="drawerScrim" aria-hidden="true"></div>
+
+    <section class="drawer" id="dialogueDrawer" aria-hidden="true" aria-label="与 Emma 的对话">
+      <div class="chat-head">
+        <div class="avatar">E</div>
+        <div class="who">
+          <strong>Emma</strong>
+          <span class="online"><i></i> 隔壁 302 · 室友</span>
+        </div>
+        <span class="engine-badge" id="engineBadge">本地引擎</span>
+        <button class="icon-btn close-drawer" id="closeDrawer" type="button" aria-label="收起对话">✕</button>
+      </div>
+
+      <div class="messages" id="messages" aria-live="polite"></div>
+
+      <div class="coach">
+        <div class="coach-hint">
+          <span class="hint-dot"></span>
+          <span id="coachHint">试着用上 <b>spacious</b><em>宽敞的</em></span>
+        </div>
+        <div class="word-row">
+          <span class="word-label">本轮六级词</span>
+          <div class="word-chips" id="wordChips">
+            <span class="word-empty">先和 Emma 聊两句…</span>
+          </div>
+        </div>
+      </div>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <button class="mic-btn" id="micBtn" type="button" aria-label="语音输入">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <rect x="9" y="3.5" width="6" height="11" rx="3" fill="currentColor"/>
+            <path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M12 17.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <input id="input" type="text" placeholder="用英文回一句…" aria-label="输入英文回复">
+        <button class="send-btn" type="submit" aria-label="发送">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M4 12 20 4l-8 16-2.4-6.4L4 12z" fill="currentColor"/>
+          </svg>
+        </button>
+      </form>
+
+      <div class="live-caption" id="liveCaption" hidden></div>
+      <div class="suggestions" id="suggestions"></div>
+    </section>
+  </div>
+
+  <div class="campus-overlay" id="campusOverlay" hidden>
+    <div class="campus-sky" aria-hidden="true">
+      <span class="campus-sun"></span>
+      <span class="campus-building b1"></span>
+      <span class="campus-building b2"></span>
+      <span class="campus-building b3"></span>
+      <span class="campus-road"></span>
+    </div>
+    <div class="campus-card">
+      <span class="campus-kicker">CAMPUS STREET</span>
+      <h2>校园街道</h2>
+      <p class="campus-sub">场景建设中，暂时还出不去。</p>
+      <div class="campus-tags">
+        <span>教学楼</span>
+        <span>便利店</span>
+        <span>公交站</span>
+      </div>
+      <p class="campus-note">下一步会开放校园街道，和更多同学练习六级口语。先回宿舍继续和 Emma 聊吧。</p>
+      <button class="primary-btn" id="campusReturn" type="button">返回宿舍</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-head">
+        <h2 id="settingsTitle">大模型接口</h2>
+        <button class="icon-btn" id="closeSettings" type="button" aria-label="关闭">✕</button>
+      </div>
+      <p class="modal-sub">默认使用内置本地对话引擎，无需联网。填写 OpenAI 兼容接口后，Emma 的回复将由大模型实时生成，失败时自动回退。</p>
+
+      <label class="switch-row">
+        <span>启用大模型对话</span>
+        <input type="checkbox" id="llmEnabled">
+        <i class="switch"></i>
+      </label>
+
+      <label class="field">
+        <span>Base URL</span>
+        <input id="llmBase" type="text" placeholder="https://api.openai.com/v1">
+      </label>
+      <label class="field">
+        <span>API Key</span>
+        <input id="llmKey" type="password" placeholder="sk-...">
+      </label>
+      <label class="field">
+        <span>模型</span>
+        <input id="llmModel" type="text" placeholder="gpt-4o-mini">
+      </label>
+
+      <p class="modal-note">浏览器直连接口需要服务端允许 CORS；若出现跨域错误，可用本地代理转发。密钥仅保存在本机 localStorage。</p>
+
+      <div class="modal-actions">
+        <button class="ghost-btn" id="resetLlm" type="button">恢复默认</button>
+        <button class="primary-btn" id="saveLlm" type="button">保存</button>
       </div>
     </div>
   </div>
 
-  <script src="js/action.js"></script>
+  <div class="modal-backdrop" id="wordBookModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wordBookTitle">
+      <div class="modal-head">
+        <h2 id="wordBookTitle">六级词汇本</h2>
+        <button class="icon-btn" id="closeWordBook" type="button" aria-label="关闭">✕</button>
+      </div>
+      <p class="modal-sub" id="wordBookSub">单词本跟随当前存档位，和对话、横版进度一起保存。</p>
+
+      <div class="wordbook-savebar" id="wordBookSaveBar">
+        <span class="wb-save-dot"></span>
+        <strong id="wordBookSaveName">存档位 1</strong>
+        <em>切换存档请回首页</em>
+      </div>
+
+      <div class="wordbook-modes" id="wordBookModes" role="group" aria-label="记忆方式">
+        <button class="wb-mode active" type="button" data-mode="none">全部显示</button>
+        <button class="wb-mode" type="button" data-mode="hide-en">遮英猜中</button>
+        <button class="wb-mode" type="button" data-mode="hide-zh">遮中猜英</button>
+      </div>
+
+      <div class="wordbook-stats">
+        <strong id="wordBookCount">0</strong>
+        <span id="wordBookCountLabel">存档位 1 · 已触发单词</span>
+      </div>
+
+      <p class="wordbook-hint" id="wordBookHint">遮英猜中：看中文想英文；遮中猜英：看英文想中文。点击卡片揭晓，点 × 删去不熟的词。</p>
+
+      <div class="wordbook-list" id="wordBookList"></div>
+
+      <div class="modal-actions">
+        <button class="ghost-btn" id="clearWordBook" type="button">清空本存档单词</button>
+        <button class="primary-btn" id="wordBookDone" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/save-store.js"></script>
+  <script src="js/cet6.js"></script>
+  <script src="js/dialogue.js"></script>
+  <script src="js/llm.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

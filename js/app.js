@@ -34,11 +34,24 @@
     resetLlm: $('resetLlm'),
     campusOverlay: $('campusOverlay'),
     campusReturn: $('campusReturn'),
+    wordBookBtn: $('wordBookBtn'),
+    wordBookModal: $('wordBookModal'),
+    closeWordBook: $('closeWordBook'),
+    wordBookCount: $('wordBookCount'),
+    wordBookCountLabel: $('wordBookCountLabel'),
+    wordBookSub: $('wordBookSub'),
+    wordBookSaveName: $('wordBookSaveName'),
+    wordBookModes: $('wordBookModes'),
+    wordBookList: $('wordBookList'),
+    clearWordBook: $('clearWordBook'),
+    wordBookDone: $('wordBookDone'),
+    saveTag: $('saveTag'),
     toast: $('toast')
   };
 
   const STORY = window.DORM.story;
   const CJK_RE = /[\u4e00-\u9fff]/;
+  const Store = window.DormStore;
 
   const state = {
     beatIndex: 0,
@@ -49,7 +62,11 @@
     history: [],
     started: false,
     drawerOpen: false,
-    pausedByModal: false
+    pausedByModal: false,
+    collected: {},
+    slot: 1,
+    record: null,
+    wordMode: 'none'
   };
 
   let game = null;
@@ -127,6 +144,121 @@
     scrollBottom();
   }
 
+  /* ---------- 词汇本：属于当前存档位，与 2D / 对话进度一起保存 ---------- */
+  let saveTimer = 0;
+
+  function scheduleSave() {
+    if (!Store || !state.record) return;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushRecord, 600);
+  }
+
+  function flushRecord() {
+    if (!Store || !state.record) return;
+    state.record.words = state.collected;
+    state.record.dialogue = {
+      beatIndex: state.beatIndex,
+      started: state.started,
+      turns: state.turns
+    };
+    Store.save(state.slot, state.record);
+  }
+
+  function persistCollectedWords() {
+    if (!state.record) return;
+    state.record.words = state.collected;
+    scheduleSave();
+  }
+
+  function collectWords(words) {
+    if (!words || !words.length) return;
+    let changed = false;
+    words.forEach(function (w) {
+      if (!w || !w.word) return;
+      const key = String(w.word).toLowerCase();
+      const existing = state.collected[key];
+      if (existing) {
+        existing.count += 1;
+        if (w.zh && !existing.zh) existing.zh = w.zh;
+      } else {
+        state.collected[key] = { word: w.word, zh: w.zh || '', count: 1 };
+      }
+      changed = true;
+    });
+    if (changed) {
+      persistCollectedWords();
+      if (els.wordBookModal && !els.wordBookModal.hidden) renderWordBook();
+    }
+  }
+
+  function sortedCollected() {
+    return Object.keys(state.collected)
+      .map(function (key) { return state.collected[key]; })
+      .sort(function (a, b) {
+        return (b.count - a.count) || a.word.localeCompare(b.word);
+      });
+  }
+
+  function removeCollectedWord(word) {
+    const key = String(word).toLowerCase();
+    const entry = state.collected[key];
+    if (!entry) return;
+    delete state.collected[key];
+    persistCollectedWords();
+    renderWordBook();
+    toast('已从存档位 ' + state.slot + ' 的单词本删去 ' + entry.word);
+  }
+
+  function renderWordBook() {
+    const list = sortedCollected();
+    els.wordBookCount.textContent = String(list.length);
+    els.wordBookCountLabel.textContent = '存档位 ' + state.slot + ' · 已触发单词';
+    els.wordBookSub.textContent = '单词本跟随当前存档位：与对话进度、横版位置一起写入同一个存档。';
+    if (els.wordBookSaveName) els.wordBookSaveName.textContent = '存档位 ' + state.slot;
+
+    Array.prototype.forEach.call(document.querySelectorAll('.wb-mode'), function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-mode') === state.wordMode);
+    });
+
+    if (!list.length) {
+      els.wordBookList.innerHTML = '<p class="wordbook-empty">存档位 ' + state.slot + ' 还没有触发任何六级词，和 Emma 用英文聊聊试试吧。</p>';
+      return;
+    }
+
+    const modeClass = state.wordMode === 'none' ? '' : ' ' + state.wordMode;
+    els.wordBookList.innerHTML = list.map(function (item) {
+      const word = window.CET6.escapeHtml(item.word);
+      const zh = window.CET6.escapeHtml(item.zh || '释义待补充');
+      return '<div class="wordbook-item' + modeClass + '" data-word="' + word + '" role="button" tabindex="0" aria-label="' + word + '，点击揭晓">' +
+        '<span class="wb-pair">' +
+          '<b class="wb-word">' + word + '</b>' +
+          '<em class="wb-zh">' + zh + '</em>' +
+          '<span class="wb-cover wb-cover-word">英文 · 点按揭晓</span>' +
+          '<span class="wb-cover wb-cover-zh">中文 · 点按揭晓</span>' +
+        '</span>' +
+        '<i class="wb-count">×' + item.count + '</i>' +
+        '<button class="wb-audio" type="button" aria-label="朗读 ' + word + '">' +
+          '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">' +
+            '<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>' +
+            '<path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+          '</svg>' +
+        '</button>' +
+        '<button class="wb-del" type="button" aria-label="删去 ' + word + '">×</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function openWordBook() {
+    renderWordBook();
+    els.wordBookModal.hidden = false;
+    game.setPaused(true);
+  }
+
+  function closeWordBook() {
+    els.wordBookModal.hidden = true;
+    game.setPaused(false);
+  }
+
   function showTyping(show) {
     let node = document.getElementById('typingRow');
     if (show) {
@@ -144,6 +276,7 @@
 
   function addMessage(role, text, extraWords) {
     const result = window.CET6.analyze(text, extraWords || []);
+    collectWords(result.words);
     const row = document.createElement('div');
     row.className = 'msg ' + role;
 
@@ -244,7 +377,7 @@
     if (!state.started) {
       state.started = true;
       game.setNpcHint(false);
-      enterBeat(0);
+      enterBeat(Math.min(state.beatIndex || 0, STORY.length - 1));
     } else {
       refreshCoach();
       scrollBottom();
@@ -275,6 +408,7 @@
     updateHUD();
     refreshCoach();
     appendChapterSeparator(beat);
+    scheduleSave();
     sayLines(beat.enter);
   }
 
@@ -301,6 +435,7 @@
     updateHUD();
     refreshCoach();
     appendChapterSeparator(beat);
+    scheduleSave();
     await sayLines(beat.enter);
     refreshCoach();
   }
@@ -563,6 +698,36 @@
     toast(window.LLM.isReady() ? '大模型已启用，Emma 的回复将由 AI 生成' : '已切换回本地对话引擎');
   }
 
+  /* ---------- 读取当前存档位：角色 / 单词本 / 对话进度同属一个存档 ---------- */
+  async function loadActiveSave() {
+    if (!Store) return;
+
+    state.slot = Store.activeSlot();
+    state.record = (await Store.loadSlot(state.slot)) || Store.emptyRecord('female');
+
+    if (game && typeof game.setGender === 'function' && state.record.gender) {
+      game.setGender(state.record.gender);
+    }
+
+    state.collected = state.record.words || {};
+
+    if (els.saveTag) {
+      els.saveTag.textContent = '存档位 ' + state.slot;
+      els.saveTag.title = '切换存档请回到首页';
+    }
+    if (els.wordBookSaveName) els.wordBookSaveName.textContent = '存档位 ' + state.slot;
+    if (els.wordBookCountLabel) els.wordBookCountLabel.textContent = '存档位 ' + state.slot + ' · 已触发单词';
+
+    const savedBeat = state.record.dialogue ? Number(state.record.dialogue.beatIndex) : 0;
+    if (Number.isFinite(savedBeat) && savedBeat > 0) {
+      state.beatIndex = Math.min(savedBeat, STORY.length - 1);
+      updateHUD();
+      refreshCoach();
+    }
+
+    if (els.wordBookModal && !els.wordBookModal.hidden) renderWordBook();
+  }
+
   /* ---------- 初始化 ---------- */
   function loadSpeakPreference() {
     try {
@@ -617,6 +782,57 @@
       if (event.target === els.settingsModal) closeSettings();
     });
 
+    els.wordBookBtn.addEventListener('click', openWordBook);
+    els.closeWordBook.addEventListener('click', closeWordBook);
+    els.wordBookDone.addEventListener('click', closeWordBook);
+    els.wordBookModal.addEventListener('click', function (event) {
+      if (event.target === els.wordBookModal) closeWordBook();
+    });
+    els.wordBookModes.addEventListener('click', function (event) {
+      const btn = event.target.closest('.wb-mode');
+      if (!btn) return;
+      const mode = btn.getAttribute('data-mode');
+      if (mode === state.wordMode) return;
+      state.wordMode = mode;
+      renderWordBook();
+    });
+    els.wordBookList.addEventListener('click', function (event) {
+      const item = event.target.closest('.wordbook-item');
+      if (!item) return;
+      const word = item.getAttribute('data-word');
+      if (event.target.closest('.wb-del')) {
+        removeCollectedWord(word);
+        return;
+      }
+      if (event.target.closest('.wb-audio')) {
+        speak(word, true);
+        return;
+      }
+      if (state.wordMode === 'none') {
+        speak(word, true);
+      } else {
+        item.classList.toggle('revealed');
+      }
+    });
+    els.wordBookList.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const item = event.target.closest('.wordbook-item');
+      if (!item || event.target !== item) return;
+      event.preventDefault();
+      if (state.wordMode === 'none') {
+        speak(item.getAttribute('data-word'), true);
+      } else {
+        item.classList.toggle('revealed');
+      }
+    });
+    els.clearWordBook.addEventListener('click', function () {
+      if (!window.confirm('清空存档位 ' + state.slot + ' 的单词本？对话进度和横版位置不受影响。')) return;
+      state.collected = {};
+      persistCollectedWords();
+      renderWordBook();
+      toast('存档位 ' + state.slot + ' 的单词本已清空');
+    });
+
     els.campusReturn.addEventListener('click', returnToDorm);
 
     els.wordChips.addEventListener('click', function (event) {
@@ -635,6 +851,10 @@
       if (event.key !== 'Escape') return;
       if (!els.settingsModal.hidden) {
         closeSettings();
+        return;
+      }
+      if (!els.wordBookModal.hidden) {
+        closeWordBook();
         return;
       }
       if (!els.campusOverlay.hidden) return;
@@ -672,6 +892,10 @@
       setInitialHUD();
       refreshCoach();
       setBusy(false);
+      if (state.record) {
+        state.record.dialogue = { beatIndex: 0, started: false, turns: 0 };
+        flushRecord();
+      }
       toast('已回到初始状态，走近 Emma 开始对话');
     });
   }
@@ -679,6 +903,7 @@
   function init() {
     window.LLM.load();
     loadSpeakPreference();
+    if (Store) Store.ensurePlayer();
 
     game = new window.DormGame(els.canvas, {
       onPrompt: onPrompt,
@@ -686,6 +911,7 @@
     });
     game.start();
     game.setNpcHint(true);
+    loadActiveSave();
 
     buildChapterInitial();
     refreshCoach();
@@ -715,6 +941,12 @@
   document.addEventListener('DOMContentLoaded', function () {
     bindEvents();
     setupRecognition();
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') flushRecord();
+    });
+    window.addEventListener('pagehide', flushRecord);
+
     init();
   });
 })();
