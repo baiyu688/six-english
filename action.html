@@ -167,20 +167,32 @@
         <em>切换存档请回首页</em>
       </div>
 
+      <div class="wordbook-views" id="wordBookViews" role="group" aria-label="词汇视图">
+        <button class="wb-view active" type="button" data-view="collected">已触发</button>
+        <button class="wb-view" type="button" data-view="all">全部词汇</button>
+      </div>
+
       <div class="wordbook-modes" id="wordBookModes" role="group" aria-label="记忆方式">
         <button class="wb-mode active" type="button" data-mode="none">全部显示</button>
         <button class="wb-mode" type="button" data-mode="hide-en">遮英猜中</button>
         <button class="wb-mode" type="button" data-mode="hide-zh">遮中猜英</button>
       </div>
 
-      <div class="wordbook-stats">
+      <div class="wordbook-stats" id="wordBookStats">
         <strong id="wordBookCount">0</strong>
         <span id="wordBookCountLabel">存档位 1 · 已触发单词</span>
+      </div>
+
+      <div class="wordbook-progress" id="wordBookProgress" hidden>
+        <div class="wordbook-progress-track"><i id="wordBookProgressBar"></i></div>
+        <span id="wordBookProgressText">已触发 0 / 共 0 词</span>
       </div>
 
       <p class="wordbook-hint" id="wordBookHint">遮英猜中：看中文想英文；遮中猜英：看英文想中文。点击卡片揭晓，点 × 删去不熟的词。</p>
 
       <div class="wordbook-list" id="wordBookList"></div>
+
+      <div class="wordbook-list" id="allWordList" hidden></div>
 
       <div class="modal-actions">
         <button class="ghost-btn" id="clearWordBook" type="button">清空本存档单词</button>
@@ -192,6 +204,9 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/save-store.js"></script>
+  <script src="js/wordbank-a.js"></script>
+  <script src="js/wordbank-b.js"></script>
+  <script src="js/wordbank-c.js"></script>
   <script src="js/cet6.js"></script>
   <script src="js/dialogue.js"></script>
   <script src="js/llm.js"></script>

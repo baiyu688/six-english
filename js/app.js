@@ -42,7 +42,14 @@
     wordBookSub: $('wordBookSub'),
     wordBookSaveName: $('wordBookSaveName'),
     wordBookModes: $('wordBookModes'),
+    wordBookViews: $('wordBookViews'),
+    wordBookStats: $('wordBookStats'),
+    wordBookProgress: $('wordBookProgress'),
+    wordBookProgressBar: $('wordBookProgressBar'),
+    wordBookProgressText: $('wordBookProgressText'),
+    allWordList: $('allWordList'),
     wordBookList: $('wordBookList'),
+    wordBookHint: $('wordBookHint'),
     clearWordBook: $('clearWordBook'),
     wordBookDone: $('wordBookDone'),
     saveTag: $('saveTag'),
@@ -66,7 +73,8 @@
     collected: {},
     slot: 1,
     record: null,
-    wordMode: 'none'
+    wordMode: 'none',
+    wordView: 'collected'
   };
 
   let game = null;
@@ -209,12 +217,38 @@
     toast('已从存档位 ' + state.slot + ' 的单词本删去 ' + entry.word);
   }
 
+  const AUDIO_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">' +
+    '<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>' +
+    '<path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+  '</svg>';
+
   function renderWordBook() {
+    const isAll = state.wordView === 'all';
+    els.wordBookSub.textContent = '单词本跟随当前存档位：与对话进度、横版位置一起写入同一个存档。';
+    if (els.wordBookSaveName) els.wordBookSaveName.textContent = '存档位 ' + state.slot;
+
+    Array.prototype.forEach.call(document.querySelectorAll('.wb-view'), function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-view') === state.wordView);
+    });
+
+    els.wordBookModes.hidden = isAll;
+    if (els.wordBookStats) els.wordBookStats.hidden = isAll;
+    els.wordBookProgress.hidden = !isAll;
+    els.wordBookList.hidden = isAll;
+    els.allWordList.hidden = !isAll;
+    if (els.clearWordBook) els.clearWordBook.hidden = isAll;
+
+    els.wordBookHint.textContent = isAll
+      ? '需要背诵的全部六级词汇都在这里（按字母排序）：绿色标记的词已在对话中触发过，点击喇叭听发音。'
+      : '遮英猜中：看中文想英文；遮中猜英：看英文想中文。点击卡片揭晓，点 × 删去不熟的词。';
+
+    if (isAll) renderAllWords(); else renderCollectedList();
+  }
+
+  function renderCollectedList() {
     const list = sortedCollected();
     els.wordBookCount.textContent = String(list.length);
     els.wordBookCountLabel.textContent = '存档位 ' + state.slot + ' · 已触发单词';
-    els.wordBookSub.textContent = '单词本跟随当前存档位：与对话进度、横版位置一起写入同一个存档。';
-    if (els.wordBookSaveName) els.wordBookSaveName.textContent = '存档位 ' + state.slot;
 
     Array.prototype.forEach.call(document.querySelectorAll('.wb-mode'), function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-mode') === state.wordMode);
@@ -237,13 +271,37 @@
           '<span class="wb-cover wb-cover-zh">中文 · 点按揭晓</span>' +
         '</span>' +
         '<i class="wb-count">×' + item.count + '</i>' +
-        '<button class="wb-audio" type="button" aria-label="朗读 ' + word + '">' +
-          '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">' +
-            '<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>' +
-            '<path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
-          '</svg>' +
-        '</button>' +
+        '<button class="wb-audio" type="button" aria-label="朗读 ' + word + '">' + AUDIO_SVG + '</button>' +
         '<button class="wb-del" type="button" aria-label="删去 ' + word + '">×</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  /* 全部六级词汇汇总：词库按字母排序，已触发的词绿色高亮并显示次数 */
+  function renderAllWords() {
+    const words = window.CET6.words;
+    const keys = Object.keys(words).sort(function (a, b) { return a.localeCompare(b); });
+    const hit = keys.filter(function (key) { return state.collected[key]; }).length;
+
+    els.wordBookProgressText.textContent = '已触发 ' + hit + ' / 共 ' + keys.length + ' 词';
+    els.wordBookProgressBar.style.width = keys.length ? ((hit / keys.length) * 100).toFixed(1) + '%' : '0%';
+
+    if (!keys.length) {
+      els.allWordList.innerHTML = '<p class="wordbook-empty">词库为空。</p>';
+      return;
+    }
+
+    els.allWordList.innerHTML = keys.map(function (key) {
+      const entry = state.collected[key];
+      const word = window.CET6.escapeHtml(key);
+      const zh = window.CET6.escapeHtml(words[key] || (entry && entry.zh) || '六级词汇');
+      return '<div class="wordbook-item all' + (entry ? ' hit' : '') + '" data-word="' + word + '">' +
+        '<span class="wb-pair">' +
+          '<b class="wb-word">' + word + '</b>' +
+          '<em class="wb-zh">' + zh + '</em>' +
+        '</span>' +
+        (entry ? '<i class="wb-count">×' + entry.count + '</i>' : '') +
+        '<button class="wb-audio" type="button" aria-label="朗读 ' + word + '">' + AUDIO_SVG + '</button>' +
       '</div>';
     }).join('');
   }
@@ -795,6 +853,19 @@
       if (mode === state.wordMode) return;
       state.wordMode = mode;
       renderWordBook();
+    });
+    els.wordBookViews.addEventListener('click', function (event) {
+      const btn = event.target.closest('.wb-view');
+      if (!btn) return;
+      const view = btn.getAttribute('data-view');
+      if (view === state.wordView) return;
+      state.wordView = view;
+      renderWordBook();
+    });
+    els.allWordList.addEventListener('click', function (event) {
+      const item = event.target.closest('.wordbook-item');
+      if (!item) return;
+      speak(item.getAttribute('data-word'), true);
     });
     els.wordBookList.addEventListener('click', function (event) {
       const item = event.target.closest('.wordbook-item');

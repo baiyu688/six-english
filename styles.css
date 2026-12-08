@@ -1358,6 +1358,82 @@ a.ghost-btn {
   text-align: center;
 }
 
+/* 已触发 / 全部词汇 视图切换 */
+.wordbook-views {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.wb-view {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #e6d8c3;
+  background: #fffaf0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a7a66;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.wb-view:hover { color: #6d5c48; }
+
+.wb-view.active {
+  border-color: #b05f42;
+  background: #fbf1ea;
+  color: #a2532f;
+}
+
+/* 全部词汇 · 背诵进度条 */
+.wordbook-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.wordbook-progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 99px;
+  background: #efe4d2;
+  overflow: hidden;
+}
+
+.wordbook-progress-track i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #cc8160, #a2532f);
+  transition: width .3s ease;
+}
+
+.wordbook-progress span {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #8a7a66;
+  white-space: nowrap;
+}
+
+/* 全部词汇视图中的已触发高亮 */
+.wordbook-item.hit {
+  border-color: #cfdcc9;
+  background: #f2f8f0;
+}
+
+.wordbook-item.hit .wb-count {
+  color: #7d9f7c;
+}
+
+.wordbook-item.all .wb-word {
+  font-weight: 600;
+}
+
 @keyframes modalIn {
   from { opacity: 0; transform: translateY(10px) scale(.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
