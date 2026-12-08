@@ -6,6 +6,28 @@
     return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   }
 
+  /* 与横版动作页 js/action.js 的 PALETTES 保持一致 */
+  const PALETTES = {
+    female: {
+      hoodie: '#8fa99a',
+      hoodieDark: '#7b9585',
+      jeans: '#5e7280',
+      shoe: '#39434c',
+      skin: '#f1c7a5',
+      hair: '#5b4436',
+      style: 'long'
+    },
+    male: {
+      hoodie: '#7d99b5',
+      hoodieDark: '#6a869f',
+      jeans: '#4f6577',
+      shoe: '#39434c',
+      skin: '#f0c6a4',
+      hair: '#3c352d',
+      style: 'short'
+    }
+  };
+
   class DormGame {
     constructor(canvas, handlers) {
       this.canvas = canvas;
@@ -19,15 +41,8 @@
         facing: 'up',
         walk: 0,
         moving: false,
-        palette: {
-          hoodie: '#7d99b5',
-          hoodieDark: '#6a869f',
-          jeans: '#4f6577',
-          shoe: '#39434c',
-          skin: '#f0c6a4',
-          hair: '#3c352d',
-          bun: false
-        }
+        gender: 'male',
+        palette: PALETTES.male
       };
       this.emma = {
         x: W.EMMA.x,
@@ -208,6 +223,13 @@
 
     setNpcHint(show) {
       this.npcHint = !!show;
+    }
+
+    /* 读取横版开始页选择的性别，保证两个页面人物一致 */
+    setGender(gender) {
+      if (gender !== 'female' && gender !== 'male') return;
+      this.player.gender = gender;
+      this.player.palette = PALETTES[gender];
     }
 
     emitPrompt(target) {
@@ -651,6 +673,13 @@
       rr(ctx, 1, -5 - liftR, 11, 5, 3);
       ctx.fill();
 
+      // 长发后层（女生）
+      if (p.style === 'long') {
+        ctx.fillStyle = p.hair;
+        rr(ctx, -20, -96, 40, 62, 18);
+        ctx.fill();
+      }
+
       // 身体
       ctx.fillStyle = p.hoodie;
       rr(ctx, -17, -64, 34, 36, 13);
@@ -698,6 +727,12 @@
         ctx.fill();
         ctx.beginPath();
         ctx.ellipse(side ? 10 : 0, -88, 11, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (p.style === 'long') {
+        rr(ctx, -22, -92, 7, 40, 3.5);
+        ctx.fill();
+        rr(ctx, 15, -92, 7, 40, 3.5);
         ctx.fill();
       }
       if (p.bun) {

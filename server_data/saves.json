@@ -1,0 +1,20 @@
+{
+  "9d1487e9-b191-4cf2-83b4-057aab6c53de": {
+    "gender": "male",
+    "x": 620.0,
+    "y": 594.0,
+    "scene": "dorm",
+    "version": 1,
+    "savedAt": "2026-12-08T07:53:23+00:00",
+    "updatedAt": 1796716403.2393582
+  },
+  "9fe83cad-a67f-49e7-bda4-1a202db04ac0": {
+    "gender": "female",
+    "x": 620.0,
+    "y": 594.0,
+    "scene": "dorm",
+    "version": 1,
+    "savedAt": "2026-12-08T08:04:57+00:00",
+    "updatedAt": 1796717097.4329996
+  }
+}

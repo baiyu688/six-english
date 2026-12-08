@@ -28,6 +28,27 @@
     { id: 'fridge', x: 2180, y: 560, w: 124, h: 130 }
   ];
 
+  const PALETTES = {
+    female: {
+      hoodie: '#8fa99a',
+      hoodieDark: '#7b9585',
+      jeans: '#5e7280',
+      shoe: '#39434c',
+      skin: '#f1c7a5',
+      hair: '#5b4436',
+      style: 'long'
+    },
+    male: {
+      hoodie: '#7d99b5',
+      hoodieDark: '#6a869f',
+      jeans: '#4f6577',
+      shoe: '#39434c',
+      skin: '#f0c6a4',
+      hair: '#3c352d',
+      style: 'short'
+    }
+  };
+
   const player = {
     x: SPAWN.x,
     y: SPAWN.y,
@@ -43,7 +64,9 @@
     jumpCut: false,
     squash: 0,
     runDust: 0,
-    animTime: 0
+    animTime: 0,
+    gender: 'male',
+    palette: PALETTES.male
   };
 
   const input = { left: false, right: false, jump: false };
@@ -57,6 +80,7 @@
   let time = 0;
   let lastTime = 0;
   let accumulator = 0;
+  let paused = false;
 
   /* ---------- 工具 ---------- */
   function rr(x, y, w, h, r) {
@@ -142,6 +166,7 @@
   const JUMP_KEYS = ['Space', 'ArrowUp', 'KeyW'];
 
   function pressKey(code) {
+    if (paused) return;
     if (LEFT_KEYS.indexOf(code) !== -1) input.left = true;
     else if (RIGHT_KEYS.indexOf(code) !== -1) input.right = true;
     else if (JUMP_KEYS.indexOf(code) !== -1) {
@@ -191,6 +216,7 @@
 
       function down(event) {
         event.preventDefault();
+        if (paused) return;
         button.classList.add('active');
         if (key === 'left') input.left = true;
         else if (key === 'right') input.right = true;
@@ -230,6 +256,73 @@
     player.jumpCut = false;
     player.squash = 0;
     particles.length = 0;
+    snapCamera();
+  }
+
+  /* ---------- 外部状态接口 ---------- */
+  function setGender(gender) {
+    if (gender !== 'female' && gender !== 'male') return;
+    player.gender = gender;
+    player.palette = PALETTES[gender];
+  }
+
+  function setPaused(value) {
+    paused = !!value;
+    if (paused) {
+      input.left = false;
+      input.right = false;
+      input.jump = false;
+      player.jumpBuffer = 0;
+      document.querySelectorAll('.touch-controls button').forEach(function (b) {
+        b.classList.remove('active');
+      });
+    }
+  }
+
+  function isPaused() {
+    return paused;
+  }
+
+  function getState() {
+    return {
+      gender: player.gender,
+      x: Math.round(player.x),
+      y: Math.round(player.y),
+      scene: 'dorm'
+    };
+  }
+
+  function applyState(state) {
+    if (!state) return;
+    setGender(state.gender);
+
+    let x = Number(state.x);
+    let y = Number(state.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      x = SPAWN.x;
+      y = SPAWN.y;
+    }
+
+    player.x = clamp(x, 24, 2776 - player.w);
+    player.y = clamp(y, 0, WORLD.floorY - player.h);
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = false;
+    player.jumpBuffer = 0;
+    player.coyote = 0;
+    player.jumpCut = false;
+    player.squash = 0;
+    player.facing = 1;
+
+    for (let i = 0; i < SOLIDS.length; i++) {
+      const s = SOLIDS[i];
+      if (s.id !== 'floor' && aabb(player, s)) {
+        player.x = SPAWN.x;
+        player.y = SPAWN.y;
+        break;
+      }
+    }
+
     snapCamera();
   }
 
@@ -953,6 +1046,7 @@
   }
 
   function drawPlayer() {
+    const p = player.palette;
     const feetX = player.x + player.w / 2;
     const feetY = player.y + player.h;
     const surface = surfaceBelow();
@@ -981,7 +1075,7 @@
 
     // 腿
     const legLift = airborne ? 8 : 0;
-    ctx.fillStyle = '#4f6577';
+    ctx.fillStyle = p.jeans;
     ctx.save();
     ctx.translate(-8, -34);
     ctx.rotate(swing * 0.22);
@@ -996,21 +1090,27 @@
     ctx.restore();
 
     // 鞋
-    ctx.fillStyle = '#39434c';
     ctx.save();
     ctx.translate(-10 + swing * 4, -5);
-    fillRR(0, 0, 18, 8, 4, '#39434c');
+    fillRR(0, 0, 18, 8, 4, p.shoe);
     ctx.restore();
     ctx.save();
     ctx.translate(3 - swing * 4, -5);
-    fillRR(0, 0, 18, 8, 4, '#39434c');
+    fillRR(0, 0, 18, 8, 4, p.shoe);
     ctx.restore();
 
+    // 长发后层
+    if (p.style === 'long') {
+      ctx.fillStyle = p.hair;
+      rr(-23, -94, 46, 66, 20);
+      ctx.fill();
+    }
+
     // 身体
-    ctx.fillStyle = '#7d99b5';
+    ctx.fillStyle = p.hoodie;
     rr(-19, -68, 38, 40, 14);
     ctx.fill();
-    ctx.fillStyle = '#6a869f';
+    ctx.fillStyle = p.hoodieDark;
     rr(-11, -46, 22, 13, 6);
     ctx.fill();
 
@@ -1019,34 +1119,50 @@
     ctx.save();
     ctx.translate(-21, -62);
     ctx.rotate(-armSwing);
-    fillRR(-5, 0, 9, 30, 4, '#6a869f');
+    fillRR(-5, 0, 9, 30, 4, p.hoodieDark);
     ctx.restore();
     ctx.save();
     ctx.translate(18, -62);
     ctx.rotate(armSwing);
-    fillRR(-4, 0, 9, 30, 4, '#6a869f');
+    fillRR(-4, 0, 9, 30, 4, p.hoodieDark);
     ctx.restore();
 
     // 手
-    circle(-19, -32 + (airborne ? -8 : swing * 5), 4, '#f0c6a4');
+    circle(-19, -32 + (airborne ? -8 : swing * 5), 4, p.skin);
 
     // 头
-    ctx.fillStyle = '#f0c6a4';
+    ctx.fillStyle = p.skin;
     ctx.fillRect(-5, -74, 10, 8);
-    circle(0, -88, 16, '#f0c6a4');
+    circle(0, -88, 16, p.skin);
 
     // 头发
-    ctx.fillStyle = '#3c352d';
-    ctx.beginPath();
-    ctx.arc(0, -89, 16.5, Math.PI * 1.02, Math.PI * 2.02);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(6, -97, 12, 7, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(-12, -86, 4, 10, 0.2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = p.hair;
+    if (p.style === 'long') {
+      ctx.beginPath();
+      ctx.arc(0, -89, 16.5, Math.PI * 1.02, Math.PI * 2.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(5, -97, 13, 7, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      rr(-20, -90, 7, 38, 3.5);
+      ctx.fill();
+      ctx.beginPath();
+      rr(13, -90, 7, 38, 3.5);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, -89, 16.5, Math.PI * 1.02, Math.PI * 2.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(6, -97, 12, 7, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-12, -86, 4, 10, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 脸
     ctx.fillStyle = '#3a322c';
@@ -1139,15 +1255,19 @@
     lastTime = now;
     time += dt;
 
-    accumulator += dt;
-    let guard = 0;
-    while (accumulator >= STEP && guard < 8) {
-      update(STEP);
-      accumulator -= STEP;
-      guard++;
+    if (!paused) {
+      accumulator += dt;
+      let guard = 0;
+      while (accumulator >= STEP && guard < 8) {
+        update(STEP);
+        accumulator -= STEP;
+        guard++;
+      }
+      updateParticles(dt);
+    } else {
+      accumulator = 0;
     }
 
-    updateParticles(dt);
     updateCamera(dt);
     render();
     requestAnimationFrame(frame);
@@ -1175,7 +1295,13 @@
     input: input,
     solids: SOLIDS,
     reset: reset,
-    world: WORLD
+    world: WORLD,
+    spawn: SPAWN,
+    setPaused: setPaused,
+    isPaused: isPaused,
+    setGender: setGender,
+    getState: getState,
+    applyState: applyState
   };
 
   if (document.readyState === 'loading') {

@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""CET-6 Dorm Talk 本地后端
+- 静态文件服务（项目根目录）
+- 存档 API：GET /api/save?id=... / POST /api/save / DELETE /api/save?id=...
+- 存档落盘到 server_data/saves.json，无需第三方依赖
+"""
+
+import json
+import os
+import re
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(ROOT, "server_data")
+SAVE_FILE = os.path.join(DATA_DIR, "saves.json")
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+LOCK = threading.Lock()
+
+
+def load_store():
+    try:
+        with open(SAVE_FILE, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+            return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_store(store):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = SAVE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(store, handle, ensure_ascii=False, indent=2)
+    os.replace(tmp, SAVE_FILE)
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+MAX_WORDS = 400
+
+
+def clamp_number(value, low, high, default):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return float(default)
+    if number != number or number in (float("inf"), float("-inf")):
+        return float(default)
+    return max(low, min(high, number))
+
+
+def sanitize_words(raw):
+    """只保留 {key: {word, zh, count}} 结构，限制体积，防止存档被写爆。"""
+    if not isinstance(raw, dict):
+        return None
+    result = {}
+    for index, (key, item) in enumerate(raw.items()):
+        if index >= MAX_WORDS:
+            break
+        if not isinstance(item, dict):
+            continue
+        word = str(item.get("word") or "").strip()[:60]
+        if not word:
+            continue
+        zh = str(item.get("zh") or "").strip()[:80]
+        try:
+            count = int(item.get("count") or 1)
+        except (TypeError, ValueError):
+            count = 1
+        count = max(1, min(9999, count))
+        result[str(key)[:60].lower()] = {"word": word, "zh": zh, "count": count}
+    return result
+
+
+def sanitize_record(payload, previous):
+    """payload 允许只带部分字段，缺失的部分沿用 previous（服务端合并）。"""
+    prev = previous if isinstance(previous, dict) else {}
+
+    gender = payload.get("gender", prev.get("gender"))
+    if gender not in ("male", "female"):
+        raise ValueError("invalid gender")
+
+    action = payload.get("action") if isinstance(payload.get("action"), dict) else {}
+
+    raw_x = action.get("x", payload.get("x", prev.get("x", 620)))
+    raw_y = action.get("y", payload.get("y", prev.get("y", 594)))
+    x = clamp_number(raw_x, 0.0, 2800.0, 620.0)
+    y = clamp_number(raw_y, 0.0, 820.0, 594.0)
+
+    if isinstance(payload.get("dialogue"), dict):
+        dialogue = payload["dialogue"]
+    elif isinstance(prev.get("dialogue"), dict):
+        dialogue = prev["dialogue"]
+    else:
+        dialogue = {}
+
+    try:
+        beat_index = int(dialogue.get("beatIndex") or 0)
+    except (TypeError, ValueError):
+        beat_index = 0
+    beat_index = max(0, min(99, beat_index))
+
+    try:
+        turns = int(dialogue.get("turns") or 0)
+    except (TypeError, ValueError):
+        turns = 0
+    turns = max(0, min(9999, turns))
+
+    if "words" in payload:
+        words = sanitize_words(payload.get("words")) or {}
+    else:
+        words = sanitize_words(prev.get("words")) or {}
+
+    created_at = payload.get("createdAt") or prev.get("createdAt") or utc_now()
+
+    return {
+        "version": 2,
+        "gender": gender,
+        "x": round(x, 2),
+        "y": round(y, 2),
+        "scene": "dorm",
+        "action": {"x": round(x, 2), "y": round(y, 2), "scene": "dorm"},
+        "dialogue": {
+            "beatIndex": beat_index,
+            "started": bool(dialogue.get("started")),
+            "turns": turns,
+        },
+        "words": words,
+        "createdAt": created_at,
+        "savedAt": utc_now(),
+        "updatedAt": time.time(),
+    }
+
+
+class SaveHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=ROOT, **kwargs)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        super().end_headers()
+
+    def send_json(self, status, payload):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.end_headers()
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/health":
+            self.send_json(200, {"ok": True, "time": utc_now()})
+            return
+        if parsed.path == "/api/save":
+            query = parse_qs(parsed.query)
+            player_id = (query.get("id") or [""])[0]
+            if not ID_RE.match(player_id):
+                self.send_json(400, {"ok": False, "error": "invalid id"})
+                return
+            with LOCK:
+                store = load_store()
+                record = store.get(player_id)
+            self.send_json(200, {"ok": True, "save": record})
+            return
+        super().do_GET()
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/save":
+            self.send_json(404, {"ok": False, "error": "not found"})
+            return
+
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > 262144:
+            self.send_json(400, {"ok": False, "error": "invalid body"})
+            return
+
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            self.send_json(400, {"ok": False, "error": "invalid json"})
+            return
+
+        player_id = str(payload.get("id") or "")
+        if not ID_RE.match(player_id):
+            self.send_json(400, {"ok": False, "error": "invalid id"})
+            return
+
+        save = payload.get("save")
+        if not isinstance(save, dict):
+            self.send_json(400, {"ok": False, "error": "missing save"})
+            return
+
+        with LOCK:
+            store = load_store()
+            previous = store.get(player_id)
+            try:
+                record = sanitize_record(save, previous)
+            except ValueError as exc:
+                self.send_json(400, {"ok": False, "error": str(exc)})
+                return
+
+            store[player_id] = record
+            # 只保留最近的 300 个存档，避免文件无限增长
+            if len(store) > 300:
+                ordered = sorted(
+                    store.items(),
+                    key=lambda item: item[1].get("updatedAt", 0),
+                    reverse=True,
+                )
+                store = dict(ordered[:300])
+            write_store(store)
+
+        self.send_json(200, {"ok": True, "save": record})
+
+    def do_DELETE(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/save":
+            self.send_json(404, {"ok": False, "error": "not found"})
+            return
+
+        query = parse_qs(parsed.query)
+        player_id = (query.get("id") or [""])[0]
+        if not ID_RE.match(player_id):
+            self.send_json(400, {"ok": False, "error": "invalid id"})
+            return
+
+        with LOCK:
+            store = load_store()
+            existed = player_id in store
+            if existed:
+                del store[player_id]
+                write_store(store)
+
+        self.send_json(200, {"ok": True, "deleted": existed})
+
+    def log_message(self, fmt, *args):
+        sys.stdout.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
+        sys.stdout.flush()
+
+
+def main():
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    server = ThreadingHTTPServer(("0.0.0.0", port), SaveHandler)
+    print("CET-6 Dorm Talk server running:")
+    print("  http://localhost:%d/" % port)
+    print("  http://localhost:%d/action.html" % port)
+    print("  save file: %s" % SAVE_FILE)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nserver stopped")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
