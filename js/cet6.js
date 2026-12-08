@@ -2,7 +2,7 @@
  * 词表聚焦"留学生宿舍日常"高频六级词汇，供高亮、释义与口语提示复用。
  */
 (function () {
-  const WORDS = {
+  const CORE_WORDS = {
     abundant: '丰富的；充足的',
     accommodate: '容纳；使适应',
     accommodating: '乐于助人的；随和的',
@@ -184,6 +184,13 @@
     workload: '工作量',
     yield: '让步；产量'
   };
+
+  /* 完整词库 = 分片数据（wordbank-a/b/c.js）+ 场景核心词（重复词条以核心释义为准） */
+  const WORDS = Object.assign(
+    {},
+    ...(window.CET6_BANK_PART || []),
+    CORE_WORDS
+  );
 
   const formToBase = new Map();
 
