@@ -71,8 +71,11 @@
       this.nearTarget = null;
       this.mode = 'explore';
       this.paused = false;
-      this.doorAngle = 0;
-      this.doorAnim = null;
+      this.doors = {};
+      W.DOORS.forEach((door) => {
+        this.doors[door.id] = { angle: 0, open: false, busy: false, anim: null };
+      });
+      this.room = null;
       this.npcHint = true;
       this.lastTime = 0;
       this.time = 0;
@@ -97,7 +100,7 @@
       this.viewW = Math.max(1, rect.width);
       this.viewH = Math.max(1, rect.height);
       this.dpr = Math.min(2, window.devicePixelRatio || 1);
-      this.zoom = Math.max(0.7, Math.min(0.95, this.viewW / 2200));
+      this.zoom = Math.max(0.7, Math.min(0.95, this.viewW / W.W));
       this.canvas.width = Math.round(this.viewW * this.dpr);
       this.canvas.height = Math.round(this.viewH * this.dpr);
       this.clampCamera();
@@ -274,6 +277,11 @@
       this.marker = null;
       this.snapCamera();
       this.updateNearTarget();
+      this.updateRoom();
+    }
+
+    teleportTo(x, y) {
+      this.teleport(x, y);
     }
 
     teleportSpawn() {
@@ -281,7 +289,7 @@
     }
 
     teleportDoor() {
-      this.teleport(W.DOOR_SPAWN.x, W.DOOR_SPAWN.y);
+      this.teleport(W.ENTRANCE_SPAWN.x, W.ENTRANCE_SPAWN.y);
     }
 
     setJoystick(x, y) {
@@ -297,8 +305,29 @@
         const o = W.OBSTACLES[i];
         if (x + 20 > o.x && x - 20 < o.x + o.w && y + 16 > o.y && y - 16 < o.y + o.h) return false;
       }
+      for (let i = 0; i < W.DOORS.length; i++) {
+        if (this.doorBlocks(W.DOORS[i], x, y)) return false;
+      }
       if (Math.hypot(x - this.emma.x, y - this.emma.y) < 68) return false;
       return true;
+    }
+
+    doorBlocks(door, x, y) {
+      const st = this.doors[door.id];
+      if (!st || st.open || st.angle > 15) return false;
+      if (door.axis === 'v') {
+        return x + 20 > door.planeX - 9 && x - 20 < door.planeX + 9 &&
+          y + 16 > door.gap.a && y - 16 < door.gap.b;
+      }
+      return y + 16 > door.planeY - 9 && y - 16 < door.planeY + 9 &&
+        x + 20 > door.gap.a && x - 20 < door.gap.b;
+    }
+
+    updateRoom() {
+      const room = W.roomAt(this.player.x, this.player.y);
+      if (!room || room.id === this.room) return;
+      this.room = room.id;
+      if (this.handlers.onRoom) this.handlers.onRoom(room);
     }
 
     moveWithCollision(dx, dy) {
@@ -320,16 +349,7 @@
         this.player.moving = false;
       }
 
-      if (this.doorAnim) {
-        this.doorAnim.t += dt;
-        const p = Math.min(1, this.doorAnim.t / this.doorAnim.dur);
-        this.doorAngle = this.doorAnim.from + (this.doorAnim.to - this.doorAnim.from) * easeInOut(p);
-        if (p >= 1) {
-          const cb = this.doorAnim.cb;
-          this.doorAnim = null;
-          if (cb) cb();
-        }
-      }
+      this.updateDoors(dt);
 
       if (this.mode === 'dialog') {
         const dx = this.emma.x - this.player.x;
@@ -346,6 +366,108 @@
 
       this.updateCamera(dt);
       if (this.mode === 'explore' && !this.paused) this.updateNearTarget();
+      this.updateRoom();
+    }
+
+    /* ---------- 门：多扇门独立开关 / 敲门 ---------- */
+    findDoor(id) {
+      for (let i = 0; i < W.DOORS.length; i++) {
+        if (W.DOORS[i].id === id) return W.DOORS[i];
+      }
+      return null;
+    }
+
+    updateDoors(dt) {
+      for (let i = 0; i < W.DOORS.length; i++) {
+        const door = W.DOORS[i];
+        const st = this.doors[door.id];
+        if (!st) continue;
+
+        if (st.anim) {
+          const anim = st.anim;
+          anim.t += dt;
+          const p = Math.min(1, anim.t / anim.dur);
+
+          if (anim.type === 'knock') {
+            st.angle = p < 0.8 ? Math.sin(anim.t * 36) * 4 : 0;
+            if (p >= 1) {
+              st.anim = null;
+              st.angle = 0;
+              if (anim.next) anim.next();
+            }
+            continue;
+          }
+
+          st.angle = anim.from + (anim.to - anim.from) * easeInOut(p);
+          if (p >= 1) {
+            st.anim = null;
+            if (anim.type === 'open') {
+              st.open = true;
+              st.busy = false;
+              this.setMode('explore');
+              if (anim.cb) anim.cb();
+            } else {
+              st.angle = 0;
+              st.open = false;
+              if (this.mode === 'explore') this.updateNearTarget();
+            }
+          }
+          continue;
+        }
+
+        if (st.angle > 0 && !st.busy) {
+          const d = Math.hypot(this.player.x - door.center.x, this.player.y - door.center.y);
+          if (d > 240) {
+            st.anim = { type: 'close', t: 0, dur: 0.35, from: st.angle, to: 0 };
+          }
+        }
+      }
+    }
+
+    openDoor(id, cb) {
+      const door = this.findDoor(id);
+      const st = door ? this.doors[id] : null;
+      if (!door || !st || st.busy || st.anim) return;
+      if (st.open) {
+        if (cb) cb();
+        return;
+      }
+      st.busy = true;
+      this.setMode('transition');
+      st.anim = { type: 'open', t: 0, dur: 0.5, from: st.angle, to: 95, cb: cb };
+    }
+
+    knockDoor(id, cb) {
+      const door = this.findDoor(id);
+      const st = door ? this.doors[id] : null;
+      if (!door || !st || st.busy || st.anim) return;
+      st.busy = true;
+      this.setMode('transition');
+      st.anim = {
+        type: 'knock', t: 0, dur: 0.9, next: () => {
+          st.anim = {
+            type: 'open', t: 0, dur: 0.5, from: 0, to: 95, cb: () => {
+              st.open = true;
+              st.busy = false;
+              if (door.insidePoint) this.teleport(door.insidePoint.x, door.insidePoint.y);
+              if (cb) cb();
+            }
+          };
+        }
+      };
+    }
+
+    closeDoorById(id) {
+      const st = this.doors[id];
+      if (!st) return;
+      st.angle = 0;
+      st.open = false;
+      st.busy = false;
+      st.anim = null;
+    }
+
+    closeAllDoors() {
+      Object.keys(this.doors).forEach((id) => this.closeDoorById(id));
     }
 
     updatePlayer(dt) {
@@ -434,16 +556,20 @@
           x: this.emma.x,
           y: this.emma.y,
           radius: 140
-        },
-        {
-          type: 'door',
-          id: 'door',
-          label: '开门',
-          x: 2025,
-          y: 870,
-          radius: 135
         }
       ];
+      W.DOORS.forEach((door) => {
+        const st = this.doors[door.id];
+        list.push({
+          type: 'door',
+          id: door.id,
+          label: st && st.open ? '关上房门' : door.label,
+          x: door.center.x,
+          y: door.center.y,
+          radius: 118,
+          door: door
+        });
+      });
       W.PROPS.forEach(function (p) {
         list.push({
           type: 'prop',
@@ -471,9 +597,15 @@
         }
       }
 
-      const changed = (best && best.id) !== (this.nearTarget && this.nearTarget.id);
+      const changed = (best && best.id) !== (this.nearTarget && this.nearTarget.id) ||
+        (best && best.label) !== (this.nearTarget && this.nearTarget.label);
       this.nearTarget = best;
       if (changed) this.emitPrompt(best);
+    }
+
+    isDoorOpen(id) {
+      const st = this.doors[id];
+      return !!(st && st.open);
     }
 
     triggerInteract() {
@@ -493,8 +625,11 @@
       if (Math.hypot(wx - this.emma.x, wy - this.emma.y) < 52) {
         return this.getTargetById('emma');
       }
-      if (wx > 2060 && wy > 748 && wy < 992) {
-        return this.getTargetById('door');
+      for (let i = 0; i < W.DOORS.length; i++) {
+        const door = W.DOORS[i];
+        if (Math.hypot(wx - door.center.x, wy - door.center.y) < 92) {
+          return this.getTargetById(door.id);
+        }
       }
       for (let i = 0; i < W.PROPS.length; i++) {
         const p = W.PROPS[i];
@@ -521,9 +656,22 @@
           }
         }
         return { x: this.player.x, y: this.player.y };
-      } else if (target.type === 'door') {
-        ax = 1995;
-        ay = 870;
+      } else if (target.type === 'door' && target.door) {
+        const approaches = target.door.approaches || [];
+        let best = null;
+        let bestD = Infinity;
+        for (let i = 0; i < approaches.length; i++) {
+          const p = approaches[i];
+          if (!W.isWalkable(p.x, p.y)) continue;
+          const d = Math.hypot(this.player.x - p.x, this.player.y - p.y);
+          if (d < bestD) {
+            bestD = d;
+            best = p;
+          }
+        }
+        if (best) return { x: best.x, y: best.y };
+        ax = target.x;
+        ay = target.y + 70;
       } else {
         const prop = target.prop;
         const dx = this.player.x - target.x;
@@ -575,17 +723,6 @@
       }
     }
 
-    /* ---------- 门 ---------- */
-    playDoorOpen(cb) {
-      this.setMode('transition');
-      this.doorAnim = { t: 0, dur: 0.55, from: 0, to: 92, cb: cb };
-    }
-
-    closeDoor() {
-      this.doorAngle = 0;
-      this.doorAnim = null;
-    }
-
     /* ---------- 绘制 ---------- */
     loop(now) {
       if (!this.lastTime) this.lastTime = now;
@@ -620,7 +757,9 @@
       }
       items.push({ y: this.emma.y, draw: () => this.drawCharacter(ctx, this.emma, false) });
       items.push({ y: this.player.y, draw: () => this.drawCharacter(ctx, this.player, true) });
-      items.push({ y: 966, draw: () => this.drawDoor(ctx) });
+      W.DOORS.forEach((door) => {
+        items.push({ y: door.hinge.y, draw: () => this.drawDoorPanel(ctx, door) });
+      });
       items.sort(function (a, b) { return a.y - b.y; });
       items.forEach(function (item) { item.draw(); });
 
@@ -834,37 +973,61 @@
       ctx.restore();
     }
 
-    drawDoor(ctx) {
-      const hingeX = 2128;
-      const hingeY = 790;
-      const len = 170;
-      const thick = 15;
+    drawDoorPanel(ctx, door) {
+      const st = this.doors[door.id];
+      if (!st) return;
+      const rad = (st.angle * Math.PI) / 180 * (door.openSign || 1);
+      const thick = 14;
 
       ctx.save();
-      ctx.translate(hingeX, hingeY);
-      ctx.rotate((this.doorAngle * Math.PI) / 180);
+      ctx.translate(door.hinge.x, door.hinge.y);
+      ctx.rotate(rad);
 
-      ctx.globalAlpha = 0.18;
+      ctx.globalAlpha = 0.16;
       ctx.fillStyle = '#2c1d10';
-      ctx.beginPath();
-      ctx.ellipse(0, len / 2, 8, len / 2, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (door.axis === 'v') {
+        ctx.fillRect(-9, door.dir === '-y' ? -door.len : 0, 18, door.len);
+      } else {
+        ctx.fillRect(door.dir === '-x' ? -door.len : 0, -9, door.len, 18);
+      }
       ctx.globalAlpha = 1;
 
-      fillRR(ctx, -thick / 2, 0, thick, len, 4, '#c9a67c', '#a9865f', 2);
-      ctx.strokeStyle = 'rgba(140, 105, 68, .5)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 22);
-      ctx.lineTo(0, len - 22);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-4, 30);
-      ctx.lineTo(-4, len * 0.44);
-      ctx.moveTo(-4, len * 0.56);
-      ctx.lineTo(-4, len - 30);
-      ctx.stroke();
-      circle(ctx, 0, len - 34, 4, '#8a6a48');
+      if (door.axis === 'v') {
+        const up = door.dir === '-y';
+        const py = up ? -door.len : 0;
+        fillRR(ctx, -thick / 2, py, thick, door.len, 4, '#c9a67c', '#a9865f', 2);
+        ctx.strokeStyle = 'rgba(140, 105, 68, .45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, py + 22);
+        ctx.lineTo(0, py + door.len - 22);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-4, py + 30);
+        ctx.lineTo(-4, py + door.len * 0.44);
+        ctx.moveTo(-4, py + door.len * 0.56);
+        ctx.lineTo(-4, py + door.len - 30);
+        ctx.stroke();
+        circle(ctx, 0, up ? -door.len + 30 : door.len - 30, 4, '#8a6a48');
+      } else {
+        const left = door.dir === '-x';
+        const px = left ? -door.len : 0;
+        fillRR(ctx, px, -thick / 2, door.len, thick, 4, '#c9a67c', '#a9865f', 2);
+        ctx.strokeStyle = 'rgba(140, 105, 68, .45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(px + 22, 0);
+        ctx.lineTo(px + door.len - 22, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(px + 30, -4);
+        ctx.lineTo(px + door.len * 0.44, -4);
+        ctx.moveTo(px + door.len * 0.56, -4);
+        ctx.lineTo(px + door.len - 30, -4);
+        ctx.stroke();
+        circle(ctx, left ? -door.len + 30 : door.len - 30, 0, 4, '#8a6a48');
+      }
+
       ctx.restore();
     }
 

@@ -1,27 +1,82 @@
-/* 宿舍世界：布局、家具绘制、碰撞与寻路
- * 坐标单位为像素，世界约 2200 x 1400（约 30m x 19m 的俯视空间）。
+/* 合租公寓世界：多房间布局、家具绘制、墙体碰撞、门与寻路
+ * 坐标单位为像素，世界 3000 x 2040。
+ * 布局：卧室（左上）/ 厨房（左下）/ 客厅（中部）/ 卫生间（右下）/ Emma 的房间（右上）。
  */
 (function () {
-  const W = 2200;
-  const H = 1400;
-  const FLOOR = { x1: 90, y1: 100, x2: 2110, y2: 1400 };
-  const SPAWN = { x: 1120, y: 600 };
-  const DOOR_SPAWN = { x: 1975, y: 870 };
-  const EMMA = { x: 1150, y: 430 };
+  const W = 3000;
+  const H = 2040;
+  const WALL_T = 36;
+  const FLOOR = { x1: 80, y1: 90, x2: 2920, y2: 1950 };
 
-  const OBSTACLES = [
-    { id: 'wardrobe', x: 130, y: 125, w: 260, h: 115 },
-    { id: 'bed', x: 140, y: 390, w: 250, h: 360 },
-    { id: 'nightstand', x: 480, y: 770, w: 90, h: 90 },
-    { id: 'bookshelf', x: 560, y: 130, w: 240, h: 110 },
-    { id: 'desk', x: 1120, y: 130, w: 340, h: 130 },
-    { id: 'chair', x: 1250, y: 290, w: 90, h: 90 },
-    { id: 'beanbag', x: 1585, y: 700, w: 190, h: 175 },
-    { id: 'fridge', x: 1860, y: 1070, w: 120, h: 150 },
-    { id: 'plant', x: 1980, y: 185, w: 105, h: 105 },
-    { id: 'box1', x: 250, y: 1120, w: 180, h: 140 },
-    { id: 'box2', x: 175, y: 1000, w: 110, h: 95 },
-    { id: 'laundry', x: 455, y: 245, w: 90, h: 90 }
+  const SPAWN = { x: 700, y: 720 };            // 主人公卧室出生点
+  const ENTRANCE_SPAWN = { x: 1475, y: 1870 }; // 从大门回到室内
+  const EMMA = { x: 2420, y: 640 };            // 室友房间内
+
+  const ROOMS = [
+    { id: 'bedroom', name: '卧室', x1: 80, y1: 90, x2: 1150, y2: 960 },
+    { id: 'kitchen', name: '厨房', x1: 80, y1: 996, x2: 1150, y2: 1950 },
+    { id: 'roommate', name: 'Emma 的房间', x1: 1886, y1: 90, x2: 2920, y2: 960 },
+    { id: 'bathroom', name: '卫生间', x1: 1886, y1: 996, x2: 2920, y2: 1950 },
+    { id: 'living', name: '客厅', x1: 1150, y1: 90, x2: 1886, y2: 1950 }
+  ];
+
+  /* 墙体：外墙 + 内隔墙（门洞留在墙段之间） */
+  const WALLS = [
+    { id: 'wall-top', x: 0, y: 0, w: 3000, h: 90 },
+    { id: 'wall-left', x: 0, y: 90, w: 80, h: 1860 },
+    { id: 'wall-right', x: 2920, y: 90, w: 80, h: 1860 },
+    { id: 'wall-bottom-l', x: 0, y: 1950, w: 1390, h: 90 },
+    { id: 'wall-bottom-r', x: 1560, y: 1950, w: 1440, h: 90 },
+
+    { id: 'wall-a1', x: 1150, y: 90, w: WALL_T, h: 330 },
+    { id: 'wall-a2', x: 1150, y: 590, w: WALL_T, h: 670 },
+    { id: 'wall-a3', x: 1150, y: 1430, w: WALL_T, h: 520 },
+    { id: 'wall-b1', x: 1850, y: 90, w: WALL_T, h: 330 },
+    { id: 'wall-b2', x: 1850, y: 590, w: WALL_T, h: 670 },
+    { id: 'wall-b3', x: 1850, y: 1430, w: WALL_T, h: 520 },
+
+    { id: 'wall-c-left', x: 80, y: 960, w: 1070, h: WALL_T },
+    { id: 'wall-c-right', x: 1886, y: 960, w: 1034, h: WALL_T }
+  ];
+
+  /* 可交互的门：axis=v 表示门在竖直墙上，axis=h 表示门在水平墙上 */
+  const DOORS = [
+    {
+      id: 'door-bedroom', kind: 'room', label: '打开卧室门', axis: 'v',
+      planeX: 1168, gap: { a: 420, b: 590 }, hinge: { x: 1168, y: 420 },
+      dir: '+y', openSign: 1, len: 170, center: { x: 1168, y: 505 },
+      approaches: [{ x: 1090, y: 505 }, { x: 1246, y: 505 }],
+      roomA: 'bedroom', roomB: 'living'
+    },
+    {
+      id: 'door-kitchen', kind: 'room', label: '打开厨房门', axis: 'v',
+      planeX: 1168, gap: { a: 1260, b: 1430 }, hinge: { x: 1168, y: 1430 },
+      dir: '-y', openSign: -1, len: 170, center: { x: 1168, y: 1345 },
+      approaches: [{ x: 1090, y: 1345 }, { x: 1246, y: 1345 }],
+      roomA: 'kitchen', roomB: 'living'
+    },
+    {
+      id: 'door-roommate', kind: 'roommate', label: '敲 Emma 的房门', axis: 'v',
+      planeX: 1868, gap: { a: 420, b: 590 }, hinge: { x: 1868, y: 420 },
+      dir: '+y', openSign: -1, len: 170, center: { x: 1868, y: 505 },
+      approaches: [{ x: 1790, y: 505 }, { x: 1946, y: 505 }],
+      insidePoint: { x: 1975, y: 505 },
+      roomA: 'living', roomB: 'roommate'
+    },
+    {
+      id: 'door-bathroom', kind: 'room', label: '打开卫生间门', axis: 'v',
+      planeX: 1868, gap: { a: 1260, b: 1430 }, hinge: { x: 1868, y: 1260 },
+      dir: '+y', openSign: -1, len: 170, center: { x: 1868, y: 1345 },
+      approaches: [{ x: 1790, y: 1345 }, { x: 1946, y: 1345 }],
+      roomA: 'living', roomB: 'bathroom'
+    },
+    {
+      id: 'door-entrance', kind: 'exit', label: '推门出去', axis: 'h',
+      planeY: 1968, gap: { a: 1390, b: 1560 }, hinge: { x: 1390, y: 1968 },
+      dir: '+x', openSign: -1, len: 170, center: { x: 1475, y: 1968 },
+      approaches: [{ x: 1475, y: 1880 }],
+      roomA: 'living', roomB: 'outside'
+    }
   ];
 
   /* ---------- 绘图小工具 ---------- */
@@ -117,9 +172,9 @@
     ctx.lineTo(x + w - 16, y + h - 18);
     ctx.quadraticCurveTo(x + w * 0.6, y + h + 4, x + 16, y + h - 18);
     ctx.closePath();
-    ctx.fillStyle = '#97b3a0';
+    ctx.fillStyle = f.quilt || '#97b3a0';
     ctx.fill();
-    ctx.strokeStyle = '#82a08c';
+    ctx.strokeStyle = 'rgba(110, 140, 118, .55)';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.clip();
@@ -389,7 +444,6 @@
     ctx.stroke();
     ctx.fillStyle = 'rgba(255, 250, 235, .6)';
     ctx.fillRect(x + w / 2 - 8, y + 8, 16, h - 16);
-    // 打开的纸箱盖
     ctx.fillStyle = '#b9935f';
     ctx.beginPath();
     ctx.moveTo(x + 4, y + 4);
@@ -429,20 +483,298 @@
     ctx.fill();
   }
 
+  /* ---------- 新增家具 ---------- */
+  function drawSofa(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.18);
+    fillRR(ctx, x, y, w, h, 18, '#b98f66', '#a17950', 2.5);
+    fillRR(ctx, x + 8, y + 8, w - 16, h - 16, 14, '#cfa981');
+
+    // 靠背
+    fillRR(ctx, x + 16, y + 12, w - 32, 34, 12, '#c19a72');
+    // 坐垫
+    const seats = 3;
+    const gap = 8;
+    const seatW = (w - 32 - gap * (seats - 1)) / seats;
+    for (let i = 0; i < seats; i++) {
+      const sx = x + 16 + i * (seatW + gap);
+      fillRR(ctx, sx, y + 48, seatW, h - 66, 12, '#dcb78f', '#c9a378', 1.5);
+      ctx.strokeStyle = 'rgba(150, 112, 74, .22)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sx + 10, y + 58);
+      ctx.quadraticCurveTo(sx + seatW / 2, y + h - 24, sx + seatW - 10, y + 58);
+      ctx.stroke();
+    }
+    // 扶手
+    fillRR(ctx, x + 2, y + 16, 16, h - 26, 8, '#c09a72');
+    fillRR(ctx, x + w - 18, y + 16, 16, h - 26, 8, '#c09a72');
+    // 抱枕
+    ctx.save();
+    ctx.translate(x + 46, y + 66);
+    ctx.rotate(-0.12);
+    fillRR(ctx, 0, 0, 54, 46, 12, '#e7d8bd', '#d3c0a0', 1.5);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x + w - 96, y + 62);
+    ctx.rotate(0.1);
+    fillRR(ctx, 0, 0, 50, 44, 12, '#97b3a0', '#82a08c', 1.5);
+    ctx.restore();
+  }
+
+  function drawCoffeeTable(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.15);
+    fillRR(ctx, x, y, w, h, 12, '#b98f66', '#a17950', 2.5);
+    fillRR(ctx, x + 9, y + 9, w - 18, h - 18, 9, '#e0c6a3');
+    // 杂志
+    ctx.save();
+    ctx.translate(x + 26, y + 30);
+    ctx.rotate(-0.08);
+    ctx.fillStyle = '#fffaf0';
+    ctx.strokeStyle = '#dccbb2';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(0, 0, 60, 44);
+    ctx.strokeRect(0, 0, 60, 44);
+    ctx.fillStyle = '#c06a4c';
+    ctx.fillRect(6, 6, 48, 8);
+    ctx.restore();
+    // 杯子与遥控器
+    circle(ctx, x + w - 48, y + h - 42, 12, '#fffdf8', '#d4c3aa', 2);
+    circle(ctx, x + w - 48, y + h - 42, 8, '#c9a67c');
+    fillRR(ctx, x + w - 92, y + h - 34, 30, 12, 5, '#4a5862');
+  }
+
+  function drawTV(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.16);
+    fillRR(ctx, x, y, w, h, 8, '#a9865f', '#8f704c', 2);
+    fillRR(ctx, x + 8, y + 8, w - 16, h - 16, 5, '#c9a67c');
+    // 电视
+    fillRR(ctx, x + 46, y + 18, w - 92, h - 36, 5, '#3f4a52', '#2f383e', 2);
+    const screen = ctx.createLinearGradient(x + 54, y + 24, x + w - 54, y + h - 24);
+    screen.addColorStop(0, '#8fb4c4');
+    screen.addColorStop(0.55, '#6c8e9d');
+    screen.addColorStop(1, '#4d6b78');
+    fillRR(ctx, x + 54, y + 24, w - 108, h - 48, 3, screen);
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    ctx.beginPath();
+    ctx.moveTo(x + 70, y + 26);
+    ctx.lineTo(x + 132, y + 26);
+    ctx.lineTo(x + 82, y + h - 26);
+    ctx.lineTo(x + 56, y + h - 26);
+    ctx.closePath();
+    ctx.fill();
+    // 遥控器
+    fillRR(ctx, x + 16, y + h / 2 - 6, 16, 26, 4, '#4a5862');
+  }
+
+  function drawDiningTable(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.16);
+    fillRR(ctx, x, y, w, h, 14, '#b98f66', '#a17950', 2.5);
+    fillRR(ctx, x + 10, y + 10, w - 20, h - 20, 10, '#e0c6a3');
+    // 餐垫
+    fillRR(ctx, x + 26, y + 24, w / 2 - 44, h - 48, 8, '#f6ead7', '#e4d3b8', 1.5);
+    fillRR(ctx, x + w / 2 + 18, y + 24, w / 2 - 44, h - 48, 8, '#f6ead7', '#e4d3b8', 1.5);
+    // 盘子与杯子
+    [x + 60, x + w - 60].forEach(function (px) {
+      circle(ctx, px, y + h / 2, 22, '#fffdf8', '#ded0bb', 2);
+      circle(ctx, px, y + h / 2, 14, '#f3e7d4');
+      circle(ctx, px + 44, y + 34, 9, '#fffdf8', '#ded0bb', 1.5);
+    });
+    // 中央花瓶
+    circle(ctx, x + w / 2, y + h / 2, 15, '#c9a67c');
+    circle(ctx, x + w / 2, y + h / 2, 5, '#8fb39a');
+  }
+
+  function drawCounter(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.15);
+    fillRR(ctx, x, y, w, h, 6, '#cba97f', '#ae8a60', 2);
+    fillRR(ctx, x + 5, y + 5, w - 10, h - 10, 4, '#e6d3b3');
+
+    // 柜门分格
+    ctx.strokeStyle = 'rgba(150, 110, 70, .3)';
+    ctx.lineWidth = 2;
+    const count = Math.max(2, Math.round(w / 140));
+    for (let i = 1; i < count; i++) {
+      const cx = x + (w / count) * i;
+      ctx.beginPath();
+      ctx.moveTo(cx, y + 10);
+      ctx.lineTo(cx, y + h - 10);
+      ctx.stroke();
+    }
+
+    // 水槽
+    if (f.sink) {
+      fillRR(ctx, x + w * 0.18, y + 18, 96, h - 36, 8, '#d9e3e3', '#b9c8c8', 2);
+      fillRR(ctx, x + w * 0.18 + 8, y + 26, 80, h - 52, 6, '#c6d4d4');
+      ctx.strokeStyle = '#9fb2b2';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(x + w * 0.18 + 48, y + 26, 16, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 灶台
+    if (f.stove) {
+      fillRR(ctx, x + w * 0.58, y + 16, Math.min(160, w * 0.3), h - 32, 6, '#4a5157', '#343a3f', 2);
+      const bx = x + w * 0.58 + Math.min(160, w * 0.3) / 2;
+      const by = y + h / 2;
+      const r = Math.min(24, h * 0.24);
+      [bx - 30, bx + 30].forEach(function (cx) {
+        circle(ctx, cx, by - 14, r, '#6b7278', '#565c61', 2);
+        circle(ctx, cx, by + 16, r, '#6b7278', '#565c61', 2);
+      });
+    }
+  }
+
+  function drawBathtub(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.16);
+    fillRR(ctx, x, y, w, h, 24, '#e8eef0', '#c4d3d6', 3);
+    fillRR(ctx, x + 12, y + 12, w - 24, h - 24, 18, '#f7fbfb', '#d5e3e5', 2);
+    const water = ctx.createLinearGradient(x, y, x, y + h);
+    water.addColorStop(0, '#bfe0e6');
+    water.addColorStop(1, '#9dc9d3');
+    fillRR(ctx, x + 24, y + 26, w - 48, h - 52, 14, water);
+    ctx.strokeStyle = 'rgba(255,255,255,.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 40, y + 44);
+    ctx.quadraticCurveTo(x + w * 0.45, y + 34, x + w - 40, y + 46);
+    ctx.stroke();
+    // 龙头
+    ctx.strokeStyle = '#b3c0c3';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(x + w - 46, y + 34, 18, Math.PI * 0.55, Math.PI * 1.45);
+    ctx.stroke();
+    circle(ctx, x + w - 46, y + 34, 6, '#8fa1a5');
+  }
+
+  function drawVanity(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.15);
+    fillRR(ctx, x, y, w, h, 8, '#cdb193', '#ae8a60', 2);
+    fillRR(ctx, x + 6, y + 6, w - 12, h - 12, 5, '#e7d9c3');
+    fillRR(ctx, x + w / 2 - 52, y + 16, 104, h - 32, 12, '#f7fbfb', '#cfdedf', 2);
+    fillRR(ctx, x + w / 2 - 42, y + 24, 84, h - 48, 9, '#e4eef0');
+    // 龙头
+    ctx.strokeStyle = '#b3c0c3';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y + 20);
+    ctx.lineTo(x + w / 2, y + 34);
+    ctx.stroke();
+    circle(ctx, x + w / 2, y + 20, 5, '#8fa1a5');
+    // 镜子
+    fillRR(ctx, x + 10, y + h - 16, w - 20, 8, 3, '#c8d8da');
+  }
+
+  function drawToilet(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.15);
+    fillRR(ctx, x + 6, y, w - 12, 34, 8, '#eef4f4', '#c8d6d8', 2);
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y + h * 0.62, w * 0.4, h * 0.3, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#f7fbfb';
+    ctx.fill();
+    ctx.strokeStyle = '#c8d6d8';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y + h * 0.62, w * 0.26, h * 0.19, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#dbe7e8';
+    ctx.fill();
+    // 按钮
+    circle(ctx, x + w / 2, y + 16, 4, '#aab9bb');
+  }
+
+  function drawWasher(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.16);
+    fillRR(ctx, x, y, w, h, 10, '#eef4f4', '#c3d2d4', 2.5);
+    fillRR(ctx, x + 6, y + 6, w - 12, h - 12, 7, '#f9fdfd');
+    circle(ctx, x + w / 2, y + h * 0.56, w * 0.3, '#d7e3e4', '#b9cbcd', 2.5);
+    circle(ctx, x + w / 2, y + h * 0.56, w * 0.2, '#a9c8cf');
+    circle(ctx, x + w / 2, y + h * 0.56, w * 0.09, '#e3f0f2');
+    fillRR(ctx, x + 14, y + 12, w - 28, 12, 5, '#cddcdd');
+    circle(ctx, x + w - 22, y + 18, 4, '#8fb39a');
+  }
+
+  function drawShoeCabinet(ctx, f) {
+    const { x, y, w, h } = f;
+    groundShadow(ctx, x, y, w, h, 0.14);
+    fillRR(ctx, x, y, w, h, 7, '#b98f66', '#a17950', 2);
+    fillRR(ctx, x + 6, y + 6, w - 12, h - 12, 5, '#dfc4a2');
+    ctx.strokeStyle = 'rgba(150, 110, 70, .35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y + 10);
+    ctx.lineTo(x + w / 2, y + h - 10);
+    ctx.stroke();
+    circle(ctx, x + w / 2 - 10, y + h / 2, 3, '#8a6a48');
+    circle(ctx, x + w / 2 + 10, y + h / 2, 3, '#8a6a48');
+    // 门口拖鞋
+    ctx.fillStyle = '#c06a4c';
+    ctx.beginPath();
+    ctx.ellipse(x + 18, y + h + 16, 16, 9, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7fa287';
+    ctx.beginPath();
+    ctx.ellipse(x + 48, y + h + 16, 16, 9, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   const FURNITURE = [
-    { id: 'wardrobe', x: 130, y: 125, w: 260, h: 115, draw: drawWardrobe },
-    { id: 'bed', x: 140, y: 390, w: 250, h: 360, draw: drawBed },
-    { id: 'nightstand', x: 480, y: 770, w: 90, h: 90, draw: drawNightstand },
-    { id: 'bookshelf', x: 560, y: 130, w: 240, h: 110, draw: drawBookshelf },
-    { id: 'desk', x: 1120, y: 130, w: 340, h: 130, draw: drawDesk },
-    { id: 'chair', x: 1250, y: 290, w: 90, h: 90, draw: drawChair },
-    { id: 'beanbag', x: 1585, y: 700, w: 190, h: 175, draw: drawBeanbag },
-    { id: 'fridge', x: 1860, y: 1070, w: 120, h: 150, draw: drawFridge },
-    { id: 'plant', x: 1980, y: 185, w: 105, h: 105, draw: drawPlant },
-    { id: 'box1', x: 250, y: 1120, w: 180, h: 140, draw: drawBoxes },
-    { id: 'box2', x: 175, y: 1000, w: 110, h: 95, draw: drawBoxes },
-    { id: 'laundry', x: 455, y: 245, w: 90, h: 90, draw: drawLaundry }
+    // 卧室
+    { id: 'bed', x: 110, y: 180, w: 260, h: 380, draw: drawBed },
+    { id: 'nightstand', x: 400, y: 480, w: 90, h: 90, draw: drawNightstand },
+    { id: 'wardrobe', x: 110, y: 650, w: 260, h: 115, draw: drawWardrobe },
+    { id: 'bookshelf', x: 470, y: 110, w: 220, h: 110, draw: drawBookshelf },
+    { id: 'desk', x: 760, y: 110, w: 340, h: 130, draw: drawDesk },
+    { id: 'chair', x: 870, y: 270, w: 90, h: 90, draw: drawChair },
+    { id: 'plant-bedroom', x: 1010, y: 730, w: 100, h: 100, draw: drawPlant },
+
+    // 客厅
+    { id: 'sofa', x: 1230, y: 130, w: 470, h: 140, draw: drawSofa },
+    { id: 'coffee-table', x: 1320, y: 330, w: 240, h: 130, draw: drawCoffeeTable },
+    { id: 'tv', x: 1310, y: 700, w: 320, h: 90, draw: drawTV },
+    { id: 'beanbag', x: 1650, y: 860, w: 170, h: 160, draw: drawBeanbag },
+    { id: 'dining-table', x: 1340, y: 1320, w: 300, h: 170, draw: drawDiningTable },
+    { id: 'dining-chair-a', x: 1370, y: 1210, w: 80, h: 80, draw: drawChair },
+    { id: 'dining-chair-b', x: 1530, y: 1210, w: 80, h: 80, draw: drawChair },
+    { id: 'dining-chair-c', x: 1370, y: 1512, w: 80, h: 80, draw: drawChair },
+    { id: 'dining-chair-d', x: 1530, y: 1512, w: 80, h: 80, draw: drawChair },
+    { id: 'shoe-cabinet', x: 1200, y: 1780, w: 170, h: 80, draw: drawShoeCabinet },
+    { id: 'plant-living', x: 1715, y: 110, w: 100, h: 100, draw: drawPlant },
+
+    // 厨房
+    { id: 'counter-main', x: 110, y: 1015, w: 600, h: 95, sink: true, stove: true, draw: drawCounter },
+    { id: 'counter-side', x: 990, y: 1015, w: 120, h: 240, draw: drawCounter },
+    { id: 'fridge', x: 110, y: 1150, w: 120, h: 150, draw: drawFridge },
+    { id: 'kitchen-island', x: 420, y: 1350, w: 300, h: 130, draw: drawDiningTable },
+
+    // 卫生间
+    { id: 'bathtub', x: 1910, y: 1030, w: 340, h: 180, draw: drawBathtub },
+    { id: 'vanity', x: 2330, y: 1030, w: 220, h: 90, draw: drawVanity },
+    { id: 'toilet', x: 2630, y: 1030, w: 110, h: 130, draw: drawToilet },
+    { id: 'washer', x: 1900, y: 1700, w: 120, h: 120, draw: drawWasher },
+
+    // Emma 的房间
+    { id: 'bed-emma', x: 2240, y: 160, w: 260, h: 380, quilt: '#c9a3a0', draw: drawBed },
+    { id: 'desk-emma', x: 2570, y: 110, w: 310, h: 130, draw: drawDesk },
+    { id: 'chair-emma', x: 2670, y: 270, w: 90, h: 90, draw: drawChair },
+    { id: 'wardrobe-emma', x: 2200, y: 800, w: 260, h: 115, draw: drawWardrobe },
+    { id: 'bookshelf-emma', x: 1950, y: 700, w: 220, h: 110, draw: drawBookshelf },
+    { id: 'plant-emma', x: 2800, y: 700, w: 100, h: 100, draw: drawPlant }
   ];
+
+  const OBSTACLES = WALLS.concat(FURNITURE.map(function (f) {
+    return { id: f.id, x: f.x, y: f.y, w: f.w, h: f.h };
+  }));
 
   /* ---------- 场景静态层 ---------- */
   function buildBase() {
@@ -451,7 +783,7 @@
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // 地板
+    // 木地板
     ctx.fillStyle = '#d9b98c';
     ctx.fillRect(0, 0, W, H);
     let seed = 11;
@@ -468,7 +800,6 @@
       ctx.moveTo(FLOOR.x1, y);
       ctx.lineTo(FLOOR.x2, y);
       ctx.stroke();
-
       for (let i = 0; i < 5; i++) {
         const gx = FLOOR.x1 + rand() * (FLOOR.x2 - FLOOR.x1);
         const gw = 60 + rand() * 160;
@@ -481,213 +812,330 @@
       }
     }
 
-    // 地毯
-    const rug = { x: 760, y: 660, w: 620, h: 450 };
+    // 厨房与卫生间地砖
     ctx.save();
-    ctx.globalAlpha = 0.16;
-    ctx.fillStyle = '#3a2a1c';
-    rr(ctx, rug.x + 6, rug.y + 12, rug.w, rug.h, 28);
-    ctx.fill();
-    ctx.restore();
-    fillRR(ctx, rug.x, rug.y, rug.w, rug.h, 26, '#d8a184', '#c48f72', 3);
-    fillRR(ctx, rug.x + 14, rug.y + 14, rug.w - 28, rug.h - 28, 20, '#e2b394', '#cf9a7c', 2);
-    ctx.save();
-    rr(ctx, rug.x + 30, rug.y + 30, rug.w - 60, rug.h - 60, 16);
+    ctx.beginPath();
+    ctx.rect(80, 996, 1070, 954);
     ctx.clip();
-    ctx.strokeStyle = 'rgba(160, 102, 78, .12)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 22; i++) {
+    ctx.fillStyle = '#efe5d3';
+    ctx.fillRect(80, 996, 1070, 954);
+    for (let ty = 996; ty < 1950; ty += 62) {
+      for (let tx = 80; tx < 1150; tx += 62) {
+        const odd = ((tx - 80) / 62 + (ty - 996) / 62) % 2 < 1;
+        ctx.fillStyle = odd ? 'rgba(255, 250, 238, .55)' : 'rgba(205, 180, 145, .12)';
+        ctx.fillRect(tx + 1, ty + 1, 60, 60);
+      }
+    }
+    ctx.strokeStyle = 'rgba(160, 130, 95, .16)';
+    ctx.lineWidth = 1;
+    for (let tx = 80; tx <= 1150; tx += 62) {
       ctx.beginPath();
-      ctx.moveTo(rug.x + i * 36, rug.y);
-      ctx.lineTo(rug.x + i * 36 - 160, rug.y + rug.h);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(rug.x + i * 36, rug.y);
-      ctx.lineTo(rug.x + i * 36 + 160, rug.y + rug.h);
+      ctx.moveTo(tx, 996);
+      ctx.lineTo(tx, 1950);
       ctx.stroke();
     }
-    for (let i = 0; i < 80; i++) {
-      ctx.fillStyle = 'rgba(255, 247, 232, .18)';
-      ctx.fillRect(rug.x + 40 + rand() * (rug.w - 80), rug.y + 40 + rand() * (rug.h - 80), 3, 3);
+    for (let ty = 996; ty <= 1950; ty += 62) {
+      ctx.beginPath();
+      ctx.moveTo(80, ty);
+      ctx.lineTo(1150, ty);
+      ctx.stroke();
     }
     ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(1886, 996, 1034, 954);
+    ctx.clip();
+    ctx.fillStyle = '#e2ecec';
+    ctx.fillRect(1886, 996, 1034, 954);
+    for (let ty = 996; ty < 1950; ty += 48) {
+      for (let tx = 1886; tx < 2920; tx += 48) {
+        const odd = ((tx - 1886) / 48 + (ty - 996) / 48) % 2 < 1;
+        ctx.fillStyle = odd ? 'rgba(255, 255, 255, .4)' : 'rgba(150, 185, 190, .1)';
+        ctx.fillRect(tx + 1, ty + 1, 46, 46);
+      }
+    }
+    ctx.strokeStyle = 'rgba(130, 165, 170, .18)';
+    ctx.lineWidth = 1;
+    for (let tx = 1886; tx <= 2920; tx += 48) {
+      ctx.beginPath();
+      ctx.moveTo(tx, 996);
+      ctx.lineTo(tx, 1950);
+      ctx.stroke();
+    }
+    for (let ty = 996; ty <= 1950; ty += 48) {
+      ctx.beginPath();
+      ctx.moveTo(1886, ty);
+      ctx.lineTo(2920, ty);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 地毯
+    function rug(x, y, w, h, colorA, colorB) {
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = '#3a2a1c';
+      rr(ctx, x + 6, y + 10, w, h, 24);
+      ctx.fill();
+      ctx.restore();
+      fillRR(ctx, x, y, w, h, 24, colorA, colorB, 3);
+      fillRR(ctx, x + 12, y + 12, w - 24, h - 24, 18, colorB, colorA, 2);
+      ctx.save();
+      rr(ctx, x + 24, y + 24, w - 48, h - 48, 14);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(255, 255, 255, .14)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 18; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x + i * 34, y);
+        ctx.lineTo(x + i * 34 - 140, y + h);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x + i * 34, y);
+        ctx.lineTo(x + i * 34 + 140, y + h);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 卧室地毯
+    rug(430, 330, 420, 300, '#d8a184', '#e2b394');
+    // 客厅地毯
+    rug(1240, 300, 560, 500, '#c6b3a0', '#d7c7b6');
+    // Emma 房间地毯
+    rug(2300, 560, 380, 260, '#d6b7b4', '#e3cac7');
+    // 卫生间地垫
+    fillRR(ctx, 1960, 1540, 260, 110, 14, '#cfdedf', '#afc3c5', 2);
 
     // 墙体
-    const wallGrad = ctx.createLinearGradient(0, 0, 0, 100);
-    wallGrad.addColorStop(0, '#f7f0e4');
-    wallGrad.addColorStop(1, '#eadfcd');
-    ctx.fillStyle = wallGrad;
-    ctx.fillRect(0, 0, W, 100);
-    ctx.strokeStyle = '#d9c9b2';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 96);
-    ctx.lineTo(W, 96);
-    ctx.stroke();
-
-    // 左右墙
-    const sideGrad = ctx.createLinearGradient(0, 100, 0, H);
-    sideGrad.addColorStop(0, '#f1e7d7');
-    sideGrad.addColorStop(1, '#e6d8c2');
-    ctx.fillStyle = sideGrad;
-    ctx.fillRect(0, 100, 90, H - 100);
-    ctx.fillRect(2110, 100, 90, H - 100);
+    WALLS.forEach(function (wall) {
+      const grad = ctx.createLinearGradient(wall.x, wall.y, wall.x, wall.y + wall.h);
+      grad.addColorStop(0, '#f7f0e4');
+      grad.addColorStop(0.45, '#ece1d0');
+      grad.addColorStop(1, '#e0d2bd');
+      ctx.fillStyle = grad;
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.strokeStyle = '#d6c6b0';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wall.x + 1, wall.y + 1, wall.w - 2, wall.h - 2);
+      // 内侧阴影
+      if (wall.h > wall.w) {
+        const sh = ctx.createLinearGradient(wall.x + wall.w, 0, wall.x + wall.w + 22, 0);
+        sh.addColorStop(0, 'rgba(90, 62, 38, .16)');
+        sh.addColorStop(1, 'rgba(90, 62, 38, 0)');
+        ctx.fillStyle = sh;
+        ctx.fillRect(wall.x + wall.w, wall.y, 22, wall.h);
+      } else {
+        const sh = ctx.createLinearGradient(0, wall.y + wall.h, 0, wall.y + wall.h + 22);
+        sh.addColorStop(0, 'rgba(90, 62, 38, .16)');
+        sh.addColorStop(1, 'rgba(90, 62, 38, 0)');
+        ctx.fillStyle = sh;
+        ctx.fillRect(wall.x, wall.y + wall.h, wall.w, 22);
+      }
+    });
 
     // 踢脚线
-    ctx.fillStyle = '#dbc9ae';
-    ctx.fillRect(76, 100, 14, H - 100);
-    ctx.fillRect(2110, 100, 14, 680);
-    ctx.fillRect(2110, 960, 14, H - 960);
-    ctx.fillRect(0, 84, W, 12);
-
-    // 墙脚阴影
-    const shadowTop = ctx.createLinearGradient(0, 100, 0, 140);
-    shadowTop.addColorStop(0, 'rgba(90, 62, 38, .18)');
-    shadowTop.addColorStop(1, 'rgba(90, 62, 38, 0)');
-    ctx.fillStyle = shadowTop;
-    ctx.fillRect(90, 100, 2020, 40);
-
-    const shadowLeft = ctx.createLinearGradient(90, 0, 140, 0);
-    shadowLeft.addColorStop(0, 'rgba(90, 62, 38, .16)');
-    shadowLeft.addColorStop(1, 'rgba(90, 62, 38, 0)');
-    ctx.fillStyle = shadowLeft;
-    ctx.fillRect(90, 100, 50, H - 100);
+    ctx.fillStyle = 'rgba(255, 250, 240, .45)';
+    WALLS.forEach(function (wall) {
+      if (wall.h > wall.w) {
+        ctx.fillRect(wall.x + wall.w - 5, wall.y, 3, wall.h);
+      } else {
+        ctx.fillRect(wall.x, wall.y + wall.h - 5, wall.w, 3);
+      }
+    });
 
     // 窗户
-    const win = { x: 860, y: 8, w: 360, h: 80 };
-    fillRR(ctx, win.x - 10, win.y - 6, win.w + 20, win.h + 18, 6, '#fbf5ea', '#cdbca4', 3);
-    const sky = ctx.createLinearGradient(0, win.y, 0, win.y + win.h);
-    sky.addColorStop(0, '#cfe6f3');
-    sky.addColorStop(1, '#eef8fb');
-    ctx.fillStyle = sky;
-    ctx.fillRect(win.x, win.y + 2, win.w, win.h - 2);
-    ctx.fillStyle = 'rgba(255, 227, 161, .9)';
-    ctx.beginPath();
-    ctx.arc(win.x + 290, win.y + 24, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#b9ced7';
-    ctx.fillRect(win.x + 20, win.y + 40, 50, 40);
-    ctx.fillRect(win.x + 80, win.y + 30, 34, 50);
-    ctx.fillRect(win.x + 124, win.y + 46, 44, 34);
-    ctx.fillRect(win.x + 200, win.y + 34, 38, 46);
-    ctx.fillRect(win.x + 248, win.y + 48, 40, 32);
-    ctx.fillStyle = 'rgba(255,255,255,.85)';
-    ctx.beginPath();
-    ctx.ellipse(win.x + 110, win.y + 20, 20, 8, 0, 0, Math.PI * 2);
-    ctx.ellipse(win.x + 132, win.y + 17, 13, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#f8f2e7';
-    ctx.fillRect(win.x + win.w / 2 - 4, win.y, 8, win.h);
-    ctx.fillRect(win.x, win.y + win.h / 2 - 4, win.w, 8);
-    ctx.fillStyle = '#e9dcc8';
-    ctx.fillRect(win.x - 30, win.y + win.h, win.w + 60, 14);
+    function windowH(x, y, w, h) {
+      fillRR(ctx, x - 10, y - 4, w + 20, h + 16, 6, '#fbf5ea', '#cdbca4', 3);
+      const sky = ctx.createLinearGradient(0, y, 0, y + h);
+      sky.addColorStop(0, '#cfe6f3');
+      sky.addColorStop(1, '#eef8fb');
+      ctx.fillStyle = sky;
+      ctx.fillRect(x, y + 2, w, h - 2);
+      ctx.fillStyle = 'rgba(255, 227, 161, .9)';
+      ctx.beginPath();
+      ctx.arc(x + w - 56, y + 22, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#b9ced7';
+      ctx.fillRect(x + 18, y + 34, 42, h - 36);
+      ctx.fillRect(x + 68, y + 26, 30, h - 28);
+      ctx.fillRect(x + 106, y + 40, 38, h - 40);
+      ctx.fillRect(x + w - 110, y + 30, 34, h - 32);
+      ctx.fillStyle = '#f8f2e7';
+      ctx.fillRect(x + w / 2 - 4, y, 8, h);
+      ctx.fillRect(x, y + h / 2 - 4, w, 8);
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.beginPath();
+      ctx.ellipse(x + 90, y + 18, 18, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 110, y + 15, 12, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e9dcc8';
+      ctx.fillRect(x - 30, y + h, w + 60, 12);
+      // 窗帘
+      ctx.fillStyle = '#f0e3d1';
+      ctx.strokeStyle = '#ddcbb0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 24, y - 4);
+      ctx.lineTo(x + 26, y - 4);
+      ctx.quadraticCurveTo(x - 2, y + 36, x + 22, y + h + 6);
+      ctx.quadraticCurveTo(x - 10, y + h + 10, x - 24, y + h + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + w + 24, y - 4);
+      ctx.lineTo(x + w - 26, y - 4);
+      ctx.quadraticCurveTo(x + w + 2, y + 36, x + w - 22, y + h + 6);
+      ctx.quadraticCurveTo(x + w + 10, y + h + 10, x + w + 24, y + h + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
 
-    // 窗帘
-    ctx.fillStyle = '#f0e3d1';
-    ctx.strokeStyle = '#ddcbb0';
-    ctx.lineWidth = 2;
+    function windowV(x, y, w, h) {
+      fillRR(ctx, x - 4, y - 10, w + 16, h + 20, 6, '#fbf5ea', '#cdbca4', 3);
+      const sky = ctx.createLinearGradient(x, y, x + w, y);
+      sky.addColorStop(0, '#d9ecf4');
+      sky.addColorStop(1, '#eef8fb');
+      ctx.fillStyle = sky;
+      ctx.fillRect(x + 2, y, w - 2, h);
+      ctx.fillStyle = '#b9ced7';
+      ctx.fillRect(x + 16, y + 26, w - 20, 34);
+      ctx.fillRect(x + 12, y + 76, w - 16, 40);
+      ctx.fillRect(x + 20, y + 132, w - 24, 36);
+      ctx.fillStyle = '#f8f2e7';
+      ctx.fillRect(x, y + h / 2 - 4, w, 8);
+      ctx.fillStyle = '#e9dcc8';
+      ctx.fillRect(x, y - 16, w, 10);
+      ctx.fillRect(x, y + h + 6, w, 10);
+    }
+
+    windowH(650, 6, 330, 76);
+    windowH(2380, 6, 330, 76);
+    windowV(4, 1120, 70, 300);
+    windowV(2926, 1120, 68, 290);
+
+    // 灯光
+    const light = ctx.createLinearGradient(0, 90, 0, 760);
+    light.addColorStop(0, 'rgba(255, 243, 199, .42)');
+    light.addColorStop(0.55, 'rgba(255, 243, 199, .14)');
+    light.addColorStop(1, 'rgba(255, 243, 199, 0)');
+    ctx.fillStyle = light;
     ctx.beginPath();
-    ctx.moveTo(win.x - 24, win.y - 4);
-    ctx.lineTo(win.x + 26, win.y - 4);
-    ctx.quadraticCurveTo(win.x - 2, win.y + 38, win.x + 22, win.y + win.h + 8);
-    ctx.quadraticCurveTo(win.x - 10, win.y + win.h + 12, win.x - 24, win.y + win.h + 6);
+    ctx.moveTo(660, 90);
+    ctx.lineTo(970, 90);
+    ctx.lineTo(1120, 700);
+    ctx.lineTo(520, 700);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(win.x + win.w + 24, win.y - 4);
-    ctx.lineTo(win.x + win.w - 26, win.y - 4);
-    ctx.quadraticCurveTo(win.x + win.w + 2, win.y + 38, win.x + win.w - 22, win.y + win.h + 8);
-    ctx.quadraticCurveTo(win.x + win.w + 10, win.y + win.h + 12, win.x + win.w + 24, win.y + win.h + 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+
+    const bathLight = ctx.createLinearGradient(2920, 0, 2600, 0);
+    bathLight.addColorStop(0, 'rgba(214, 240, 245, .22)');
+    bathLight.addColorStop(1, 'rgba(214, 240, 245, 0)');
+    ctx.fillStyle = bathLight;
+    ctx.fillRect(2500, 1000, 420, 560);
 
     // 墙面装饰
-    fillRR(ctx, 470, 16, 150, 58, 4, '#fffaf0', '#d8c7ae', 2);
+    fillRR(ctx, 420, 16, 150, 58, 4, '#fffaf0', '#d8c7ae', 2);
     ctx.fillStyle = '#d98d68';
     ctx.beginPath();
-    ctx.arc(505, 44, 14, 0, Math.PI * 2);
+    ctx.arc(455, 44, 14, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#8fb39a';
     ctx.beginPath();
-    ctx.moveTo(520, 70);
-    ctx.quadraticCurveTo(552, 30, 600, 60);
-    ctx.lineTo(600, 70);
+    ctx.moveTo(470, 70);
+    ctx.quadraticCurveTo(502, 30, 550, 60);
+    ctx.lineTo(550, 70);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#c9a67c';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(480, 64);
-    ctx.lineTo(520, 64);
-    ctx.stroke();
 
-    fillRR(ctx, 1580, 20, 120, 50, 4, '#fffaf0', '#d8c7ae', 2);
+    fillRR(ctx, 2220, 16, 120, 50, 4, '#fffaf0', '#d8c7ae', 2);
     ctx.fillStyle = '#7f9c86';
     ctx.beginPath();
-    ctx.arc(1625, 46, 11, 0, Math.PI * 2);
+    ctx.arc(2265, 42, 11, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#e0b25f';
     ctx.beginPath();
-    ctx.moveTo(1644, 58);
-    ctx.lineTo(1672, 30);
-    ctx.lineTo(1682, 58);
+    ctx.moveTo(2284, 54);
+    ctx.lineTo(2312, 26);
+    ctx.lineTo(2322, 54);
     ctx.closePath();
     ctx.fill();
 
-    circle(ctx, 1900, 46, 22, '#fffaf0', '#cdbca4', 3);
+    circle(ctx, 1420, 172, 22, '#fffaf0', '#cdbca4', 3);
     ctx.strokeStyle = '#8a7a66';
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(1900, 46);
-    ctx.lineTo(1900, 33);
-    ctx.moveTo(1900, 46);
-    ctx.lineTo(1909, 51);
+    ctx.moveTo(1420, 172);
+    ctx.lineTo(1420, 159);
+    ctx.moveTo(1420, 172);
+    ctx.lineTo(1429, 177);
     ctx.stroke();
 
-    // 门口
-    const dy1 = 780;
-    const dy2 = 960;
-    ctx.fillStyle = '#6f5b46';
-    ctx.fillRect(2110, dy1, 90, dy2 - dy1);
-    const corridor = ctx.createLinearGradient(2110, 0, 2200, 0);
-    corridor.addColorStop(0, 'rgba(255, 244, 220, .25)');
-    corridor.addColorStop(1, 'rgba(40, 30, 22, .6)');
+    // 门口地面：走廊阴影与门垫
+    const corridor = ctx.createLinearGradient(0, 1950, 0, 2040);
+    corridor.addColorStop(0, 'rgba(255, 244, 220, .18)');
+    corridor.addColorStop(1, 'rgba(40, 30, 22, .62)');
     ctx.fillStyle = corridor;
-    ctx.fillRect(2110, dy1, 90, dy2 - dy1);
+    ctx.fillRect(1390, 1950, 170, 90);
 
-    ctx.fillStyle = '#c9a67c';
-    ctx.fillRect(2096, dy1 - 14, 34, 14);
-    ctx.fillRect(2096, dy2, 34, 14);
-    ctx.fillStyle = '#b18f66';
-    ctx.fillRect(2100, dy1 - 18, 10, dy2 - dy1 + 36);
-
-    // 门垫
-    fillRR(ctx, 2000, 796, 96, 148, 6, '#c98f74', '#b37a60', 2);
-    ctx.strokeStyle = 'rgba(255, 246, 230, .35)';
+    fillRR(ctx, 1370, 1790, 220, 150, 8, '#c98f74', '#b37a60', 2);
+    ctx.strokeStyle = 'rgba(255, 246, 230, .32)';
     ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       ctx.beginPath();
-      ctx.moveTo(2012 + i * 14, 804);
-      ctx.lineTo(2012 + i * 14, 936);
+      ctx.moveTo(1382 + i * 26, 1800);
+      ctx.lineTo(1382 + i * 26, 1930);
       ctx.stroke();
     }
 
-    // 窗外灯光
-    const light = ctx.createLinearGradient(0, 100, 0, 820);
-    light.addColorStop(0, 'rgba(255, 243, 199, .5)');
-    light.addColorStop(0.55, 'rgba(255, 243, 199, .18)');
-    light.addColorStop(1, 'rgba(255, 243, 199, 0)');
-    ctx.fillStyle = light;
-    ctx.beginPath();
-    ctx.moveTo(880, 100);
-    ctx.lineTo(1200, 100);
-    ctx.lineTo(1430, 820);
-    ctx.lineTo(660, 820);
-    ctx.closePath();
-    ctx.fill();
+    // 门洞与门槛
+    DOORS.forEach(function (door) {
+      if (door.axis === 'v') {
+        ctx.fillStyle = '#c9ac86';
+        ctx.fillRect(door.planeX - 19, door.gap.a, 38, door.gap.b - door.gap.a);
+        ctx.strokeStyle = 'rgba(120, 90, 60, .3)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(door.planeX, door.gap.a);
+        ctx.lineTo(door.planeX, door.gap.b);
+        ctx.stroke();
+        // 门框
+        fillRR(ctx, door.planeX - 24, door.gap.a - 12, 48, 12, 3, '#d9c6a9', '#c7b294', 1.5);
+        fillRR(ctx, door.planeX - 24, door.gap.b, 48, 12, 3, '#d9c6a9', '#c7b294', 1.5);
+      } else {
+        ctx.fillStyle = '#c9ac86';
+        ctx.fillRect(door.gap.a, door.planeY - 19, door.gap.b - door.gap.a, 38);
+        ctx.strokeStyle = 'rgba(120, 90, 60, .3)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(door.gap.a, door.planeY);
+        ctx.lineTo(door.gap.b, door.planeY);
+        ctx.stroke();
+        fillRR(ctx, door.gap.a - 12, door.planeY - 24, 12, 48, 3, '#d9c6a9', '#c7b294', 1.5);
+        fillRR(ctx, door.gap.b, door.planeY - 24, 12, 48, 3, '#d9c6a9', '#c7b294', 1.5);
+      }
+    });
+
+    // 房间标识（地面浅色文字）
+    function roomLabel(text, x, y) {
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = '#6b5337';
+      ctx.font = '700 22px "Avenir Next", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+    roomLabel('BEDROOM', 700, 860);
+    roomLabel('LIVING ROOM', 1518, 1160);
+    roomLabel('KITCHEN', 640, 1870);
+    roomLabel('BATHROOM', 2400, 1600);
+    roomLabel("EMMA'S ROOM", 2620, 900);
 
     // 边缘压暗
     const edge = ctx.createLinearGradient(0, H - 80, 0, H);
@@ -697,6 +1145,15 @@
     ctx.fillRect(0, H - 80, W, 80);
 
     return canvas;
+  }
+
+  /* ---------- 区域判断 ---------- */
+  function roomAt(x, y) {
+    for (let i = 0; i < ROOMS.length; i++) {
+      const room = ROOMS[i];
+      if (x >= room.x1 && x <= room.x2 && y >= room.y1 && y <= room.y2) return room;
+    }
+    return ROOMS[ROOMS.length - 1];
   }
 
   /* ---------- 寻路 ---------- */
@@ -848,7 +1305,7 @@
     }
 
     let guard = 0;
-    while (heap.length && guard++ < 20000) {
+    while (heap.length && guard++ < 30000) {
       const node = heapPop(heap);
       const idx = node.i;
       if (closed[idx]) continue;
@@ -899,54 +1356,18 @@
   }
 
   const PROPS = [
-    {
-      id: 'bed',
-      label: '查看床铺',
-      x: 265,
-      y: 570,
-      r: 100,
-      inspect: '床垫 mattress 有点软。先把箱子收好，晚上才能睡个安稳觉。'
-    },
-    {
-      id: 'wardrobe',
-      label: '查看衣柜',
-      x: 270,
-      y: 185,
-      r: 100,
-      inspect: '衣柜 wardrobe 里还空着一半，正好能放下你的外套。'
-    },
-    {
-      id: 'bookshelf',
-      label: '查看书架',
-      x: 680,
-      y: 185,
-      r: 100,
-      inspect: '书架上堆着上学期的教材，期末前得好好 revise 一遍。'
-    },
-    {
-      id: 'desk',
-      label: '查看书桌',
-      x: 1290,
-      y: 195,
-      r: 105,
-      inspect: '桌上摊着没写完的 draft，台灯还亮着，deadline 快到了。'
-    },
-    {
-      id: 'fridge',
-      label: '查看冰箱',
-      x: 1920,
-      y: 1145,
-      r: 105,
-      inspect: '冰箱里只剩一点牛奶和鸡蛋，得买些 nutritious 的食材。'
-    },
-    {
-      id: 'plant',
-      label: '查看绿植',
-      x: 2032,
-      y: 238,
-      r: 85,
-      inspect: '窗边的绿植需要一点 moisture，叶子已经有点卷了。'
-    }
+    { id: 'bed', label: '查看床铺', x: 240, y: 370, r: 120, inspect: '床垫 mattress 有点软。先把箱子收好，晚上才能睡个安稳觉。' },
+    { id: 'wardrobe', label: '查看衣柜', x: 240, y: 707, r: 105, inspect: '衣柜 wardrobe 里还空着一半，正好能放下你的外套。' },
+    { id: 'bookshelf', label: '查看书架', x: 580, y: 165, r: 105, inspect: '书架上堆着上学期的教材，期末前得好好 revise 一遍。' },
+    { id: 'desk', label: '查看书桌', x: 930, y: 175, r: 110, inspect: '桌上摊着没写完的 draft，台灯还亮着，deadline 快到了。' },
+    { id: 'plant', label: '查看绿植', x: 1060, y: 780, r: 90, inspect: '窗边的绿植需要一点 moisture，叶子已经有点卷了。' },
+    { id: 'fridge', label: '查看冰箱', x: 170, y: 1225, r: 110, inspect: '冰箱里只剩一点牛奶和鸡蛋，得买些 nutritious 的食材。' },
+    { id: 'counter', label: '查看厨房台面', x: 400, y: 1062, r: 110, inspect: '台面上还留着昨晚的 pasta，水槽里泡着一只杯子。' },
+    { id: 'sofa', label: '查看沙发', x: 1465, y: 200, r: 130, inspect: '客厅的沙发 sofa 很软，周末可以窝在这里看一整天剧。' },
+    { id: 'tv', label: '查看电视', x: 1470, y: 745, r: 110, inspect: '电视还停在上次的频道，遥控器就放在茶几上。' },
+    { id: 'dining', label: '查看餐桌', x: 1490, y: 1405, r: 115, inspect: '餐桌上摊着外卖菜单，晚上可以约 Emma 一起点餐。' },
+    { id: 'bathtub', label: '查看浴缸', x: 2080, y: 1120, r: 125, inspect: '浴缸 bathtub 擦得很干净，热水要等一会儿才来。' },
+    { id: 'washer', label: '查看洗衣机', x: 1960, y: 1760, r: 100, inspect: '洗衣机里还转着上一桶衣服，得记得一会儿来晾。' }
   ];
 
   window.DORM_WORLD = {
@@ -954,11 +1375,15 @@
     H: H,
     FLOOR: FLOOR,
     SPAWN: SPAWN,
-    DOOR_SPAWN: DOOR_SPAWN,
+    ENTRANCE_SPAWN: ENTRANCE_SPAWN,
     EMMA: EMMA,
+    ROOMS: ROOMS,
+    WALLS: WALLS,
+    DOORS: DOORS,
     OBSTACLES: OBSTACLES,
     FURNITURE: FURNITURE,
     PROPS: PROPS,
+    roomAt: roomAt,
     buildBase: buildBase,
     findPath: findPath,
     isWalkable: function (x, y) { return !pointBlocked(x, y, RADIUS); }
