@@ -1,0 +1,1716 @@
+/* 横版特写层：对话特写（Emma）与专注模式（书桌学习）
+ * 由 app.js 在俯视角交互时调用 window.Cinema.openDialog() / openFocus()。
+ * 特写层内自绘横版场景，对话文本仍复用 app.js 的对话引擎（通过 DormTalk）。
+ */
+(function () {
+  const $ = function (id) { return document.getElementById(id); };
+  const esc = function (s) {
+    if (window.CET6 && window.CET6.escapeHtml) return window.CET6.escapeHtml(s);
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  };
+
+  const root = $('cinema');
+  if (!root) return;
+
+  const canvas = $('cinemaCanvas');
+  const ctx = canvas.getContext('2d');
+  const fade = $('cinemaFade');
+  const kicker = $('cinemaKicker');
+  const title = $('cinemaTitle');
+  const exitBtn = $('cinemaExit');
+  const dialogSec = $('cineDialog');
+  const focusSec = $('cineFocus');
+  const messagesEl = $('cineMessages');
+  const chipsEl = $('cineChips');
+  const coachEl = $('cineCoachHint');
+  const suggestionsEl = $('cineSuggestions');
+  const stylesEl = $('cineStyles');
+  const composer = $('cineComposer');
+  const inputEl = $('cineInput');
+  const micBtn = $('cineMicBtn');
+  const engineBadge = $('cineEngineBadge');
+  const focusHint = $('focusHint');
+  const focusControls = $('focusControls');
+  const focusJumpBtn = $('focusJumpBtn');
+  const focusSitBtn = $('focusSitBtn');
+  const fpChooser = $('fpChooser');
+  const focusTask = $('focusTask');
+  const taskKind = $('taskKind');
+  const taskBody = $('taskBody');
+  const taskClose = $('taskClose');
+
+  const PLAYER_PALETTES = {
+    female: {
+      hoodie: '#8fa99a', hoodieDark: '#7b9585', jeans: '#5e7280',
+      shoe: '#39434c', skin: '#f1c7a5', hair: '#5b4436', style: 'long'
+    },
+    male: {
+      hoodie: '#7d99b5', hoodieDark: '#6a869f', jeans: '#4f6577',
+      shoe: '#39434c', skin: '#f0c6a4', hair: '#3c352d', style: 'short'
+    }
+  };
+
+  const EMMA_PALETTE = {
+    hoodie: '#c97b5a', hoodieDark: '#b86a4b', jeans: '#6d8090',
+    shoe: '#3f4b56', skin: '#f2c9a8', hair: '#4a3a30', style: 'bun'
+  };
+
+  /* 书桌特写使用固定的虚拟坐标系，再按视口 cover + 2.3 倍镜头缩放绘制 */
+  const VW = 1440;
+  const VH = 900;
+  const FLOOR_Y = 740;
+  const CHAIR_X = 720;
+  const CHAIR_W = 150;
+  const SEAT_Y = 620;
+  const WALK_MIN = 442;
+  const WALK_MAX = 998;
+  const ZOOM_MAX = 2.3;
+  const ZOOM_FOCUS = { x: 720, y: 620 };
+  const PLAYER_H = 118;
+
+  let mode = null;            // 'dialog' | 'focus'
+  let W = 0;
+  let H = 0;
+  let dpr = 1;
+  let raf = 0;
+  let lastT = 0;
+  let time = 0;
+  let opening = false;
+  let styleCursor = 0;
+
+  const focus = {
+    phase: 'closeup',          // 'closeup' | 'fp'
+    x: 720,
+    feetY: 730,
+    vy: 0,
+    onGround: true,
+    onChair: false,
+    walk: 0,
+    facing: 1,
+    zoom: 1,
+    camX: 720,
+    sitT: 0,
+    task: null,
+    keys: { left: false, right: false },
+    jump: false,
+    fpT: 0
+  };
+
+  /* ---------- 基础绘制工具 ---------- */
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  function rr(x, y, w, h, r) {
+    const radius = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  function fillRR(x, y, w, h, r, color) {
+    rr(x, y, w, h, r);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function circle(x, y, r, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    if (color) {
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
+
+  /* ---------- 人物 ---------- */
+  function drawPerson(o) {
+    const p = o.palette || PLAYER_PALETTES.male;
+    const s = o.scale || 1;
+    const walking = !o.sitting && o.walk;
+    const swing = walking ? Math.sin(o.walk) * 0.42 : 0;
+    const bob = o.sitting ? 0 : (walking ? Math.abs(Math.sin(o.walk)) * 3 : Math.sin(time * 2.1 + (o.phase || 0)) * 1.5);
+
+    ctx.save();
+    ctx.translate(o.x, o.feetY);
+    ctx.scale(s * (o.facing === -1 ? -1 : 1), s);
+
+    ctx.save();
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = '#1d1208';
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 42, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.translate(0, -bob);
+
+    if (o.sitting) {
+      ctx.fillStyle = p.jeans;
+      fillRR(-26, -76, 56, 24, 11, p.jeans);
+      fillRR(22, -60, 21, 56, 10, p.jeans);
+      fillRR(16, -10, 32, 13, 6, p.shoe);
+    } else {
+      ctx.save();
+      ctx.translate(-17, -64);
+      ctx.rotate(swing * 0.16);
+      fillRR(-9, 0, 18, 60, 9, p.jeans);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(17, -64);
+      ctx.rotate(-swing * 0.16);
+      fillRR(-9, 0, 18, 60, 9, p.jeans);
+      ctx.restore();
+      fillRR(-29, -9, 27, 13, 6, p.shoe);
+      fillRR(3, -9, 27, 13, 6, p.shoe);
+    }
+
+    const torsoTop = o.sitting ? -160 : -154;
+    const torsoH = 92;
+
+    ctx.fillStyle = p.hoodie;
+    fillRR(-31, torsoTop, 62, torsoH, 20, p.hoodie);
+    fillRR(-17, torsoTop + torsoH - 32, 34, 18, 9, p.hoodieDark);
+
+    const armSwing = walking ? swing * 0.5 : 0;
+    ctx.save();
+    ctx.translate(-31, torsoTop + 12);
+    ctx.rotate(-armSwing);
+    fillRR(-9, 0, 17, 62, 8, p.hoodieDark);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(31, torsoTop + 12);
+    ctx.rotate(armSwing);
+    fillRR(-8, 0, 17, 62, 8, p.hoodieDark);
+    ctx.restore();
+    circle(-32, torsoTop + 77, 6, p.skin);
+    circle(32, torsoTop + 77, 6, p.skin);
+
+    ctx.fillStyle = p.skin;
+    ctx.fillRect(-6, torsoTop - 10, 12, 15);
+
+    const headY = torsoTop - 27;
+    circle(0, headY, 24, p.skin);
+    circle(-23, headY + 2, 5, p.skin);
+    circle(23, headY + 2, 5, p.skin);
+
+    ctx.fillStyle = p.hair;
+    if (p.style === 'long') {
+      ctx.beginPath();
+      ctx.arc(0, headY - 2, 24.5, Math.PI * 0.98, Math.PI * 2.02);
+      ctx.closePath();
+      ctx.fill();
+      fillRR(-25, headY - 4, 9, 52, 4, p.hair);
+      fillRR(16, headY - 4, 9, 52, 4, p.hair);
+      ctx.beginPath();
+      ctx.ellipse(4, headY - 16, 20, 10, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.style === 'bun') {
+      ctx.beginPath();
+      ctx.arc(0, headY - 2, 24.5, Math.PI * 0.96, Math.PI * 2.04);
+      ctx.closePath();
+      ctx.fill();
+      circle(0, headY - 28, 11, p.hair);
+      ctx.beginPath();
+      ctx.ellipse(-5, headY - 14, 18, 9, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, headY - 2, 24.5, Math.PI * 0.98, Math.PI * 2.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-6, headY - 15, 16, 8, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#3a2b22';
+    ctx.beginPath();
+    ctx.arc(-8, headY + 3, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(8, headY + 3, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(214,130,110,.32)';
+    ctx.beginPath();
+    ctx.ellipse(-14, headY + 11, 5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(14, headY + 11, 5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#9c5f4c';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, headY + 10, 6, Math.PI * 0.2, Math.PI * 0.8);
+    ctx.stroke();
+
+    if (o.headphones) {
+      ctx.strokeStyle = '#2f2a26';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, headY - 2, 27, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.stroke();
+      fillRR(-33, headY - 4, 10, 20, 5, '#2f2a26');
+      fillRR(23, headY - 4, 10, 20, 5, '#2f2a26');
+    }
+
+    ctx.restore();
+  }
+
+  function drawSittingBack(x, seatY, scale, p, headphones) {
+    ctx.save();
+    ctx.translate(x, seatY);
+    ctx.scale(scale, scale);
+
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = '#120c07';
+    ctx.beginPath();
+    ctx.ellipse(0, 30, 46, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    fillRR(-34, -124, 68, 112, 22, p.hoodie);
+    fillRR(-40, -110, 12, 74, 6, p.hoodieDark);
+    fillRR(28, -110, 12, 74, 6, p.hoodieDark);
+
+    circle(0, -152, 27, p.skin);
+
+    ctx.fillStyle = p.hair;
+    if (p.style === 'long') {
+      ctx.beginPath();
+      ctx.arc(0, -154, 27.5, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.closePath();
+      ctx.fill();
+      fillRR(-28, -158, 56, 62, 20, p.hair);
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, -154, 27.5, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (headphones) {
+      ctx.strokeStyle = '#2f2a26';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, -154, 30, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.stroke();
+      fillRR(-37, -156, 12, 22, 6, '#2f2a26');
+      fillRR(25, -156, 12, 22, 6, '#2f2a26');
+    }
+
+    ctx.restore();
+  }
+
+  /* ---------- 对话特写场景 ---------- */
+  function drawDialogScene() {
+    const w = W;
+    const h = H;
+    const portrait = h > w * 1.05;
+    const horizon = h * (portrait ? 0.45 : 0.62);
+
+    const wall = ctx.createLinearGradient(0, 0, 0, horizon);
+    wall.addColorStop(0, '#e6d2b7');
+    wall.addColorStop(0.55, '#f1e1cb');
+    wall.addColorStop(1, '#e4cfb2');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, w, horizon);
+
+    const glow = ctx.createRadialGradient(w * 0.7, h * 0.18, 10, w * 0.7, h * 0.18, Math.max(w, h) * 0.62);
+    glow.addColorStop(0, 'rgba(255,236,196,.5)');
+    glow.addColorStop(1, 'rgba(255,236,196,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, horizon);
+
+    const floor = ctx.createLinearGradient(0, horizon, 0, h);
+    floor.addColorStop(0, '#bb8d60');
+    floor.addColorStop(1, '#8b603d');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, horizon, w, h - horizon);
+
+    ctx.strokeStyle = 'rgba(80,48,26,.16)';
+    ctx.lineWidth = 1.4;
+    for (let i = 1; i <= 9; i++) {
+      const y = horizon + (h - horizon) * (i * i) / 81;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#cbb08e';
+    ctx.fillRect(0, horizon - 14, w, 14);
+
+    drawDayWindow(
+      portrait ? w * 0.06 : w * 0.11,
+      portrait ? h * 0.045 : h * 0.11,
+      portrait ? w * 0.38 : Math.min(w * 0.23, 300),
+      portrait ? h * 0.17 : h * 0.33
+    );
+
+    if (portrait) {
+      drawFrame(w * 0.8, h * 0.05, w * 0.14, h * 0.07, '#cf9d74');
+      drawFrame(w * 0.9, h * 0.08, w * 0.08, h * 0.05, '#9fb29a');
+    } else {
+      drawFrame(w * 0.78, h * 0.13, Math.min(w * 0.1, 110), h * 0.15, '#cf9d74');
+      drawFrame(w * 0.885, h * 0.17, Math.min(w * 0.07, 78), h * 0.1, '#9fb29a');
+    }
+
+    drawPlant(portrait ? w * 0.9 : w * 0.17, horizon - 4, Math.min(w, h) * (portrait ? 0.1 : 0.15));
+
+    drawStringLights(w, horizon);
+
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    const rugW = Math.min(w * 0.66, 780);
+    const rugH = rugW * 0.18;
+    ctx.fillStyle = '#c8a27e';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.5, horizon + h * 0.1, rugW / 2, rugH / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,78,44,.32)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+
+    const scale = portrait
+      ? clamp(w / 320, 0.85, 1.5)
+      : clamp(h / 700, 0.62, 1.1) * 1.28;
+    const feetY = horizon + h * (portrait ? 0.06 : 0.045);
+
+    drawPerson({
+      x: w * (portrait ? 0.37 : 0.415),
+      feetY: feetY,
+      scale: scale,
+      palette: playerPalette(),
+      facing: 1,
+      phase: 0.4
+    });
+
+    drawPerson({
+      x: w * (portrait ? 0.63 : 0.585),
+      feetY: feetY,
+      scale: scale,
+      palette: EMMA_PALETTE,
+      facing: -1,
+      phase: 2.2
+    });
+
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#fff6e4';
+    ctx.font = '600 12px "Avenir Next", "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Emma', w * (portrait ? 0.63 : 0.585), feetY - 226 * scale);
+    ctx.restore();
+  }
+
+  function drawDayWindow(x, y, w, h) {
+    fillRR(x - 10, y - 10, w + 20, h + 20, 8, '#d8bd9b');
+
+    const sky = ctx.createLinearGradient(0, y, 0, y + h);
+    sky.addColorStop(0, '#bcdfef');
+    sky.addColorStop(1, '#eef2d8');
+    ctx.fillStyle = sky;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.beginPath();
+    ctx.ellipse(x + w * 0.28, y + h * 0.3, w * 0.14, h * 0.05, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + w * 0.68, y + h * 0.2, w * 0.18, h * 0.06, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(150,176,178,.4)';
+    ctx.fillRect(x, y + h * 0.74, w, h * 0.26);
+
+    ctx.strokeStyle = '#c8ad8b';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y);
+    ctx.lineTo(x + w / 2, y + h);
+    ctx.moveTo(x, y + h / 2);
+    ctx.lineTo(x + w, y + h / 2);
+    ctx.stroke();
+
+    fillRR(x - 40, y - 14, 30, h + 28, 14, '#d9a98e');
+    fillRR(x + w + 10, y - 14, 30, h + 28, 14, '#d9a98e');
+  }
+
+  function drawFrame(x, y, w, h, color) {
+    fillRR(x, y, w, h, 5, '#8a6a48');
+    fillRR(x + 5, y + 5, w - 10, h - 10, 3, color);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.24, y + h * 0.72);
+    ctx.lineTo(x + w * 0.48, y + h * 0.34);
+    ctx.lineTo(x + w * 0.74, y + h * 0.72);
+    ctx.stroke();
+  }
+
+  function drawPlant(x, y, size) {
+    fillRR(x - size * 0.2, y - size * 0.42, size * 0.4, size * 0.42, 5, '#b5714f');
+    ctx.strokeStyle = '#5f7d58';
+    ctx.lineWidth = 3;
+    const leaves = [
+      [-0.32, -0.78, -0.5, -1.26],
+      [0.05, -0.9, -0.02, -1.5],
+      [0.32, -0.76, 0.56, -1.2],
+      [-0.16, -0.86, -0.36, -1.38]
+    ];
+    leaves.forEach(function (l) {
+      ctx.beginPath();
+      ctx.moveTo(x + size * l[0], y + size * l[1]);
+      ctx.quadraticCurveTo(x + size * l[2], y + size * l[3], x + size * l[2] * 0.9, y + size * l[3]);
+      ctx.stroke();
+    });
+    ctx.fillStyle = '#6f9068';
+    leaves.forEach(function (l) {
+      ctx.beginPath();
+      ctx.ellipse(x + size * l[2], y + size * l[3], size * 0.11, size * 0.055, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawStringLights(w, horizon) {
+    ctx.strokeStyle = 'rgba(120,94,64,.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, horizon * 0.12);
+    ctx.quadraticCurveTo(w * 0.5, horizon * 0.34, w, horizon * 0.1);
+    ctx.stroke();
+
+    for (let i = 1; i < 11; i++) {
+      const t = i / 11;
+      const x = w * t;
+      const y = (1 - t) * (1 - t) * horizon * 0.12 + 2 * (1 - t) * t * horizon * 0.34 + t * t * horizon * 0.1;
+      const r = 3.4 + Math.sin(time * 2 + i) * 0.5;
+      const g = ctx.createRadialGradient(x, y + 6, 1, x, y + 6, 16);
+      g.addColorStop(0, 'rgba(255,214,140,.8)');
+      g.addColorStop(1, 'rgba(255,214,140,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y + 6, 16, 0, Math.PI * 2);
+      ctx.fill();
+      circle(x, y + 6, r, '#ffd98e');
+    }
+  }
+
+  /* ---------- 专注模式：2.3 倍书桌特写 ---------- */
+  function sceneBase() {
+    const bs = Math.max(W / VW, H / VH);
+    return { bs: bs, ox: (W - VW * bs) / 2, oy: (H - VH * bs) / 2 };
+  }
+
+  function applySceneTransform() {
+    const b = sceneBase();
+    const z = focus.zoom;
+    ctx.translate(b.ox, b.oy);
+    ctx.scale(b.bs, b.bs);
+    ctx.translate(focus.camX, ZOOM_FOCUS.y);
+    ctx.scale(z, z);
+    ctx.translate(-focus.camX, -ZOOM_FOCUS.y);
+  }
+
+  function virtualToScreen(vx, vy) {
+    const b = sceneBase();
+    const z = focus.zoom;
+    return {
+      x: b.ox + (focus.camX + (vx - focus.camX) * z) * b.bs,
+      y: b.oy + (ZOOM_FOCUS.y + (vy - ZOOM_FOCUS.y) * z) * b.bs
+    };
+  }
+
+  function drawFocusScene() {
+    if (focus.phase === 'fp') drawFirstPersonScene();
+    else drawCloseupScene();
+  }
+
+  function drawCloseupScene() {
+    ctx.save();
+    applySceneTransform();
+
+    const wall = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+    wall.addColorStop(0, '#2a231d');
+    wall.addColorStop(0.55, '#3a3027');
+    wall.addColorStop(1, '#4b3c2e');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, VW, FLOOR_Y);
+
+    const glow = ctx.createRadialGradient(1010, 360, 30, 1010, 360, 520);
+    glow.addColorStop(0, 'rgba(255,198,122,.36)');
+    glow.addColorStop(1, 'rgba(255,198,122,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, VW, FLOOR_Y);
+
+    drawFrame(560, 150, 150, 110, '#b08a62');
+    drawFrame(760, 190, 100, 76, '#8a9a83');
+
+    const floor = ctx.createLinearGradient(0, FLOOR_Y, 0, VH);
+    floor.addColorStop(0, '#2b2016');
+    floor.addColorStop(1, '#17110c');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, FLOOR_Y, VW, VH - FLOOR_Y);
+
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#4a3826';
+    ctx.beginPath();
+    ctx.ellipse(720, 812, 430, 62, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(140,106,70,.32)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+
+    // 书桌（镜头聚焦在桌面前的地面）
+    const deskTop = 545;
+    fillRR(300, deskTop, 26, FLOOR_Y - deskTop, 4, '#4a3423');
+    fillRR(1114, deskTop, 26, FLOOR_Y - deskTop, 4, '#4a3423');
+    drawDeskLamp(1000, deskTop - 6, 82);
+    fillRR(230, deskTop - 15, 980, 28, 9, '#7a5334');
+    fillRR(230, deskTop + 13, 980, 14, 6, '#5e3f28');
+
+    drawDeskLaptop(520, deskTop - 15, 0.85);
+    drawPapers(700, deskTop - 15);
+    drawBooks(850, deskTop - 15);
+    drawCoffeeCup(930, deskTop - 15);
+
+    drawChairCloseup();
+
+    if (focus.sitT > 0 || focus.onChair) {
+      drawSittingBack(CHAIR_X, SEAT_Y + 2, 0.56, playerPalette(), false);
+    } else {
+      drawPerson({
+        x: focus.x,
+        feetY: focus.feetY,
+        scale: 0.6,
+        palette: playerPalette(),
+        facing: focus.facing,
+        walk: focus.walk
+      });
+    }
+
+    ctx.restore();
+  }
+
+  function drawChairCloseup() {
+    const left = CHAIR_X - CHAIR_W / 2;
+    ctx.save();
+    ctx.strokeStyle = '#5c402b';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(left + 14, SEAT_Y + 10);
+    ctx.lineTo(left + 18, FLOOR_Y);
+    ctx.moveTo(left + CHAIR_W - 14, SEAT_Y + 10);
+    ctx.lineTo(left + CHAIR_W - 18, FLOOR_Y);
+    ctx.stroke();
+
+    fillRR(left, SEAT_Y - 12, CHAIR_W, 22, 9, '#7a5536');
+    fillRR(left + 8, SEAT_Y - 96, CHAIR_W - 16, 92, 14, '#6a4a30');
+    fillRR(left + 18, SEAT_Y - 84, CHAIR_W - 36, 64, 10, '#7d5a3b');
+
+    if (focus.phase === 'closeup' && focus.sitT <= 0) {
+      ctx.globalAlpha = 0.45 + Math.sin(time * 3.4) * 0.18;
+      ctx.strokeStyle = '#ffd98e';
+      ctx.lineWidth = 3;
+      rr(left - 14, SEAT_Y - 108, CHAIR_W + 28, 150, 16);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawDeskLaptop(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    fillRR(-86, -8, 172, 20, 6, '#3a3029');
+    fillRR(-72, -10, 144, 9, 3, '#5a4d41');
+    ctx.fillStyle = '#4d6b7a';
+    ctx.beginPath();
+    ctx.moveTo(-70, -10);
+    ctx.lineTo(-58, -96);
+    ctx.lineTo(60, -96);
+    ctx.lineTo(70, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#2b333a';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.globalAlpha = 0.55;
+    fillRR(-50, -82, 96, 4, 2, '#cfe7ef');
+    fillRR(-50, -70, 72, 3, 1.5, '#cfe7ef');
+    fillRR(-50, -60, 84, 3, 1.5, '#cfe7ef');
+    ctx.restore();
+  }
+
+  function drawCoffeeCup(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    fillRR(-20, -44, 40, 44, 8, '#f2e6d2');
+    fillRR(-20, -44, 40, 9, 4, '#d9c3a4');
+    ctx.strokeStyle = '#d9c3a4';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(22, -22, 13, -1.2, 1.2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,244,222,.5)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-6, -54);
+    ctx.quadraticCurveTo(-16, -74, -4, -94);
+    ctx.moveTo(10, -52);
+    ctx.quadraticCurveTo(2, -70, 12, -86);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPapers(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.05);
+    fillRR(-46, -40, 92, 40, 3, '#fbf4e4');
+    ctx.strokeStyle = '#cdbfa6';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-36, -31 + i * 7);
+      ctx.lineTo(28 - i * 5, -31 + i * 7);
+      ctx.stroke();
+    }
+    ctx.rotate(0.12);
+    ctx.strokeStyle = '#c9a04e';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(20, 6);
+    ctx.lineTo(58, -22);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBooks(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    fillRR(-46, -20, 92, 20, 4, '#8a5d43');
+    fillRR(-40, -38, 80, 18, 4, '#6f8d78');
+    fillRR(-48, -54, 68, 16, 4, '#b08152');
+    ctx.fillStyle = 'rgba(255,246,220,.5)';
+    ctx.fillRect(-36, -34, 30, 3);
+    ctx.restore();
+  }
+
+  function drawDeskLamp(x, y, size) {
+    const g = ctx.createRadialGradient(x, y - size * 0.5, 8, x, y - size * 0.5, size * 2.4);
+    g.addColorStop(0, 'rgba(255,204,132,.6)');
+    g.addColorStop(1, 'rgba(255,204,132,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y - size * 0.5, size * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#c9a06a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + size * 0.3, y - size * 0.9);
+    ctx.lineTo(x + size * 0.02, y - size * 1.12);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2b977';
+    ctx.beginPath();
+    ctx.moveTo(x - size * 0.34, y - size * 0.9);
+    ctx.lineTo(x + size * 0.4, y - size * 0.9);
+    ctx.lineTo(x + size * 0.16, y - size * 1.34);
+    ctx.lineTo(x - size * 0.1, y - size * 1.34);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  /* ---------- 第一人称：桌面前方 + 打字双手 ---------- */
+  function drawFirstPersonScene() {
+    const w = W;
+    const h = H;
+    const p = playerPalette();
+
+    const wall = ctx.createLinearGradient(0, 0, 0, h * 0.58);
+    wall.addColorStop(0, '#241e19');
+    wall.addColorStop(0.55, '#3a3027');
+    wall.addColorStop(1, '#544331');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, w, h);
+
+    const lampGlow = ctx.createRadialGradient(w * 0.16, h * 0.26, 20, w * 0.16, h * 0.26, w * 0.55);
+    lampGlow.addColorStop(0, 'rgba(255,206,138,.4)');
+    lampGlow.addColorStop(1, 'rgba(255,206,138,0)');
+    ctx.fillStyle = lampGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    const deskTop = h * 0.56;
+    const desk = ctx.createLinearGradient(0, deskTop, 0, h);
+    desk.addColorStop(0, '#7d5839');
+    desk.addColorStop(0.55, '#5e4029');
+    desk.addColorStop(1, '#422c1c');
+    ctx.fillStyle = desk;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.02, h);
+    ctx.lineTo(w * 0.98, h);
+    ctx.lineTo(w * 0.91, deskTop);
+    ctx.lineTo(w * 0.09, deskTop);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,229,186,.22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.09, deskTop + 2);
+    ctx.lineTo(w * 0.91, deskTop + 2);
+    ctx.stroke();
+
+    for (let i = 1; i < 7; i++) {
+      const y = deskTop + (h - deskTop) * (i / 7);
+      ctx.strokeStyle = 'rgba(30,18,9,.16)';
+      ctx.beginPath();
+      ctx.moveTo(w * (0.09 - 0.012 * i), y);
+      ctx.lineTo(w * (0.91 + 0.012 * i), y);
+      ctx.stroke();
+    }
+
+    drawFPLamp(w * 0.13, h * 0.6, Math.min(w, h) * 0.16);
+    drawFPLaptop(w * 0.49, h * 0.63, Math.min(w * 0.42, h * 0.62));
+    drawFPPaper(w * 0.73, h * 0.66, Math.min(w, h) * 0.16);
+    drawFPCup(w * 0.86, h * 0.62, Math.min(w, h) * 0.1);
+    drawFPHeadphones(w * 0.25, h * 0.7, Math.min(w, h) * 0.09);
+
+    drawTypingHands(w, h, p);
+
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.58, Math.min(w, h) * 0.3, w * 0.5, h * 0.58, Math.max(w, h) * 0.8);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(8,4,2,.55)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function drawFPLamp(x, y, size) {
+    const g = ctx.createRadialGradient(x, y - size * 0.7, 10, x, y - size * 0.7, size * 2.2);
+    g.addColorStop(0, 'rgba(255,204,132,.55)');
+    g.addColorStop(1, 'rgba(255,204,132,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y - size * 0.7, size * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#b98f5e';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + size * 0.18, y - size * 1.2);
+    ctx.lineTo(x - size * 0.08, y - size * 1.6);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e8c185';
+    ctx.beginPath();
+    ctx.moveTo(x - size * 0.42, y - size * 1.24);
+    ctx.lineTo(x + size * 0.36, y - size * 1.24);
+    ctx.lineTo(x + size * 0.1, y - size * 1.78);
+    ctx.lineTo(x - size * 0.2, y - size * 1.78);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawFPLaptop(cx, baseY, size) {
+    const w = size;
+    const h = w * 0.62;
+    ctx.save();
+    ctx.translate(cx, baseY);
+    fillRR(-w / 2, -h * 0.34, w, h * 0.34, 8, '#2f2a25');
+    fillRR(-w / 2 + 8, -h * 0.3, w - 16, h * 0.18, 4, '#3d3731');
+
+    ctx.fillStyle = '#57707d';
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.44, -h * 0.34);
+    ctx.lineTo(-w * 0.37, -h * 1.22);
+    ctx.lineTo(w * 0.37, -h * 1.22);
+    ctx.lineTo(w * 0.44, -h * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#221d19';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    const screen = ctx.createLinearGradient(0, -h * 1.2, 0, -h * 0.4);
+    screen.addColorStop(0, 'rgba(205,231,239,.34)');
+    screen.addColorStop(1, 'rgba(205,231,239,.08)');
+    ctx.fillStyle = screen;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.4, -h * 0.38);
+    ctx.lineTo(-w * 0.34, -h * 1.16);
+    ctx.lineTo(w * 0.34, -h * 1.16);
+    ctx.lineTo(w * 0.4, -h * 0.38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFPPaper(x, y, size) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.06);
+    fillRR(-size * 0.6, -size * 0.42, size * 1.2, size * 0.8, 4, '#f7eedd');
+    ctx.strokeStyle = '#c8b899';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.48, -size * 0.3 + i * size * 0.1);
+      ctx.lineTo(size * 0.4 - i * size * 0.04, -size * 0.3 + i * size * 0.1);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#d8a94e';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(size * 0.3, size * 0.14);
+    ctx.lineTo(size * 0.62, -size * 0.12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawFPHeadphones(x, y, size) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = '#2f2a26';
+    ctx.lineWidth = Math.max(4, size * 0.14);
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.35, size * 0.8, Math.PI * 1.03, Math.PI * 1.97);
+    ctx.stroke();
+    fillRR(-size * 0.98, -size * 0.42, size * 0.42, size * 0.72, size * 0.18, '#2f2a26');
+    fillRR(size * 0.56, -size * 0.42, size * 0.42, size * 0.72, size * 0.18, '#2f2a26');
+    ctx.restore();
+  }
+
+  function drawFPCup(x, y, size) {
+    ctx.save();
+    ctx.translate(x, y);
+    fillRR(-size * 0.5, -size * 0.9, size, size * 0.9, 8, '#f0e2cc');
+    fillRR(-size * 0.5, -size * 0.9, size, size * 0.18, 6, '#d9c3a4');
+    ctx.strokeStyle = '#d9c3a4';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(size * 0.55, -size * 0.45, size * 0.3, -1.2, 1.2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,244,222,.45)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.12, -size * 1.05);
+    ctx.quadraticCurveTo(-size * 0.32, -size * 1.4, -size * 0.1, -size * 1.7);
+    ctx.moveTo(size * 0.2, -size * 1.02);
+    ctx.quadraticCurveTo(size * 0.04, -size * 1.34, size * 0.24, -size * 1.58);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTypingHands(w, h, p) {
+    const typing = Math.sin(time * 1.4) > -0.5;
+    const t = time * 8.5;
+    const handY = h * 0.80;
+
+    // 键盘前沿
+    const kbW = Math.min(w * 0.48, h * 0.9);
+    const kbX = w / 2 - kbW / 2;
+    fillRR(kbX, h * 0.865, kbW, h * 0.09, 10, '#2b2622');
+    fillRR(kbX + 10, h * 0.878, kbW - 20, h * 0.05, 6, '#3a332c');
+    ctx.strokeStyle = 'rgba(255,235,200,.08)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const y = h * 0.878 + (h * 0.05) * (i / 4) + 6;
+      ctx.beginPath();
+      ctx.moveTo(kbX + 18, y);
+      ctx.lineTo(kbX + kbW - 18, y);
+      ctx.stroke();
+    }
+
+    function arm(side) {
+      const dir = side === 'left' ? -1 : 1;
+      const bob = typing ? (Math.sin(t + (side === 'left' ? 0 : 1.7)) * 0.5 + 0.5) * 7 : 0;
+      const wristX = w * (0.5 + dir * 0.125);
+      const wristY = handY + bob;
+
+      ctx.fillStyle = p.hoodie;
+      ctx.beginPath();
+      ctx.moveTo(w * (0.5 + dir * 0.35) - dir * w * 0.11, h);
+      ctx.quadraticCurveTo(w * (0.5 + dir * 0.27), h * 0.9, wristX - dir * w * 0.06, wristY + 20);
+      ctx.lineTo(wristX + dir * w * 0.05, wristY + 24);
+      ctx.quadraticCurveTo(w * (0.5 + dir * 0.4), h * 0.93, w * (0.5 + dir * 0.44), h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(wristX, wristY + 14);
+      ctx.rotate(dir * 0.34);
+
+      fillRR(-w * 0.055, -12, w * 0.11, 32, 11, p.hoodieDark);
+
+      const palmW = w * 0.1;
+      const palmH = h * 0.072;
+      fillRR(-palmW / 2, -palmH - 8, palmW, palmH, palmH * 0.42, p.skin);
+      ctx.fillStyle = 'rgba(255,255,255,.12)';
+      ctx.beginPath();
+      ctx.ellipse(0, -palmH * 0.55, palmW * 0.3, palmH * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const fingerW = palmW * 0.19;
+      for (let i = 0; i < 4; i++) {
+        const fx = -palmW * 0.36 + i * palmW * 0.24;
+        const lift = typing ? (Math.sin(t + i * 0.9 + (side === 'left' ? 0 : 1.3)) * 0.5 + 0.5) * 9 : 0;
+        fillRR(fx, -palmH - 6 - 30 - lift, fingerW, 32, fingerW / 2, p.skin);
+        ctx.strokeStyle = 'rgba(150,100,75,.28)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(fx + fingerW, -palmH - 2);
+        ctx.lineTo(fx + fingerW, -palmH - 28 - lift);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(150,100,75,.45)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(dir * palmW * 0.42, -palmH * 0.45);
+      ctx.lineTo(dir * palmW * 0.62, -palmH * 0.05);
+      ctx.stroke();
+      fillRR(dir * palmW * 0.4, -palmH * 0.55, palmW * 0.22, 28, 11, p.skin);
+
+      ctx.restore();
+    }
+
+    arm('left');
+    arm('right');
+  }
+
+  /* ---------- 画布与小循环 ---------- */
+  function resize() {
+    const rect = root.getBoundingClientRect();
+    W = Math.max(320, rect.width);
+    H = Math.max(320, rect.height);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function playScene() {
+    resize();
+    lastT = performance.now();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(function step(t) {
+      if (!mode) return;
+      const dt = Math.min(0.05, (t - lastT) / 1000 || 0);
+      lastT = t;
+      time += dt;
+      if (mode === 'focus') updateFocus(dt);
+      if (mode === 'dialog') drawDialogScene();
+      else drawFocusScene();
+      raf = requestAnimationFrame(step);
+    });
+  }
+
+  /* ---------- 打开 / 关闭与淡入淡出 ---------- */
+  function showRoot() {
+    root.hidden = false;
+    root.setAttribute('aria-hidden', 'false');
+    fade.classList.add('dark');
+    requestAnimationFrame(resize);
+  }
+
+  function revealAfterBlack() {
+    setTimeout(function () {
+      fade.classList.remove('dark');
+    }, 480);
+  }
+
+  function fadeOutThenHide() {
+    fade.classList.add('dark');
+    setTimeout(function () {
+      root.hidden = true;
+      root.setAttribute('aria-hidden', 'true');
+      fade.classList.remove('dark');
+    }, 420);
+  }
+
+  function openDialog() {
+    if (mode || opening) return;
+    opening = true;
+    mode = 'dialog';
+
+    showRoot();
+    dialogSec.hidden = false;
+    focusSec.hidden = true;
+    root.classList.remove('focus-mode', 'task-open');
+    kicker.textContent = 'CLOSE-UP · 对话特写';
+    title.textContent = '与 Emma 面对面';
+    exitBtn.innerHTML = '结束交谈 <kbd>Esc</kbd>';
+
+    const ready = !!(window.LLM && window.LLM.isReady());
+    engineBadge.textContent = ready ? '大模型已连接' : '本地引擎';
+    engineBadge.classList.toggle('live', ready);
+
+    inputEl.value = '';
+
+    if (window.DormTalk) {
+      window.DormTalk.attachChat({
+        messages: messagesEl,
+        wordChips: chipsEl,
+        suggestions: suggestionsEl,
+        coachHint: coachEl,
+        input: inputEl,
+        micBtn: micBtn,
+        form: composer
+      });
+    }
+
+    renderStyleExamples();
+    playScene();
+    revealAfterBlack();
+
+    setTimeout(function () {
+      opening = false;
+      if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+        try { inputEl.focus({ preventScroll: true }); } catch (err) { inputEl.focus(); }
+      }
+    }, 760);
+  }
+
+  function openFocus() {
+    if (mode || opening) return;
+    opening = true;
+    mode = 'focus';
+
+    showRoot();
+    dialogSec.hidden = true;
+    focusSec.hidden = false;
+    root.classList.add('focus-mode');
+    root.classList.remove('task-open');
+
+    if (window.DormTalk && window.DormTalk.setPaused) window.DormTalk.setPaused(true);
+    resetFocusState();
+    enterCloseupChrome();
+    playScene();
+    revealAfterBlack();
+
+    setTimeout(function () { opening = false; }, 520);
+  }
+
+  function closeCinema() {
+    if (!mode) return;
+    const was = mode;
+    mode = null;
+    opening = false;
+    cancelAnimationFrame(raf);
+
+    try {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    } catch (err) { /* noop */ }
+
+    if (was === 'dialog' && window.DormTalk) window.DormTalk.detachChat();
+    if (was === 'focus' && window.DormTalk && window.DormTalk.setPaused) {
+      window.DormTalk.setPaused(false);
+    }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+    closeTask(true);
+    fpChooser.hidden = true;
+    fadeOutThenHide();
+  }
+
+  /* ---------- 对话交互 ---------- */
+  function renderStyleExamples() {
+    const target = nextTargetWord();
+    if (!target) return;
+    const examples = [
+      { label: '随口聊聊', text: 'I keep seeing "' + target.word + '" in my notes — it means "' + target.zh + '", right?' },
+      { label: '反问一句', text: 'How would you use "' + target.word + '" in a real conversation?' },
+      { label: '温和建议', text: 'Let\'s try to use "' + target.word + '" naturally when we chat today.' }
+    ];
+    stylesEl.innerHTML = '<span class="styles-label">风格示例</span>' + examples.map(function (e) {
+      return '<button type="button" class="style-chip" data-text="' + esc(e.text) + '"><b>' + esc(e.label) + '</b>' + esc(e.text) + '</button>';
+    }).join('');
+  }
+
+  function nextTargetWord() {
+    if (window.DormTalk) {
+      const list = window.DormTalk.getUntriggered(12);
+      if (list && list.length) return list[Math.floor(Math.random() * list.length)];
+    }
+    const all = window.CET6 ? window.CET6.words : {};
+    const keys = Object.keys(all);
+    if (!keys.length) return null;
+    const key = keys[Math.floor(Math.random() * keys.length)];
+    return { word: key, zh: all[key] };
+  }
+
+  function npcFallback() {
+    const target = nextTargetWord();
+    if (!target) return '';
+    styleCursor = (styleCursor + 1) % 3;
+    const openers = ['Haha, fair enough.', 'Got it.', 'That makes sense.'];
+    const lines = [
+      'By the way, I came across the word "' + target.word + '" today — it means "' + target.zh + '". Do you ever use it?',
+      'Quick question: what does "' + target.word + '" mean again? Is it "' + target.zh + '"?',
+      'I wrote "' + target.word + '" on a sticky note. It means "' + target.zh + '" — let\'s try using it today.'
+    ];
+    return openers[styleCursor] + ' ' + lines[styleCursor];
+  }
+
+  /* ---------- 专注模式状态 ---------- */
+  function playerPalette() {
+    let gender = 'male';
+    if (window.DormTalk && window.DormTalk.getGender) gender = window.DormTalk.getGender() || 'male';
+    return PLAYER_PALETTES[gender] || PLAYER_PALETTES.male;
+  }
+
+  function resetFocusState() {
+    focus.phase = 'closeup';
+    focus.x = 860;
+    focus.feetY = FLOOR_Y;
+    focus.vy = 0;
+    focus.onGround = true;
+    focus.onChair = false;
+    focus.walk = 0;
+    focus.facing = -1;
+    focus.zoom = 1;
+    focus.camX = ZOOM_FOCUS.x;
+    focus.sitT = 0;
+    focus.keys.left = false;
+    focus.keys.right = false;
+    focus.jump = false;
+    focus.fpT = 0;
+    focusHint.hidden = false;
+    focusControls.hidden = false;
+    fpChooser.hidden = true;
+    focusTask.hidden = true;
+    focus.task = null;
+    root.classList.remove('task-open');
+    refreshFocusHint();
+  }
+
+  function enterCloseupChrome() {
+    kicker.textContent = 'FOCUS · 专注模式';
+    title.textContent = '书桌特写';
+    exitBtn.innerHTML = '离开书桌 <kbd>Esc</kbd>';
+    focusHint.hidden = false;
+    focusControls.hidden = false;
+    refreshFocusHint();
+  }
+
+  function refreshFocusHint() {
+    focusHint.textContent = 'A / D 移动 · 空格跳跃 · 点击椅子坐下 · Esc 离开书桌';
+  }
+
+  function updateFocus(dt) {
+    if (focus.phase === 'fp') {
+      focus.fpT += dt;
+      return;
+    }
+
+    if (focus.zoom < ZOOM_MAX) {
+      focus.zoom += (ZOOM_MAX - focus.zoom) * Math.min(1, dt * 2.6);
+      if (ZOOM_MAX - focus.zoom < 0.01) focus.zoom = ZOOM_MAX;
+    }
+
+    const base = sceneBase();
+    const half = W / (base.bs * focus.zoom * 2);
+    const targetCam = half >= 300 ? ZOOM_FOCUS.x : clamp(focus.x - 70, half, VW - half);
+    focus.camX += (targetCam - focus.camX) * Math.min(1, dt * 5);
+
+    if (focus.sitT > 0) {
+      focus.sitT -= dt;
+      if (focus.sitT <= 0) enterFirstPerson();
+      return;
+    }
+
+    const dir = (focus.keys.right ? 1 : 0) - (focus.keys.left ? 1 : 0);
+    const prevX = focus.x;
+    if (dir) {
+      focus.facing = dir;
+      focus.walk += dt * 10;
+      focus.x = clamp(focus.x + dir * 260 * dt, WALK_MIN, WALK_MAX);
+    } else {
+      focus.walk = 0;
+    }
+
+    const left = CHAIR_X - CHAIR_W / 2;
+    const right = CHAIR_X + CHAIR_W / 2;
+    if (!focus.onChair && focus.feetY > SEAT_Y + 10) {
+      if (prevX <= left && focus.x > left - 14 && focus.x < right + 14) {
+        focus.x = left - 14;
+      } else if (prevX >= right && focus.x < right + 14 && focus.x > left - 14) {
+        focus.x = right + 14;
+      }
+    }
+
+    if (focus.jump) {
+      focus.jump = false;
+      if (focus.onGround) {
+        focus.vy = -940;
+        focus.onGround = false;
+        focus.onChair = false;
+      }
+    }
+
+    if (!focus.onGround) {
+      const prevFeet = focus.feetY;
+      focus.vy += 2300 * dt;
+      focus.feetY += focus.vy * dt;
+      const overSeat = focus.x > left + 10 && focus.x < right - 10;
+      if (focus.vy >= 0 && overSeat && prevFeet <= SEAT_Y + 2 && focus.feetY >= SEAT_Y) {
+        focus.feetY = SEAT_Y;
+        focus.vy = 0;
+        focus.onGround = true;
+        focus.onChair = true;
+      } else if (focus.feetY >= FLOOR_Y) {
+        focus.feetY = FLOOR_Y;
+        focus.vy = 0;
+        focus.onGround = true;
+        focus.onChair = false;
+      }
+    }
+
+    if (focus.onGround && focus.onChair) {
+      const overSeat = focus.x > left + 10 && focus.x < right - 10;
+      if (!overSeat) {
+        focus.onChair = false;
+        focus.onGround = false;
+        focus.vy = 0;
+      } else {
+        focus.feetY = SEAT_Y;
+      }
+    } else if (focus.onGround) {
+      focus.feetY = FLOOR_Y;
+    }
+  }
+
+  function sitOnChair() {
+    if (focus.phase !== 'closeup' || focus.sitT > 0) return;
+    focus.keys.left = false;
+    focus.keys.right = false;
+    focus.jump = false;
+    focus.x = CHAIR_X;
+    focus.feetY = SEAT_Y;
+    focus.vy = 0;
+    focus.onGround = true;
+    focus.onChair = true;
+    focus.sitT = 0.45;
+    focusHint.textContent = '坐下中…';
+    focusControls.hidden = true;
+  }
+
+  function enterFirstPerson() {
+    focus.phase = 'fp';
+    focus.fpT = 0;
+    focus.sitT = 0;
+    focusHint.hidden = true;
+    focusControls.hidden = true;
+    fpChooser.hidden = false;
+    kicker.textContent = 'FOCUS · 专注中';
+    title.textContent = '书桌 · 第一人称';
+    exitBtn.innerHTML = '起身 <kbd>Esc</kbd>';
+  }
+
+  function exitFirstPerson() {
+    focus.phase = 'closeup';
+    focus.fpT = 0;
+    focus.sitT = 0;
+    closeTask(true);
+    focus.x = CHAIR_X + 120;
+    focus.feetY = FLOOR_Y;
+    focus.vy = 0;
+    focus.onGround = true;
+    focus.onChair = false;
+    focus.facing = -1;
+    enterCloseupChrome();
+  }
+
+  /* ---------- 第一人称习题 ---------- */
+  const TASK_TRANSLATIONS = [
+    { zh: '我得在截止日期前提交初稿。', en: 'I have to submit my draft before the deadline.', words: ['submit', 'draft', 'deadline'] },
+    { zh: '客厅很宽敞，就是有点乱，得收拾一下。', en: 'The living room is spacious, but it is a bit cluttered, so I need to tidy it up.', words: ['spacious', 'clutter'] },
+    { zh: '我想把学习区和休息区分开，避免分心。', en: 'I want to separate my study area from my resting area to avoid distractions.', words: ['distraction'] },
+    { zh: '这个月预算有点紧，我得多做饭、少点外卖。', en: 'My budget is a bit tight this month, so I should cook more and order takeout less.', words: ['budget'] },
+    { zh: '他建议我每天复习，慢慢养成习惯。', en: 'He suggested that I revise every day and gradually build a routine.', words: ['revise', 'routine'] },
+    { zh: '为了不分心，我把手机调成了静音。', en: 'To avoid distraction, I put my phone on silent mode.', words: ['distraction'] }
+  ];
+
+  const TASK_WRITINGS = [
+    { zh: '用 2-3 句英文描述你理想中的学习角落。', words: ['spacious', 'concentrate', 'distraction'], sample: 'My ideal study corner is small but spacious enough for a desk and a chair. There is nothing that can distract me, so I can concentrate for hours.' },
+    { zh: '用 2-3 句英文说说你最近一次高效学习是怎么做到的。', words: ['efficient', 'routine', 'focus'], sample: 'I made a simple routine and kept my phone in another room. That made my study time much more efficient.' },
+    { zh: '用 2-3 句英文描述你如何收拾房间。', words: ['clutter', 'eliminate', 'chore'], sample: 'I clear the clutter on my desk first, then put everything back in its place. It is a boring chore, but I always feel better afterwards.' }
+  ];
+
+  function taskWord() {
+    if (window.DormTalk && window.DormTalk.getUntriggered) {
+      const list = window.DormTalk.getUntriggered(10);
+      if (list && list.length) return list[Math.floor(Math.random() * list.length)];
+    }
+    const all = window.CET6 ? window.CET6.words : {};
+    const keys = Object.keys(all);
+    if (!keys.length) return { word: 'spacious', zh: '宽敞的' };
+    const key = keys[Math.floor(Math.random() * keys.length)];
+    return { word: key, zh: all[key] };
+  }
+
+  function wordZh(word) {
+    const all = window.CET6 ? window.CET6.words : {};
+    return all[word] || '六级词汇';
+  }
+
+  function collectTasks(words) {
+    if (window.DormTalk && window.DormTalk.collect) window.DormTalk.collect(words);
+  }
+
+  function openTaskPanel(label) {
+    focus.task = label;
+    taskKind.textContent = label;
+    focusTask.hidden = false;
+    fpChooser.hidden = true;
+    root.classList.add('task-open');
+  }
+
+  function closeTask(silent) {
+    focus.task = null;
+    focusTask.hidden = true;
+    taskBody.innerHTML = '';
+    root.classList.remove('task-open');
+    if (!silent && mode === 'focus' && focus.phase === 'fp') fpChooser.hidden = false;
+  }
+
+  function startListeningTask() {
+    const target = taskWord();
+    openTaskPanel('听力练习 · 耳机');
+    const all = window.CET6 ? window.CET6.words : {};
+    const options = [target.zh];
+    const keys = Object.keys(all);
+    let guard = 0;
+    while (options.length < 4 && keys.length && guard++ < 200) {
+      const key = keys[Math.floor(Math.random() * keys.length)];
+      if (key === target.word) continue;
+      if (options.indexOf(all[key]) === -1) options.push(all[key]);
+    }
+    const order = options.slice().sort(function () { return Math.random() - 0.5; });
+    const bars = [];
+    for (let i = 0; i < 14; i++) {
+      bars.push('<i style="height:' + (8 + Math.round(Math.random() * 16)) + 'px;animation-delay:' + (i * 0.07).toFixed(2) + 's"></i>');
+    }
+
+    taskBody.innerHTML =
+      '<p class="task-line">戴上耳机，只听声音，选出正确的中文释义。</p>' +
+      '<div class="task-audio"><button type="button" class="audio-play" data-play>▶ 播放音频</button>' +
+      '<span class="audio-wave" aria-hidden="true">' + bars.join('') + '</span></div>' +
+      '<div class="listen-options">' + order.map(function (zh) {
+        return '<button type="button" class="listen-opt" data-zh="' + esc(zh) + '">' + esc(zh) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="task-feedback" data-feedback hidden></div>' +
+      '<div class="task-actions" data-actions hidden>' +
+      '<button type="button" class="task-next" data-next>再来一题</button>' +
+      '<button type="button" class="task-back" data-back>返回习题</button></div>';
+
+    const feedback = taskBody.querySelector('[data-feedback]');
+    const actions = taskBody.querySelector('[data-actions]');
+    const optionBtns = Array.prototype.slice.call(taskBody.querySelectorAll('.listen-opt'));
+    let answered = false;
+
+    taskBody.querySelector('[data-play]').addEventListener('click', function () {
+      if ('speechSynthesis' in window && window.DormTalk) {
+        window.DormTalk.speak(target.word, true);
+      } else {
+        feedback.hidden = false;
+        feedback.innerHTML = '当前浏览器不支持语音，单词是 <b>' + esc(target.word) + '</b>。';
+      }
+    });
+
+    optionBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (answered) return;
+        answered = true;
+        const ok = btn.getAttribute('data-zh') === target.zh;
+        optionBtns.forEach(function (b) {
+          b.disabled = true;
+          if (b.getAttribute('data-zh') === target.zh) b.classList.add('correct');
+        });
+        if (!ok) btn.classList.add('wrong');
+        collectTasks([{ word: target.word, zh: target.zh }]);
+        feedback.hidden = false;
+        feedback.innerHTML = (ok ? '<strong>答对了</strong>' : '<strong>再记一下</strong>') +
+          '：<b>' + esc(target.word) + '</b> · ' + esc(target.zh);
+        actions.hidden = false;
+      });
+    });
+
+    taskBody.querySelector('[data-next]').addEventListener('click', startListeningTask);
+    taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+  }
+
+  function startTranslationTask() {
+    const item = TASK_TRANSLATIONS[Math.floor(Math.random() * TASK_TRANSLATIONS.length)];
+    openTaskPanel('翻译练习 · 试卷');
+    taskBody.innerHTML =
+      '<p class="task-line">把下面的中文译成英文，尽量用上给出的六级词。</p>' +
+      '<div class="paper"><p class="paper-zh">' + esc(item.zh) + '</p><div class="paper-words">' +
+      item.words.map(function (w) {
+        return '<span class="paper-word"><b>' + esc(w) + '</b>' + esc(wordZh(w)) + '</span>';
+      }).join('') + '</div></div>' +
+      '<textarea class="task-textarea" rows="3" placeholder="Type your English translation here..."></textarea>' +
+      '<div class="task-feedback" data-feedback hidden></div>' +
+      '<div class="task-actions"><button type="button" class="task-check" data-check>提交译文</button>' +
+      '<button type="button" class="task-back" data-back>返回习题</button></div>';
+
+    const area = taskBody.querySelector('.task-textarea');
+    const feedback = taskBody.querySelector('[data-feedback]');
+    const actions = taskBody.querySelector('.task-actions');
+
+    taskBody.querySelector('[data-check]').addEventListener('click', function () {
+      const text = area.value.trim();
+      if (!text) {
+        feedback.hidden = false;
+        feedback.innerHTML = '先写一句英文再提交吧。';
+        return;
+      }
+      const used = window.CET6 ? window.CET6.analyze(text).words.map(function (w) { return w.word; }) : [];
+      const hits = item.words.filter(function (w) { return used.indexOf(w) !== -1; });
+      const misses = item.words.filter(function (w) { return used.indexOf(w) === -1; });
+      collectTasks(item.words.map(function (w) { return { word: w, zh: wordZh(w) }; }));
+      feedback.hidden = false;
+      feedback.innerHTML = '<strong>' + (hits.length ? '不错，已经用上了六级词' : '意思到了，再试试用上目标词') + '</strong>' +
+        '<div class="hit-list">' + hits.map(function (w) { return '<span class="hit">✓ ' + esc(w) + '</span>'; }).join('') +
+        misses.map(function (w) { return '<span class="miss">' + esc(w) + '</span>'; }).join('') + '</div>' +
+        '<span class="ref-en">参考译文：' + esc(item.en) + '</span>';
+      actions.innerHTML = '<button type="button" class="task-next" data-next>再来一题</button>' +
+        '<button type="button" class="task-back" data-back>返回习题</button>';
+      actions.querySelector('[data-next]').addEventListener('click', startTranslationTask);
+      actions.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+      area.disabled = true;
+    });
+
+    taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+  }
+
+  function startWritingTask() {
+    const item = TASK_WRITINGS[Math.floor(Math.random() * TASK_WRITINGS.length)];
+    openTaskPanel('写作表达 · 纸笔');
+    taskBody.innerHTML =
+      '<p class="task-line">' + esc(item.zh) + '</p>' +
+      '<div class="paper"><p class="paper-zh">' + esc(item.zh) + '</p><div class="paper-words">' +
+      item.words.map(function (w) {
+        return '<span class="paper-word"><b>' + esc(w) + '</b>' + esc(wordZh(w)) + '</span>';
+      }).join('') + '</div></div>' +
+      '<textarea class="task-textarea" rows="4" placeholder="Write 2-3 sentences in English..."></textarea>' +
+      '<div class="task-feedback" data-feedback hidden></div>' +
+      '<div class="task-actions"><button type="button" class="task-check" data-check>提交段落</button>' +
+      '<button type="button" class="task-back" data-back>返回习题</button></div>';
+
+    const area = taskBody.querySelector('.task-textarea');
+    const feedback = taskBody.querySelector('[data-feedback]');
+    const actions = taskBody.querySelector('.task-actions');
+
+    taskBody.querySelector('[data-check]').addEventListener('click', function () {
+      const text = area.value.trim();
+      const count = text ? text.split(/\s+/).length : 0;
+      if (count < 8) {
+        feedback.hidden = false;
+        feedback.innerHTML = '再多写几句吧，至少用 8 个英文单词。';
+        return;
+      }
+      const used = window.CET6 ? window.CET6.analyze(text).words.map(function (w) { return w.word; }) : [];
+      const hits = item.words.filter(function (w) { return used.indexOf(w) !== -1; });
+      collectTasks(item.words.map(function (w) { return { word: w, zh: wordZh(w) }; }));
+      feedback.hidden = false;
+      feedback.innerHTML = '<strong>' + (hits.length ? '写得很清楚，已经用上 ' + hits.length + ' 个目标词' : '句子成型了，再试着放进一个目标词') + '</strong>' +
+        '<div class="hit-list">' + hits.map(function (w) { return '<span class="hit">✓ ' + esc(w) + '</span>'; }).join('') + '</div>' +
+        '<span class="ref-en">参考表达：' + esc(item.sample) + '</span>';
+      actions.innerHTML = '<button type="button" class="task-next" data-next>再写一题</button>' +
+        '<button type="button" class="task-back" data-back>返回习题</button>';
+      actions.querySelector('[data-next]').addEventListener('click', startWritingTask);
+      actions.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+      area.disabled = true;
+    });
+
+    taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  function pointOnChair(px, py) {
+    const a = virtualToScreen(CHAIR_X - CHAIR_W / 2 - 18, SEAT_Y - 116);
+    const b = virtualToScreen(CHAIR_X + CHAIR_W / 2 + 18, FLOOR_Y + 8);
+    return px >= a.x && px <= b.x && py >= a.y && py <= b.y;
+  }
+
+  function bind() {
+    exitBtn.addEventListener('click', function () {
+      if (mode === 'focus' && focus.phase === 'fp') {
+        exitFirstPerson();
+        return;
+      }
+      closeCinema();
+    });
+
+    micBtn.addEventListener('click', function () {
+      if (window.DormTalk) window.DormTalk.toggleMic();
+    });
+
+    composer.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (mode !== 'dialog' || !window.DormTalk) return;
+      const text = inputEl.value.trim();
+      if (!text) return;
+      if (window.DormTalk.isBusy && window.DormTalk.isBusy()) return;
+      inputEl.value = '';
+      const result = window.DormTalk.send(text);
+      if (result && result.then) {
+        result.then(function () {
+          if (mode === 'dialog') renderStyleExamples();
+        });
+      }
+    });
+
+    chipsEl.addEventListener('click', function (event) {
+      const chip = event.target.closest('.word-chip');
+      if (chip && window.DormTalk) window.DormTalk.speak(chip.getAttribute('data-word'), true);
+    });
+
+    suggestionsEl.addEventListener('click', function (event) {
+      const chip = event.target.closest('.sug-chip');
+      if (!chip) return;
+      inputEl.value = chip.textContent;
+      try { inputEl.focus({ preventScroll: true }); } catch (err) { inputEl.focus(); }
+    });
+
+    stylesEl.addEventListener('click', function (event) {
+      const chip = event.target.closest('.style-chip');
+      if (!chip) return;
+      inputEl.value = chip.getAttribute('data-text') || '';
+      try { inputEl.focus({ preventScroll: true }); } catch (err) { inputEl.focus(); }
+    });
+
+    canvas.addEventListener('pointerdown', function (event) {
+      if (mode !== 'focus' || focus.phase !== 'closeup' || focus.sitT > 0) return;
+      if (event.button !== undefined && event.button !== 0) return;
+      const rect = canvas.getBoundingClientRect();
+      const px = event.clientX - rect.left;
+      const py = event.clientY - rect.top;
+      if (pointOnChair(px, py)) {
+        event.preventDefault();
+        sitOnChair();
+      }
+    });
+
+    focusJumpBtn.addEventListener('click', function () {
+      if (mode === 'focus' && focus.phase === 'closeup' && focus.sitT <= 0) focus.jump = true;
+    });
+
+    focusSitBtn.addEventListener('click', function () {
+      if (mode === 'focus' && focus.phase === 'closeup') sitOnChair();
+    });
+
+    fpChooser.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-task]');
+      if (!btn || mode !== 'focus' || focus.phase !== 'fp') return;
+      const kind = btn.getAttribute('data-task');
+      if (kind === 'listen') startListeningTask();
+      else if (kind === 'translate') startTranslationTask();
+      else if (kind === 'write') startWritingTask();
+    });
+
+    taskClose.addEventListener('click', function () {
+      closeTask();
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-focus]'), function (btn) {
+      const dir = btn.getAttribute('data-focus');
+      const press = function (event) {
+        event.preventDefault();
+        if (mode !== 'focus' || focus.phase !== 'closeup' || focus.sitT > 0) return;
+        if (dir === 'left') focus.keys.left = true;
+        else focus.keys.right = true;
+      };
+      const release = function () {
+        focus.keys.left = false;
+        focus.keys.right = false;
+      };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
+    });
+
+    window.addEventListener('resize', function () {
+      if (mode) resize();
+    });
+
+    window.addEventListener('keydown', function (event) {
+      if (!mode) return;
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (mode === 'dialog') {
+          closeCinema();
+        } else if (focus.phase === 'fp') {
+          if (focus.task) closeTask();
+          else exitFirstPerson();
+        } else {
+          closeCinema();
+        }
+        return;
+      }
+
+      if (mode !== 'focus' || focus.phase !== 'closeup' || focus.sitT > 0) return;
+
+      const tag = event.target && event.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (event.target && event.target.isContentEditable)) return;
+
+      const key = event.key.toLowerCase();
+      if (key === 'a' || key === 'arrowleft') {
+        focus.keys.left = true;
+        event.preventDefault();
+        event.stopPropagation();
+      } else if (key === 'd' || key === 'arrowright') {
+        focus.keys.right = true;
+        event.preventDefault();
+        event.stopPropagation();
+      } else if (key === ' ' || key === 'w' || key === 'arrowup') {
+        event.preventDefault();
+        event.stopPropagation();
+        focus.jump = true;
+      }
+    }, true);
+
+    window.addEventListener('keyup', function (event) {
+      if (mode !== 'focus') return;
+      const key = event.key.toLowerCase();
+      if (key === 'a' || key === 'arrowleft') focus.keys.left = false;
+      if (key === 'd' || key === 'arrowright') focus.keys.right = false;
+    }, true);
+  }
+
+  bind();
+
+  window.Cinema = {
+    openDialog: openDialog,
+    openFocus: openFocus,
+    close: closeCinema,
+    forceClose: closeCinema,
+    isOpen: function () { return !!mode; },
+    npcFallback: npcFallback,
+    refreshStyles: renderStyleExamples
+  };
+})();

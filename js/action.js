@@ -73,6 +73,10 @@
   const particles = [];
 
   let camX = 0;
+  let camY = 0;
+  let camYTarget = 0;
+  let zoom = 1;
+  let zoomTarget = 1;
   let viewW = 0;
   let viewH = 0;
   let scale = 1;
@@ -81,6 +85,14 @@
   let lastTime = 0;
   let accumulator = 0;
   let paused = false;
+
+  /* 书桌交互模式：free 自由 / goto 走向书桌 / closeup 书桌特写 / sitting 桌面视角 */
+  const DESK_SIT_X = 1426;
+  const CLOSEUP_FOCUS_X = 1700;
+  const CLOSEUP_MIN_X = 1250;
+  const CLOSEUP_MAX_X = 1560;
+  let playerMode = 'free';
+  let gotoTargetX = 0;
 
   /* ---------- 工具 ---------- */
   function rr(x, y, w, h, r) {
@@ -137,17 +149,27 @@
     snapCamera();
   }
 
-  function visibleWidth() {
-    return viewW / scale;
+  function viewScale() {
+    return scale * zoom;
+  }
+
+  function WorldVisWidth() {
+    return viewW / viewScale();
+  }
+
+  function WorldVisHeight() {
+    return viewH / viewScale();
   }
 
   function cameraTarget() {
     const vis = WorldVisWidth();
-    return clamp(player.x + player.w / 2 - vis / 2, 0, Math.max(0, WORLD.w - vis));
-  }
-
-  function WorldVisWidth() {
-    return viewW / scale;
+    let cx;
+    if (playerMode === 'closeup' || playerMode === 'sitting') {
+      cx = CLOSEUP_FOCUS_X - vis / 2;
+    } else {
+      cx = player.x + player.w / 2 - vis / 2;
+    }
+    return clamp(cx, 0, Math.max(0, WORLD.w - vis));
   }
 
   function clampCamera() {
@@ -158,6 +180,8 @@
 
   function snapCamera() {
     camX = cameraTarget();
+    const visH = WorldVisHeight();
+    camY = Math.max(0, WORLD.h - visH);
   }
 
   /* ---------- 输入 ---------- */
@@ -174,6 +198,9 @@
       player.jumpBuffer = 0.13;
     } else if (code === 'KeyR') {
       reset();
+    } else if (code === 'Escape') {
+      if (playerMode === 'sitting') standUp();
+      else if (playerMode === 'closeup') leaveDesk();
     }
   }
 
@@ -256,7 +283,136 @@
     player.jumpCut = false;
     player.squash = 0;
     particles.length = 0;
+    playerMode = 'free';
+    gotoTargetX = 0;
+    zoomTarget = 1;
+    updateDeskHud();
     snapCamera();
+  }
+
+  /* ---------- 书桌交互 ---------- */
+  const deskHudEl = document.getElementById('deskHud');
+  const deskHudTextEl = document.getElementById('deskHudText');
+  const deskHudBtnEl = document.getElementById('deskHudBtn');
+
+  function updateDeskHud() {
+    if (!deskHudEl) return;
+    if (playerMode === 'free') {
+      deskHudEl.hidden = true;
+      return;
+    }
+    deskHudEl.hidden = false;
+    if (playerMode === 'goto') {
+      deskHudTextEl.textContent = '走向书桌…（被箱子挡住会自动跳过去）';
+      deskHudBtnEl.hidden = true;
+    } else if (playerMode === 'closeup') {
+      deskHudTextEl.textContent = '书桌特写 · ←→ 移动 · 空格跳跃 · 点击椅子坐下';
+      deskHudBtnEl.textContent = '离开书桌';
+      deskHudBtnEl.hidden = false;
+    } else if (playerMode === 'sitting') {
+      deskHudTextEl.textContent = '桌面视角 · 点「起身」回到特写，或按 Esc';
+      deskHudBtnEl.textContent = '起身';
+      deskHudBtnEl.hidden = false;
+    }
+  }
+
+  function startGoToDesk() {
+    if (playerMode !== 'free') return;
+    playerMode = 'goto';
+    gotoTargetX = DESK_SIT_X - player.w / 2;
+    player.facing = 1;
+    input.left = false;
+    input.right = false;
+    updateDeskHud();
+  }
+
+  function enterCloseup() {
+    playerMode = 'closeup';
+    // 可视宽度约 680 世界像素；窄屏时降低放大倍数
+    zoomTarget = clamp(viewW / (scale * 680), 1.3, 2.4);
+    player.vx = 0;
+    input.left = false;
+    input.right = false;
+    input.jump = false;
+    updateDeskHud();
+  }
+
+  function leaveDesk() {
+    if (playerMode !== 'closeup') return;
+    playerMode = 'free';
+    zoomTarget = 1;
+    updateDeskHud();
+  }
+
+  function sitDown() {
+    if (playerMode !== 'closeup') return;
+    const chair = solidById.chair;
+    player.x = chair.x + 14;
+    player.y = chair.y - player.h;
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = true;
+    player.facing = 1;
+    playerMode = 'sitting';
+    input.left = false;
+    input.right = false;
+    input.jump = false;
+    updateDeskHud();
+  }
+
+  function standUp() {
+    if (playerMode !== 'sitting') return;
+    playerMode = 'closeup';
+    updateDeskHud();
+  }
+
+  function setupDeskInteract() {
+    // 悬停可交互物时光标变手型，提示可点击
+    canvas.addEventListener('mousemove', function (event) {
+      if (paused) return;
+      const rect = canvas.getBoundingClientRect();
+      const wx = (event.clientX - rect.left) / viewScale() + camX;
+      const wy = (event.clientY - rect.top) / viewScale() + camY;
+      const desk = solidById.desk;
+      const chair = solidById.chair;
+      let hover = false;
+
+      if (playerMode === 'free') {
+        hover = wx >= desk.x - 40 && wx <= desk.x + desk.w + 60 && wy >= 420 && wy <= 700;
+      } else if (playerMode === 'closeup') {
+        hover = wx >= chair.x - 30 && wx <= chair.x + chair.w + 30 && wy >= 520 && wy <= 700;
+      }
+      canvas.style.cursor = hover ? 'pointer' : '';
+    });
+
+    canvas.addEventListener('click', function (event) {
+      if (paused) return;
+      const rect = canvas.getBoundingClientRect();
+      const wx = (event.clientX - rect.left) / viewScale() + camX;
+      const wy = (event.clientY - rect.top) / viewScale() + camY;
+      const desk = solidById.desk;
+      const chair = solidById.chair;
+
+      if (playerMode === 'free') {
+        // 点击书桌（含台灯/电脑上方区域，留出容差）
+        if (wx >= desk.x - 40 && wx <= desk.x + desk.w + 60 && wy >= 420 && wy <= 700) {
+          startGoToDesk();
+        }
+      } else if (playerMode === 'closeup') {
+        // 点击椅子坐下（含靠背与座位容差）
+        if (wx >= chair.x - 30 && wx <= chair.x + chair.w + 30 && wy >= 520 && wy <= 700) {
+          sitDown();
+        }
+      }
+    });
+
+    if (deskHudBtnEl) {
+      deskHudBtnEl.addEventListener('click', function () {
+        if (playerMode === 'closeup') leaveDesk();
+        else if (playerMode === 'sitting') standUp();
+      });
+    }
+    updateDeskHud();
   }
 
   /* ---------- 外部状态接口 ---------- */
@@ -398,19 +554,35 @@
     player.animTime += dt;
     player.squash = Math.max(0, player.squash - dt * 5.5);
 
+    if (playerMode === 'sitting') {
+      player.vx = 0;
+      player.vy = 0;
+      return;
+    }
+
     if (player.grounded) player.coyote = 0.1;
     else player.coyote = Math.max(0, player.coyote - dt);
     player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
 
     let dir = 0;
-    if (input.left) dir -= 1;
-    if (input.right) dir += 1;
+    if (playerMode === 'goto') {
+      const dx = gotoTargetX - player.x;
+      if (Math.abs(dx) <= 8) {
+        enterCloseup();
+        return;
+      }
+      dir = dx > 0 ? 1 : -1;
+      player.facing = dir;
+    } else {
+      if (input.left) dir -= 1;
+      if (input.right) dir += 1;
+      if (dir) player.facing = dir;
+    }
 
     const targetVx = dir * MOVE_SPEED;
     const accel = player.grounded ? 24 : 11;
     player.vx += (targetVx - player.vx) * Math.min(1, dt * accel);
     if (!dir && Math.abs(player.vx) < 5) player.vx = 0;
-    if (dir) player.facing = dir;
 
     if (player.jumpBuffer > 0 && player.coyote > 0) {
       player.vy = -JUMP_SPEED;
@@ -418,6 +590,7 @@
       player.coyote = 0;
       player.jumpBuffer = 0;
       player.jumpCut = false;
+      if (playerMode === 'goto') player.jumpCut = true;
       spawnDust(player.x + player.w / 2, player.y + player.h, 5, 0.7);
     }
 
@@ -431,6 +604,17 @@
     moveX(dt);
     moveY(dt);
 
+    // 自动走向书桌时被箱子挡住 → 自动起跳
+    if (playerMode === 'goto' && player.grounded && Math.abs(player.vx) < 40) {
+      player.jumpBuffer = 0.13;
+      player.jumpCut = true;
+    }
+
+    // 特写模式下限制在书桌区域附近活动
+    if (playerMode === 'closeup') {
+      player.x = clamp(player.x, CLOSEUP_MIN_X, CLOSEUP_MAX_X);
+    }
+
     if (player.grounded && Math.abs(player.vx) > 40) {
       player.walk += dt * Math.abs(player.vx) * 0.032;
       player.runDust -= dt;
@@ -442,9 +626,13 @@
   }
 
   function updateCamera(dt) {
+    zoom += (zoomTarget - zoom) * (1 - Math.exp(-6 * dt));
     const target = cameraTarget();
     camX += (target - camX) * (1 - Math.exp(-10 * dt));
     clampCamera();
+    camYTarget = Math.max(0, WORLD.h - WorldVisHeight());
+    camY += (camYTarget - camY) * (1 - Math.exp(-8 * dt));
+    camY = clamp(camY, 0, Math.max(0, WORLD.h - WorldVisHeight()));
   }
 
   function surfaceBelow() {
@@ -1223,12 +1411,19 @@
   function render() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, viewW, viewH);
+
+    if (playerMode === 'sitting') {
+      drawSittingView();
+      drawVignette();
+      return;
+    }
+
     ctx.fillStyle = '#e9ddca';
     ctx.fillRect(0, 0, viewW, viewH);
 
     ctx.save();
-    ctx.scale(scale, scale);
-    ctx.translate(-camX, 0);
+    ctx.scale(viewScale(), viewScale());
+    ctx.translate(-camX, -camY);
 
     drawWall();
     drawWindow();
@@ -1246,6 +1441,133 @@
     ctx.restore();
 
     drawVignette();
+  }
+
+  /* ---------- 桌面视角（坐在椅子上后）：双手 + 桌上物品 ---------- */
+  function drawSittingView() {
+    const W = viewW;
+    const H = viewH;
+    const top = H * 0.42;
+
+    // 背景墙
+    let g = ctx.createLinearGradient(0, 0, 0, top);
+    g.addColorStop(0, '#fbf6ec');
+    g.addColorStop(1, '#f1e6d6');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, top);
+
+    // 墙上窗户一角
+    const winX = W * 0.06;
+    const winY = H * 0.05;
+    fillRR(winX, winY, W * 0.16, top - winY - 10, 8, '#dcebf0', '#c4b79b', 3);
+    ctx.strokeStyle = 'rgba(255, 250, 235, .8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(winX + W * 0.08, winY);
+    ctx.lineTo(winX + W * 0.08, winY + top - winY - 10);
+    ctx.moveTo(winX, winY + (top - winY - 10) / 2);
+    ctx.lineTo(winX + W * 0.16, winY + (top - winY - 10) / 2);
+    ctx.stroke();
+
+    // 台灯光晕
+    const lx = W * 0.85;
+    const ly = H * 0.18;
+    const glow = ctx.createRadialGradient(lx, ly, 8, lx, ly, W * 0.28);
+    glow.addColorStop(0, 'rgba(255, 212, 137, .5)');
+    glow.addColorStop(1, 'rgba(255, 212, 137, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, top);
+
+    // 桌面顶面
+    g = ctx.createLinearGradient(0, top, 0, H);
+    g.addColorStop(0, '#e0c6a3');
+    g.addColorStop(1, '#c9a67c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, top, W, H - top);
+    // 桌沿
+    ctx.fillStyle = '#ad8a60';
+    ctx.fillRect(0, top - 6, W, 8);
+    ctx.fillStyle = 'rgba(255, 250, 235, .35)';
+    ctx.fillRect(0, top + 4, W, 2);
+
+    // 笔记本电脑（左）
+    const lw = Math.min(340, W * 0.3);
+    const lx2 = W * 0.14;
+    fillRR(lx2 - 12, top - 24, lw + 24, 22, 6, '#d7dde0', '#b7c1c6', 2);
+    fillRR(lx2, top - lw * 0.58, lw, lw * 0.58, 6, '#3a464e', '#2e383f', 3);
+    fillRR(lx2 + 10, top - lw * 0.58 + 10, lw - 20, lw * 0.58 - 22, 4, '#7f98a5');
+    ctx.strokeStyle = 'rgba(240, 250, 252, .65)';
+    ctx.lineWidth = 2;
+    const rows = 4;
+    for (let i = 0; i < rows; i++) {
+      const ry = top - lw * 0.58 + 26 + i * (lw * 0.58 - 40) / rows;
+      ctx.beginPath();
+      ctx.moveTo(lx2 + 24, ry);
+      ctx.lineTo(lx2 + 24 + (lw - 58) * (0.45 + 0.5 * Math.abs(Math.sin(time * 0.6 + i))), ry);
+      ctx.stroke();
+    }
+
+    // 纸张 + 铅笔（中）
+    ctx.save();
+    ctx.translate(W * 0.46, top - 6);
+    ctx.rotate(-0.04);
+    ctx.fillStyle = '#fffdf6';
+    ctx.fillRect(0, -110, 130, 108);
+    ctx.strokeStyle = '#e6dcc9';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(0, -110, 130, 108);
+    ctx.strokeStyle = 'rgba(150, 130, 100, .4)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(14, -88 + i * 22);
+      ctx.lineTo(114, -88 + i * 22);
+      ctx.stroke();
+    }
+    ctx.rotate(0.5);
+    fillRR(46, -104, 10, 84, 3, '#e0b25f', '#c79a45', 1.5);
+    ctx.restore();
+
+    // 咖啡杯（右）
+    const cxp = W * 0.7;
+    const cyp = top - 34;
+    circle(cxp, cyp, 26, '#fffdf8', '#d4c3aa', 3);
+    ctx.fillStyle = '#b58f66';
+    ctx.beginPath();
+    ctx.ellipse(cxp, cyp - 6, 16, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e8dcc8';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cxp + 30, cyp - 4, 12, -Math.PI * 0.55, Math.PI * 0.55);
+    ctx.stroke();
+
+    // 双手（打字动画）
+    drawHand(-1, W, H, top);
+    drawHand(1, W, H, top);
+  }
+
+  function drawHand(side, W, H, top) {
+    const lift = Math.sin(time * 3 + (side > 0 ? 0 : Math.PI)) * 4;
+    const armW = Math.min(130, W * 0.1);
+    const cx = W / 2 + side * W * 0.17;
+    const cy = H * 0.82 + lift;
+    const palmR = armW * 0.4;
+    const p = player.palette;
+    const wristY = cy + palmR * 0.5;
+
+    // 前臂（卫衣袖子）+ 袖口边，从屏幕底部伸到手腕
+    fillRR(cx - armW / 2, wristY, armW, H - wristY + 8, armW * 0.24, p.hoodie);
+    fillRR(cx - armW / 2, wristY, armW, armW * 0.24, armW * 0.24, p.hoodieDark);
+
+    // 手掌
+    circle(cx, cy, palmR, p.skin);
+    // 四指（朝向桌面/键盘）
+    for (let i = 0; i < 4; i++) {
+      circle(cx - palmR * 0.62 + i * palmR * 0.42, cy - palmR * 0.8, palmR * 0.2, p.skin);
+    }
+    // 拇指
+    circle(cx + side * palmR * 0.85, cy - palmR * 0.15, palmR * 0.22, p.skin);
   }
 
   /* ---------- 主循环 ---------- */
@@ -1277,6 +1599,7 @@
     resize();
     setupKeyboard();
     setupTouch();
+    setupDeskInteract();
     reset();
 
     window.addEventListener('resize', resize);
@@ -1301,7 +1624,11 @@
     isPaused: isPaused,
     setGender: setGender,
     getState: getState,
-    applyState: applyState
+    applyState: applyState,
+    get mode() { return playerMode; },
+    get camX() { return camX; },
+    get camY() { return camY; },
+    viewScale: viewScale
   };
 
   if (document.readyState === 'loading') {

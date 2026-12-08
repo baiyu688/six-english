@@ -54,6 +54,9 @@
     clearWordBook: $('clearWordBook'),
     wordBookDone: $('wordBookDone'),
     saveTag: $('saveTag'),
+    roommateModal: $('roommateModal'),
+    closeRoommate: $('closeRoommate'),
+    roommateDone: $('roommateDone'),
     toast: $('toast')
   };
 
@@ -75,7 +78,8 @@
     slot: 1,
     record: null,
     wordMode: 'none',
-    wordView: 'collected'
+    wordView: 'collected',
+    autoWalk: false
   };
 
   let game = null;
@@ -83,6 +87,18 @@
   let dictating = false;
   let sendAfterVoice = false;
   let toastTimer = 0;
+
+  /* 对话界面宿主：默认是抽屉，横版特写打开时切换到特写层 */
+  const chatUI = { active: null };
+
+  function UI() {
+    return chatUI.active || els;
+  }
+
+  function uiButton(name) {
+    const ui = UI();
+    return ui[name] || els[name];
+  }
 
   /* ---------- 工具 ---------- */
   function wait(ms) {
@@ -97,14 +113,18 @@
   }
 
   function scrollBottom() {
-    els.messages.scrollTop = els.messages.scrollHeight;
+    const box = UI().messages;
+    if (!box) return;
+    box.scrollTop = box.scrollHeight;
   }
 
   function setBusy(busy) {
     state.busy = busy;
-    els.input.disabled = busy;
-    els.micBtn.disabled = busy || !recognition;
-    const send = els.composer.querySelector('.send-btn');
+    const ui = UI();
+    if (ui.input) ui.input.disabled = busy;
+    if (ui.micBtn) ui.micBtn.disabled = busy || !recognition;
+    const form = ui.form || els.composer;
+    const send = form ? form.querySelector('.send-btn') : null;
     if (send) send.disabled = busy;
   }
 
@@ -126,30 +146,37 @@
       const zh = window.CET6.words[hint] || '';
       return '<b>' + hint + '</b><em>' + zh + '</em>';
     }).join('<span class="hint-sep">·</span>');
-    els.coachHint.innerHTML = '试着用上 ' + hints;
-    els.suggestions.innerHTML = beat.suggestions.map(function (text) {
-      return '<button type="button" class="sug-chip">' + window.CET6.escapeHtml(text) + '</button>';
-    }).join('');
+    const ui = UI();
+    if (ui.coachHint) ui.coachHint.innerHTML = '试着用上 ' + hints;
+    if (ui.suggestions) {
+      ui.suggestions.innerHTML = beat.suggestions.map(function (text) {
+        return '<button type="button" class="sug-chip">' + window.CET6.escapeHtml(text) + '</button>';
+      }).join('');
+    }
   }
 
   function updateWordStrip(words) {
+    const box = UI().wordChips;
+    if (!box) return;
     if (!words || !words.length) {
-      els.wordChips.innerHTML = '<span class="word-empty">先和 Emma 聊两句…</span>';
+      box.innerHTML = '<span class="word-empty">先和 Emma 聊两句…</span>';
       return;
     }
-    els.wordChips.innerHTML = words.map(function (w) {
+    box.innerHTML = words.map(function (w) {
       return '<button type="button" class="word-chip" data-word="' + window.CET6.escapeHtml(w.word) + '" title="点击听发音">' +
         '<b>' + window.CET6.escapeHtml(w.word) + '</b>' + window.CET6.escapeHtml(w.zh) + '</button>';
     }).join('');
   }
 
   function appendChapterSeparator(beat) {
+    const box = UI().messages;
+    if (!box) return;
     const div = document.createElement('div');
     div.className = 'chapter-sep';
     const span = document.createElement('span');
     span.textContent = 'CH ' + beat.chapter + ' · ' + beat.title;
     div.appendChild(span);
-    els.messages.appendChild(div);
+    box.appendChild(div);
     scrollBottom();
   }
 
@@ -216,6 +243,21 @@
     persistCollectedWords();
     renderWordBook();
     toast('已从存档位 ' + state.slot + ' 的单词本删去 ' + entry.word);
+  }
+
+  /* 还没触发过的六级词，供横版特写的对话与练习使用 */
+  function untriggeredWords(limit) {
+    const all = window.CET6.words;
+    const pool = Object.keys(all).filter(function (key) { return !state.collected[key]; });
+    const picked = [];
+    const copy = pool.slice();
+    const max = limit || 6;
+    while (copy.length && picked.length < max) {
+      const i = Math.floor(Math.random() * copy.length);
+      const word = copy.splice(i, 1)[0];
+      picked.push({ word: word, zh: all[word] });
+    }
+    return picked;
   }
 
   const AUDIO_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">' +
@@ -319,14 +361,16 @@
   }
 
   function showTyping(show) {
-    let node = document.getElementById('typingRow');
+    const box = UI().messages;
+    if (!box) return;
+    let node = box.querySelector('#typingRow');
     if (show) {
       if (node) return;
       node = document.createElement('div');
       node.className = 'msg npc typing';
       node.id = 'typingRow';
       node.innerHTML = '<div class="msg-avatar">E</div><div class="msg-body"><div class="bubble"><span></span><span></span><span></span></div></div>';
-      els.messages.appendChild(node);
+      box.appendChild(node);
       scrollBottom();
     } else if (node) {
       node.remove();
@@ -334,6 +378,8 @@
   }
 
   function addMessage(role, text, extraWords) {
+    const box = UI().messages;
+    if (!box) return;
     const result = window.CET6.analyze(text, extraWords || []);
     collectWords(result.words);
     const row = document.createElement('div');
@@ -382,7 +428,7 @@
     }
 
     row.appendChild(body);
-    els.messages.appendChild(row);
+    box.appendChild(row);
     scrollBottom();
   }
 
@@ -406,6 +452,7 @@
 
   /* ---------- 朗读 ---------- */
   function speak(text, force) {
+    if (!force && !state.drawerOpen && !chatUI.active) return;
     if ((!state.speakOn && !force) || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
@@ -423,6 +470,40 @@
   }
 
   /* ---------- 对话流程 ---------- */
+  /* 横版特写宿主：把对话消息、词条与输入区接到 cinema.js 的面板 */
+  function attachCinemaChat(host) {
+    if (!host || !host.messages) return;
+    chatUI.active = host;
+    state.drawerOpen = true;
+    els.interactPrompt.hidden = true;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    game.setPaused(true);
+
+    if (!state.started) {
+      state.started = true;
+      game.setNpcHint(false);
+      enterBeat(Math.min(state.beatIndex || 0, STORY.length - 1));
+    } else {
+      refreshCoach();
+      scrollBottom();
+      if (!host.messages.children.length) {
+        sayLines(['Hey, good to see you again. Shall we keep practising?']);
+      }
+    }
+  }
+
+  function detachCinemaChat() {
+    if (!chatUI.active) return;
+    chatUI.active = null;
+    state.drawerOpen = false;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (dictating && recognition) {
+      try { recognition.stop(); } catch (err) { /* noop */ }
+    }
+    game.setPaused(false);
+    if (game.nearTarget) onPrompt(game.nearTarget);
+  }
+
   function openDialogue() {
     if (state.drawerOpen) return;
     state.drawerOpen = true;
@@ -444,6 +525,11 @@
   }
 
   function closeDialogue() {
+    if (chatUI.active) {
+      detachCinemaChat();
+      if (window.Cinema && window.Cinema.forceClose) window.Cinema.forceClose();
+      return;
+    }
     if (!state.drawerOpen) return;
     state.drawerOpen = false;
     els.drawer.classList.remove('open');
@@ -500,6 +586,14 @@
   }
 
   async function localReply(text) {
+    if (chatUI.active && window.Cinema && window.Cinema.npcFallback) {
+      const closeupLine = window.Cinema.npcFallback(text);
+      if (closeupLine) {
+        await sayLines([closeupLine]);
+        return;
+      }
+    }
+
     const beat = STORY[state.beatIndex];
     let line = '';
 
@@ -524,12 +618,19 @@
     showTyping(true);
 
     try {
+      const system = window.LLM.buildCloseupPrompt
+        ? window.LLM.buildCloseupPrompt({
+            words: untriggeredWords(6),
+            chapter: 'CH ' + beat.chapter + ' — ' + beat.title
+          })
+        : undefined;
       const res = await window.LLM.chat({
         history: state.history,
         chapter: 'CH ' + beat.chapter + ' — ' + beat.title,
         hints: beat.hints.map(function (w) {
           return w + ' (' + (window.CET6.words[w] || '') + ')';
-        }).join(', ')
+        }).join(', '),
+        system: system
       });
       showTyping(false);
       addMessage('npc', res.reply, res.words);
@@ -557,7 +658,8 @@
     const content = String(text || '').trim();
     if (!content || state.busy || !state.drawerOpen) return;
 
-    els.input.value = '';
+    const ui = UI();
+    if (ui.input) ui.input.value = '';
     addMessage('user', content);
     state.history.push({ role: 'user', content: content });
 
@@ -590,8 +692,122 @@
   }
 
   /* ---------- 场景交互 ---------- */
+  const DESK_APPROACH = { x: 990, y: 264 };
+
+  function walkToPoint(x, y) {
+    const W = window.DORM_WORLD;
+    if (!W) return Promise.resolve(false);
+    const path = W.findPath(game.player.x, game.player.y, x, y);
+    if (!path.length) {
+      return Promise.resolve(Math.hypot(game.player.x - x, game.player.y - y) < 80);
+    }
+    game.path = path;
+    game.pendingTarget = null;
+    game.marker = null;
+    return new Promise(function (resolve) {
+      let guard = 0;
+      const tick = function () {
+        if (!state.autoWalk) { resolve(false); return; }
+        if (!game.path.length || guard++ > 600) {
+          setTimeout(function () {
+            resolve(Math.hypot(game.player.x - x, game.player.y - y) < 80);
+          }, 90);
+          return;
+        }
+        setTimeout(tick, 40);
+      };
+      tick();
+    });
+  }
+
+  function openDoorAwait(id) {
+    return new Promise(function (resolve) {
+      let done = false;
+      const finish = function (value) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(value);
+      };
+      const timer = setTimeout(function () { finish(false); }, 2600);
+      try {
+        game.openDoor(id, function () { finish(true); });
+      } catch (err) {
+        finish(false);
+      }
+    });
+  }
+
+  async function startDeskAutoWalk() {
+    if (state.autoWalk || !game) return;
+    if (window.Cinema && window.Cinema.isOpen()) return;
+    const W = window.DORM_WORLD;
+    if (!W) return;
+
+    state.autoWalk = true;
+    game.keys.clear();
+    game.joystick.active = false;
+    game.joystick.x = 0;
+    game.joystick.y = 0;
+    game.setMode('explore');
+    game.setPaused(false);
+    els.interactPrompt.hidden = true;
+    toast('正在走向书桌…');
+
+    const roomId = W.roomAt(game.player.x, game.player.y).id;
+    const legs = [];
+    if (roomId !== 'bedroom') {
+      const via = {
+        kitchen: { inside: [1090, 1345], door: 'door-kitchen', outside: [1246, 1345] },
+        bathroom: { inside: [1946, 1345], door: 'door-bathroom', outside: [1790, 1345] },
+        roommate: { inside: [1946, 505], door: 'door-roommate', outside: [1790, 505] }
+      }[roomId];
+      if (via) {
+        legs.push({ x: via.inside[0], y: via.inside[1] });
+        legs.push({ door: via.door });
+        legs.push({ x: via.outside[0], y: via.outside[1] });
+      }
+      legs.push({ x: 1246, y: 505 });
+      legs.push({ door: 'door-bedroom' });
+      legs.push({ x: 1090, y: 505 });
+    }
+    legs.push({ x: DESK_APPROACH.x, y: DESK_APPROACH.y });
+
+    let ok = true;
+    for (let i = 0; i < legs.length; i++) {
+      if (!state.autoWalk) { ok = false; break; }
+      const leg = legs[i];
+      if (leg.door) {
+        const opened = await openDoorAwait(leg.door);
+        if (!opened) { ok = false; break; }
+      } else {
+        const reached = await walkToPoint(leg.x, leg.y);
+        if (!reached) { ok = false; break; }
+      }
+    }
+
+    state.autoWalk = false;
+    if (!ok) {
+      els.interactPrompt.hidden = true;
+      toast('去书桌的路被挡住了');
+      return;
+    }
+    if (window.Cinema && window.Cinema.openFocus) window.Cinema.openFocus();
+  }
+
+  /* ---------- 室友弹框：敲门后不进入对话 ---------- */
+  function showRoommateModal() {
+    els.roommateModal.hidden = false;
+    game.setPaused(true);
+  }
+
+  function closeRoommateModal() {
+    els.roommateModal.hidden = true;
+    game.setPaused(false);
+  }
+
   function onPrompt(target) {
-    if (!target || state.drawerOpen) {
+    if (!target || state.drawerOpen || state.autoWalk) {
       els.interactPrompt.hidden = true;
       return;
     }
@@ -602,7 +818,12 @@
   function onInteract(target) {
     if (!target) return;
     if (target.type === 'npc') {
-      openDialogue();
+      if (window.Cinema && window.Cinema.openDialog) {
+        els.interactPrompt.hidden = true;
+        window.Cinema.openDialog();
+      } else {
+        openDialogue();
+      }
       return;
     }
     if (target.type === 'door') {
@@ -618,11 +839,30 @@
       }
 
       if (door.kind === 'roommate') {
+        const pos = game.player;
+        const insidePt = door.insidePoint;
+        const outsidePt = door.approaches ? door.approaches[0] : null;
+        const inRoom = insidePt && outsidePt &&
+          Math.hypot(pos.x - insidePt.x, pos.y - insidePt.y) <
+          Math.hypot(pos.x - outsidePt.x, pos.y - outsidePt.y);
+
+        if (inRoom) {
+          // 主人公已在房间内：直接开门走出去，不再敲门
+          const stepOut = function () {
+            game.teleport(outsidePt.x, outsidePt.y);
+            game.closeDoorById(door.id);
+            toast('走出房间');
+          };
+          if (game.isDoorOpen(door.id)) {
+            stepOut();
+          } else {
+            game.openDoor(door.id, stepOut);
+          }
+          return;
+        }
+
         toast('咚咚咚…');
-        game.knockDoor(door.id, function () {
-          openDialogue();
-          toast('Emma：请进，门没锁。');
-        });
+        game.knockDoor(door.id, showRoommateModal);
       } else if (door.kind === 'exit') {
         game.openDoor(door.id, showCampus);
       } else {
@@ -631,6 +871,12 @@
       return;
     }
     if (target.type === 'prop' && target.prop) {
+      if (target.prop.id === 'desk' && window.Cinema && window.Cinema.openFocus) {
+        els.interactLabel.textContent = '书桌 · 专注模式';
+        els.interactPrompt.hidden = true;
+        window.Cinema.openFocus();
+        return;
+      }
       toast(target.prop.inspect);
     }
   }
@@ -671,8 +917,9 @@
     recognition.onstart = function () {
       dictating = true;
       sendAfterVoice = false;
-      els.micBtn.classList.add('recording');
-      els.micBtn.setAttribute('aria-label', '停止录音');
+      const btn = uiButton('micBtn');
+      btn.classList.add('recording');
+      btn.setAttribute('aria-label', '停止录音');
       els.liveCaption.hidden = true;
     };
 
@@ -690,7 +937,8 @@
         els.liveCaption.textContent = preview;
       }
       if (finalText.trim()) {
-        els.input.value = finalText.trim();
+        const input = UI().input;
+        if (input) input.value = finalText.trim();
         sendAfterVoice = true;
         try { recognition.stop(); } catch (err) { /* noop */ }
       }
@@ -710,14 +958,16 @@
 
     recognition.onend = function () {
       dictating = false;
-      els.micBtn.classList.remove('recording');
-      els.micBtn.setAttribute('aria-label', '语音输入');
+      const btn = uiButton('micBtn');
+      btn.classList.remove('recording');
+      btn.setAttribute('aria-label', '语音输入');
       setTimeout(function () { els.liveCaption.hidden = true; }, 400);
 
-      if (sendAfterVoice && els.input.value.trim() && !state.busy && state.drawerOpen) {
+      const input = UI().input;
+      if (sendAfterVoice && input && input.value.trim() && !state.busy && state.drawerOpen) {
         sendAfterVoice = false;
-        const text = els.input.value;
-        els.input.value = '';
+        const text = input.value;
+        input.value = '';
         handleUser(text);
       }
     };
@@ -822,6 +1072,43 @@
   }
 
   function bindEvents() {
+    /* 书桌自动寻路期间暂时接管输入 */
+    window.addEventListener('keydown', function (event) {
+      if (!state.autoWalk) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    window.addEventListener('keyup', function (event) {
+      if (!state.autoWalk) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    window.addEventListener('pointerdown', function (event) {
+      if (!state.autoWalk) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+
+    /* 点击书桌：自动绕开障碍、开门，走到书桌后进入特写 */
+    window.addEventListener('pointerdown', function (event) {
+      if (state.autoWalk) return;
+      if (window.Cinema && window.Cinema.isOpen()) return;
+      if (state.drawerOpen) return;
+      if (!els.campusOverlay.hidden || !els.settingsModal.hidden || !els.wordBookModal.hidden) return;
+      if (event.target !== els.canvas) return;
+      if (event.button !== undefined && event.button !== 0) return;
+      const rect = els.canvas.getBoundingClientRect();
+      const wx = (event.clientX - rect.left) / game.zoom + game.cam.x;
+      const wy = (event.clientY - rect.top) / game.zoom + game.cam.y;
+      const target = game.hitTest(wx, wy);
+      const onDesk = wx > 748 && wx < 1112 && wy > 98 && wy < 252;
+      if (onDesk || (target && target.type === 'prop' && target.prop && target.prop.id === 'desk')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        startDeskAutoWalk();
+      }
+    }, true);
+
     els.composer.addEventListener('submit', function (event) {
       event.preventDefault();
       handleUser(els.input.value);
@@ -928,6 +1215,12 @@
 
     els.campusReturn.addEventListener('click', returnToDorm);
 
+    els.closeRoommate.addEventListener('click', closeRoommateModal);
+    els.roommateDone.addEventListener('click', closeRoommateModal);
+    els.roommateModal.addEventListener('click', function (event) {
+      if (event.target === els.roommateModal) closeRoommateModal();
+    });
+
     els.wordChips.addEventListener('click', function (event) {
       const chip = event.target.closest('.word-chip');
       if (chip) speak(chip.getAttribute('data-word'), true);
@@ -950,7 +1243,15 @@
         closeWordBook();
         return;
       }
+      if (!els.roommateModal.hidden) {
+        closeRoommateModal();
+        return;
+      }
       if (!els.campusOverlay.hidden) return;
+      if (chatUI.active) {
+        closeDialogue();
+        return;
+      }
       if (state.drawerOpen) closeDialogue();
     });
 
@@ -992,6 +1293,27 @@
       toast('已回到卧室，先去客厅或敲 Emma 的房门吧');
     });
   }
+
+  /* ---------- 供横版特写层调用的最小接口 ---------- */
+  window.DormTalk = {
+    attachChat: attachCinemaChat,
+    detachChat: detachCinemaChat,
+    send: handleUser,
+    toggleMic: toggleMic,
+    speak: speak,
+    collect: collectWords,
+    getUntriggered: untriggeredWords,
+    getGender: function () {
+      return game && game.player && game.player.gender ? game.player.gender : 'male';
+    },
+    setPaused: function (on) {
+      if (game) game.setPaused(!!on);
+    },
+    isBusy: function () { return state.busy; },
+    getSlot: function () { return state.slot; },
+    toast: toast,
+    refresh: refreshCoach
+  };
 
   function init() {
     window.LLM.load();

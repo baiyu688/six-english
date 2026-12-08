@@ -182,6 +182,54 @@ body {
   text-overflow: ellipsis;
 }
 
+/* 书桌交互提示条 */
+.desk-hud {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(520px, calc(100% - 40px));
+  padding: 7px 8px 7px 14px;
+  border-radius: 999px;
+  background: rgba(32, 26, 20, .58);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: rgba(255, 248, 236, .92);
+  font-size: 11px;
+  letter-spacing: .2px;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.desk-hud[hidden] { display: none; }
+
+.desk-hud-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desk-hud-btn {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 244, 224, .35);
+  background: linear-gradient(150deg, #cc8160, #b05f42);
+  color: #fff8ee;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.desk-hud-btn:hover { filter: brightness(1.08); }
+
+.desk-hud-btn[hidden] { display: none; }
+
 .mission-dot {
   width: 6px;
   height: 6px;

@@ -26,7 +26,6 @@
         <button class="ghost-btn" id="settingsBtn" type="button">接口设置</button>
         <button class="ghost-btn" id="restartBtn" type="button">重新开始</button>
         <button class="ghost-btn" id="wordBookBtn" type="button">词汇本</button>
-        <a class="ghost-btn" href="index.html?play=1" title="同一个存档，切换到 2D 横版场景">2D 横版</a>
         <a class="ghost-btn" href="index.html" title="切换存档只能在首页进行">首页 · 切换存档</a>
       </div>
 
@@ -201,6 +200,108 @@
     </div>
   </div>
 
+  <!-- 横版特写层：靠近 Emma 触发对话特写，走到书桌触发专注模式 -->
+  <div class="cinema" id="cinema" hidden aria-hidden="true">
+    <canvas id="cinemaCanvas" aria-label="横版特写场景"></canvas>
+    <div class="cinema-vignette" aria-hidden="true"></div>
+
+    <div class="cinema-bar">
+      <div class="cinema-title">
+        <span class="cinema-kicker" id="cinemaKicker">CLOSE-UP · 对话特写</span>
+        <strong id="cinemaTitle">与 Emma 面对面</strong>
+      </div>
+      <button class="cinema-exit" id="cinemaExit" type="button">结束交谈 <kbd>Esc</kbd></button>
+    </div>
+
+    <section class="cine-dialog" id="cineDialog" hidden aria-label="对话特写">
+      <div class="cine-card">
+        <div class="cine-head">
+          <div class="msg-avatar">E</div>
+          <div class="cine-who">
+            <strong>Emma</strong>
+            <span>合租公寓 · 室友</span>
+          </div>
+          <span class="engine-badge" id="cineEngineBadge">本地引擎</span>
+        </div>
+
+        <div class="messages cine-messages" id="cineMessages" aria-live="polite"></div>
+
+        <div class="coach cine-coach">
+          <div class="coach-hint">
+            <span class="hint-dot"></span>
+            <span id="cineCoachHint">试着用上本轮的六级词</span>
+          </div>
+          <div class="word-row">
+            <span class="word-label">本轮六级词</span>
+            <div class="word-chips" id="cineChips">
+              <span class="word-empty">先聊两句…</span>
+            </div>
+          </div>
+          <div class="cine-styles" id="cineStyles"></div>
+        </div>
+
+        <form class="composer cine-composer" id="cineComposer" autocomplete="off">
+          <button class="mic-btn" id="cineMicBtn" type="button" aria-label="语音输入">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <rect x="9" y="3.5" width="6" height="11" rx="3" fill="currentColor"/>
+              <path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M12 17.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <input id="cineInput" type="text" placeholder="用英文回一句…（Enter 发送）" aria-label="输入英文回复">
+          <button class="send-btn" type="submit" aria-label="发送">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M4 12 20 4l-8 16-2.4-6.4L4 12z" fill="currentColor"/>
+            </svg>
+          </button>
+        </form>
+
+        <div class="suggestions cine-suggestions" id="cineSuggestions"></div>
+      </div>
+    </section>
+
+    <section class="cine-focus" id="cineFocus" hidden aria-label="专注模式">
+      <div class="focus-hint" id="focusHint">A / D 移动 · 空格跳跃 · 点击椅子坐下 · Esc 离开书桌</div>
+
+      <div class="focus-controls" id="focusControls">
+        <button type="button" class="focus-move" data-focus="left" aria-label="向左走">◀</button>
+        <button type="button" class="focus-act" id="focusJumpBtn">跳跃</button>
+        <button type="button" class="focus-act" id="focusSitBtn">坐下</button>
+        <button type="button" class="focus-move" data-focus="right" aria-label="向右走">▶</button>
+      </div>
+
+      <div class="fp-chooser" id="fpChooser" hidden>
+        <span class="fp-chooser-label">选一份习题</span>
+        <button type="button" data-task="listen">听力 · 耳机</button>
+        <button type="button" data-task="translate">翻译 · 试卷</button>
+        <button type="button" data-task="write">写作 · 纸笔</button>
+      </div>
+
+      <div class="focus-task" id="focusTask" hidden>
+        <div class="task-head">
+          <span class="task-kind" id="taskKind">听力练习</span>
+          <button type="button" class="task-close" id="taskClose" aria-label="收起练习">收起 ✕</button>
+        </div>
+        <div class="task-body" id="taskBody"></div>
+      </div>
+    </section>
+
+    <div class="cinema-fade" id="cinemaFade" aria-hidden="true"></div>
+  </div>
+
+  <div class="modal-backdrop" id="roommateModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="roommateTitle">
+      <div class="modal-head">
+        <h2 id="roommateTitle">咚咚咚…</h2>
+        <button class="icon-btn" id="closeRoommate" type="button" aria-label="关闭">✕</button>
+      </div>
+      <p class="modal-sub roommate-line">室友说：<b>“请进”</b></p>
+      <div class="modal-actions">
+        <button class="primary-btn" id="roommateDone" type="button">知道了</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/save-store.js"></script>
@@ -213,5 +314,6 @@
   <script src="js/world.js"></script>
   <script src="js/game.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/cinema.js"></script>
 </body>
 </html>

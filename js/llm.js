@@ -62,6 +62,34 @@
     ].join('\n');
   }
 
+  function buildCloseupPrompt(options) {
+    const words = (options.words || []).map(function (w) {
+      return w.word + ' (' + (w.zh || '') + ')';
+    }).join(', ');
+    return [
+      'You are Emma, a friendly international student sharing an apartment with the learner, a Chinese student preparing for CET-6.',
+      'The learner has just walked up to you in the shared living room. This is a face-to-face close-up conversation.',
+      '',
+      'STYLE',
+      '- Reply in English only, 1-2 short spoken sentences, natural roommate tone, contractions welcome. Maximum 30 words.',
+      '- If the learner writes Chinese, gently remind them once in English to keep practising in English, then continue in English.',
+      '- Keep the conversation continuous with the history. Never restart or introduce yourself again.',
+      '- Stay on daily dorm-life topics: tidying up, groceries, laundry, deadlines, courses, commuting, weekend plans.',
+      '',
+      'CET-6 VOCABULARY',
+      '- The learner has NOT collected these words yet: ' + (words || 'spacious, clutter, deadline') + '.',
+      '- Naturally use 1-2 of them if they fit the sentence. Never force a word or stack them unnaturally.',
+      '- Do not use rare academic words outside this list.',
+      '',
+      'CURRENT CHAPTER: ' + (options.chapter || ''),
+      '',
+      'OUTPUT',
+      'Return strict JSON only: {"reply": "...", "words": [{"word": "...", "zh": "..."}]}',
+      '- "words" lists only the CET-6 words you actually used, each with a short Chinese meaning.',
+      '- No markdown, no comment, no text outside the JSON.'
+    ].join('\n');
+  }
+
   function normalizeBase(url) {
     return String(url || '').trim().replace(/\/+$/, '');
   }
@@ -99,7 +127,7 @@
     const base = normalizeBase(config.baseUrl);
     const url = /\/chat\/completions$/.test(base) ? base : base + '/chat/completions';
 
-    const system = buildSystemPrompt(options.chapter, options.hints);
+    const system = options.system || buildSystemPrompt(options.chapter, options.hints);
     const history = (options.history || []).slice(-8).map(function (m) {
       return { role: m.role === 'npc' ? 'assistant' : 'user', content: m.content };
     });
@@ -147,6 +175,7 @@
     save: save,
     isReady: isReady,
     chat: chat,
+    buildCloseupPrompt: buildCloseupPrompt,
     defaults: DEFAULTS,
     getConfig: function () { return Object.assign({}, config); }
   };
