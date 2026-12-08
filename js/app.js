@@ -5,6 +5,7 @@
   const els = {
     shell: $('gameShell'),
     canvas: $('worldCanvas'),
+    locKicker: document.querySelector('.loc-kicker'),
     chapterLabel: $('chapterLabel'),
     goalLabel: $('goalLabel'),
     interactPrompt: $('interactPrompt'),
@@ -110,7 +111,7 @@
   function setInitialHUD() {
     const beat = STORY[0];
     els.chapterLabel.textContent = 'CH ' + beat.chapter + ' · ' + beat.title;
-    els.goalLabel.textContent = '走近 Emma，开始今天的对话';
+    els.goalLabel.textContent = '先熟悉合租公寓，去敲 Emma 的房门';
   }
 
   function updateHUD() {
@@ -607,7 +608,26 @@
     if (target.type === 'door') {
       els.interactPrompt.hidden = true;
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      game.playDoorOpen(showCampus);
+      const door = target.door;
+      if (!door) return;
+
+      if (door.kind !== 'exit' && game.isDoorOpen(door.id)) {
+        game.closeDoorById(door.id);
+        toast('已关上房门');
+        return;
+      }
+
+      if (door.kind === 'roommate') {
+        toast('咚咚咚…');
+        game.knockDoor(door.id, function () {
+          openDialogue();
+          toast('Emma：请进，门没锁。');
+        });
+      } else if (door.kind === 'exit') {
+        game.openDoor(door.id, showCampus);
+      } else {
+        game.openDoor(door.id);
+      }
       return;
     }
     if (target.type === 'prop' && target.prop) {
@@ -616,6 +636,7 @@
   }
 
   function showCampus() {
+    game.setPaused(true);
     els.campusOverlay.hidden = false;
     requestAnimationFrame(function () {
       els.campusOverlay.classList.add('show');
@@ -625,10 +646,11 @@
   function returnToDorm() {
     els.campusOverlay.classList.remove('show');
     setTimeout(function () { els.campusOverlay.hidden = true; }, 320);
-    game.closeDoor();
+    game.closeAllDoors();
     game.teleportDoor();
+    game.setPaused(false);
     game.setMode('explore');
-    toast('回到宿舍 302，继续和 Emma 聊聊吧');
+    toast('回到合租公寓，继续和 Emma 聊聊吧');
   }
 
   /* ---------- 语音识别 ---------- */
@@ -934,7 +956,7 @@
 
     els.restartBtn.addEventListener('click', function () {
       if (state.busy) return;
-      const ok = window.confirm('重新开始？当前对话记录会清空，角色回到宿舍门口。');
+      const ok = window.confirm('重新开始？当前对话记录会清空，角色回到卧室。');
       if (!ok) return;
 
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -951,7 +973,7 @@
       state.busy = false;
 
       closeDialogue();
-      game.closeDoor();
+      game.closeAllDoors();
       game.teleportSpawn();
       game.setMode('explore');
       game.setNpcHint(true);
@@ -967,7 +989,7 @@
         state.record.dialogue = { beatIndex: 0, started: false, turns: 0 };
         flushRecord();
       }
-      toast('已回到初始状态，走近 Emma 开始对话');
+      toast('已回到卧室，先去客厅或敲 Emma 的房门吧');
     });
   }
 
@@ -978,10 +1000,14 @@
 
     game = new window.DormGame(els.canvas, {
       onPrompt: onPrompt,
-      onInteract: onInteract
+      onInteract: onInteract,
+      onRoom: function (room) {
+        if (els.locKicker) els.locKicker.textContent = 'SHARED APARTMENT · ' + room.name;
+      }
     });
     game.start();
     game.setNpcHint(true);
+    if (els.locKicker) els.locKicker.textContent = 'SHARED APARTMENT · 卧室';
     loadActiveSave();
 
     buildChapterInitial();
@@ -998,7 +1024,7 @@
     }
 
     setTimeout(function () {
-      toast('用 WASD 走近 Emma，按 E 开始对话');
+      toast('用 WASD 逛逛合租公寓，去敲 Emma 的房门');
     }, 900);
   }
 
