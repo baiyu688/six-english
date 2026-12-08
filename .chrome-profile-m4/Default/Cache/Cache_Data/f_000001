@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CET-6 Dorm Talk · 留学生公寓口语陪练</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">C6</div>
+        <div class="brand-text">
+          <h1>CET-6 Dorm Talk</h1>
+          <p>留学生公寓 · 六级词汇沉浸式口语</p>
+        </div>
+      </div>
+
+      <div class="chapter-track" id="chapterTrack" aria-label="剧情进度"></div>
+
+      <div class="top-actions">
+        <button class="ghost-btn" id="speakBtn" type="button" aria-pressed="true">朗读：开</button>
+        <button class="ghost-btn" id="settingsBtn" type="button">接口设置</button>
+        <button class="ghost-btn" id="restartBtn" type="button">重新开始</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <div class="scene-column">
+      <section class="scene-panel" aria-label="公寓场景">
+        <div class="scene-wrap">
+          <svg class="scene" viewBox="0 -160 960 800" preserveAspectRatio="xMidYMid meet" role="img" aria-label="留学生单人公寓：衣柜、床、窗户、小冰箱、书架、书桌和台灯">
+            <defs>
+              <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fcf7ee"/>
+                <stop offset="1" stop-color="#efe4d3"/>
+              </linearGradient>
+              <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#dfc39c"/>
+                <stop offset="1" stop-color="#c8a074"/>
+              </linearGradient>
+              <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#cfe6f3"/>
+                <stop offset="1" stop-color="#eff8fb"/>
+              </linearGradient>
+              <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#ffd489" stop-opacity=".8"/>
+                <stop offset="1" stop-color="#ffd489" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#fff4cf" stop-opacity=".95"/>
+                <stop offset="1" stop-color="#fff4cf" stop-opacity="0"/>
+              </radialGradient>
+              <pattern id="rugPattern" width="26" height="26" patternUnits="userSpaceOnUse">
+                <rect width="26" height="26" fill="#dcae8c"/>
+                <path d="M0 13 H26 M13 0 V26" stroke="#c99572" stroke-width="2.5" opacity=".55"/>
+              </pattern>
+            </defs>
+
+            <!-- 墙面和地板 -->
+            <rect x="0" y="-160" width="960" height="628" fill="url(#wallGrad)"/>
+            <rect x="0" y="-160" width="960" height="26" fill="#f7f0e5"/>
+            <path d="M0 -134 H960" stroke="#e4d7c4" stroke-width="2" opacity=".8"/>
+            <rect x="0" y="466" width="960" height="174" fill="url(#floorGrad)"/>
+            <g stroke="#b48a5f" stroke-width="2" opacity=".28">
+              <path d="M0 508 H960"/>
+              <path d="M0 552 H960"/>
+              <path d="M0 600 H960"/>
+              <path d="M150 508 V552"/>
+              <path d="M430 552 V600"/>
+              <path d="M690 508 V552"/>
+              <path d="M860 552 V600"/>
+            </g>
+            <rect x="0" y="452" width="960" height="16" fill="#eadcc7"/>
+            <path d="M0 452 H960" stroke="#d9c8ae" stroke-width="2"/>
+
+            <!-- 吊灯 -->
+            <g class="pendant">
+              <path d="M480 -156 V-24" stroke="#a08d75" stroke-width="2.5"/>
+              <circle cx="480" cy="-112" r="4" fill="#c9b294"/>
+              <path d="M456 -24 h48 l-8 -26 h-32 z" fill="#d9a96b" stroke="#c0905a" stroke-width="1.5"/>
+              <ellipse cx="480" cy="-24" rx="24" ry="4" fill="#f7dfa8"/>
+              <circle cx="480" cy="-18" r="66" fill="url(#lampGlow)" opacity=".45"/>
+            </g>
+
+            <!-- 挂钟 -->
+            <g>
+              <circle cx="160" cy="-58" r="27" fill="#fffaf0" stroke="#cdbca4" stroke-width="3"/>
+              <circle cx="160" cy="-58" r="2.6" fill="#8a7a66"/>
+              <path d="M160 -58 V-72" stroke="#8a7a66" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M160 -58 L169 -52" stroke="#8a7a66" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M160 -82 v4 M160 -38 v4 M184 -58 h-4 M140 -58 h-4" stroke="#cdbca4" stroke-width="2" stroke-linecap="round"/>
+            </g>
+
+            <!-- 空调 -->
+            <g>
+              <rect x="696" y="-104" width="112" height="34" rx="7" fill="#f5f8f7" stroke="#c9d3cf" stroke-width="2"/>
+              <rect x="704" y="-72" width="96" height="7" rx="3.5" fill="#e2eae7"/>
+              <path d="M712 -94 h34 M712 -87 h52" stroke="#d5dfdb" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="792" cy="-112" r="2.5" fill="#9fb3ac"/>
+            </g>
+
+            <!-- 窗户 -->
+            <g class="window">
+              <rect x="322" y="78" width="248" height="210" rx="8" fill="#fbf5ea" stroke="#cdbca4" stroke-width="3"/>
+              <rect x="334" y="90" width="224" height="186" fill="url(#skyGrad)"/>
+              <circle cx="512" cy="126" r="34" fill="url(#sunGlow)"/>
+              <circle cx="512" cy="126" r="15" fill="#ffe3a1"/>
+              <g fill="#ffffff" opacity=".85">
+                <ellipse cx="392" cy="134" rx="22" ry="9"/>
+                <ellipse cx="410" cy="129" rx="15" ry="8"/>
+                <ellipse cx="470" cy="158" rx="18" ry="7"/>
+              </g>
+              <g fill="#b9ced7">
+                <rect x="338" y="214" width="42" height="62"/>
+                <rect x="386" y="196" width="30" height="80"/>
+                <rect x="422" y="222" width="48" height="54"/>
+                <rect x="476" y="204" width="34" height="72"/>
+                <rect x="516" y="226" width="38" height="50"/>
+              </g>
+              <g fill="#eaf4f7" opacity=".7">
+                <rect x="348" y="226" width="8" height="8"/>
+                <rect x="362" y="226" width="8" height="8"/>
+                <rect x="396" y="210" width="8" height="8"/>
+                <rect x="396" y="228" width="8" height="8"/>
+                <rect x="434" y="236" width="8" height="8"/>
+                <rect x="452" y="236" width="8" height="8"/>
+                <rect x="486" y="218" width="8" height="8"/>
+                <rect x="486" y="236" width="8" height="8"/>
+              </g>
+              <rect x="442" y="90" width="8" height="186" fill="#f8f2e7"/>
+              <rect x="334" y="178" width="224" height="8" fill="#f8f2e7"/>
+              <rect x="312" y="284" width="268" height="14" rx="4" fill="#e9dcc8" stroke="#d4c3aa"/>
+              <!-- 窗帘 -->
+              <rect x="292" y="66" width="340" height="7" rx="3.5" fill="#c4a67f"/>
+              <circle cx="292" cy="69" r="6" fill="#b79671"/>
+              <circle cx="632" cy="69" r="6" fill="#b79671"/>
+              <path d="M300 72 h44 q-14 104 -4 212 q-20 8 -42 2 z" fill="#f0e3d1" stroke="#ddcbb0" stroke-width="2"/>
+              <path d="M312 84 q-8 96 -4 190" fill="none" stroke="#dfcdb3" stroke-width="2"/>
+              <path d="M568 72 h44 v214 q-22 6 -42 -2 q10 -108 -2 -212 z" fill="#f0e3d1" stroke="#ddcbb0" stroke-width="2"/>
+              <path d="M600 84 q8 96 4 190" fill="none" stroke="#dfcdb3" stroke-width="2"/>
+              <!-- 窗台绿植 -->
+              <path d="M534 258 h34 l-5 26 h-24 z" fill="#d98d68"/>
+              <path d="M551 258 q-16 -22 -2 -34 q14 12 2 34" fill="#7fa287"/>
+              <path d="M551 258 q14 -18 30 -20 q-6 20 -30 20" fill="#8fb39a"/>
+              <path d="M551 258 q-14 -12 -30 -10 q8 14 30 10" fill="#8fb39a"/>
+            </g>
+
+            <!-- 床头装饰画 -->
+            <g>
+              <rect x="188" y="150" width="114" height="86" rx="5" fill="#fffaf0" stroke="#d8c7ae" stroke-width="2"/>
+              <circle cx="222" cy="186" r="18" fill="#d98d68"/>
+              <path d="M236 218 q22 -46 42 -18 v18 z" fill="#8fb39a"/>
+              <path d="M196 212 h34" stroke="#c9a67c" stroke-width="3" stroke-linecap="round"/>
+            </g>
+
+            <!-- 衣柜 -->
+            <g class="wardrobe">
+              <ellipse cx="72" cy="470" rx="58" ry="10" fill="#6b4f33" opacity=".10"/>
+              <rect x="26" y="138" width="92" height="328" rx="4" fill="#dcc5a6" stroke="#bda17f" stroke-width="2"/>
+              <rect x="20" y="126" width="104" height="18" rx="5" fill="#cdb28f"/>
+              <rect x="32" y="152" width="38" height="298" rx="3" fill="#e7d3b6" stroke="#c9b08f" stroke-width="1.5"/>
+              <rect x="74" y="152" width="38" height="298" rx="3" fill="#e7d3b6" stroke="#c9b08f" stroke-width="1.5"/>
+              <rect x="60" y="286" width="5" height="28" rx="2.5" fill="#a9865f"/>
+              <rect x="79" y="286" width="5" height="28" rx="2.5" fill="#a9865f"/>
+              <rect x="36" y="466" width="12" height="12" rx="2" fill="#b18f66"/>
+              <rect x="96" y="466" width="12" height="12" rx="2" fill="#b18f66"/>
+            </g>
+
+            <!-- 床 -->
+            <g class="bed">
+              <ellipse cx="292" cy="472" rx="180" ry="14" fill="#6b4f33" opacity=".10"/>
+              <rect x="140" y="280" width="26" height="192" rx="12" fill="#c8a67c" stroke="#b28f65" stroke-width="2"/>
+              <rect x="162" y="398" width="282" height="58" rx="8" fill="#cfa77b" stroke="#b18f66" stroke-width="2"/>
+              <rect x="166" y="348" width="274" height="58" rx="16" fill="#fdf8ee" stroke="#e7dbc6" stroke-width="2"/>
+              <rect x="180" y="330" width="96" height="46" rx="16" fill="#fffdf8" stroke="#e7dbc6" stroke-width="2" transform="rotate(-5 228 353)"/>
+              <path d="M274 350 q34 10 68 0 q34 10 68 0 q16 4 30 2 v54 q-90 16 -166 0 z" fill="#97b3a0"/>
+              <path d="M274 350 q34 10 68 0 q34 10 68 0 q16 4 30 2 v20 q-90 16 -166 0 z" fill="#a9c2b0" opacity=".55"/>
+              <path d="M274 404 q92 18 166 0 v34 q-84 18 -166 0 z" fill="#89a793"/>
+              <path d="M286 358 v40 M320 360 v42 M354 361 v43 M388 361 v43 M422 360 v42" stroke="#87a591" stroke-width="2" opacity=".55"/>
+              <rect x="180" y="456" width="14" height="16" rx="3" fill="#a9865f"/>
+              <rect x="414" y="456" width="14" height="16" rx="3" fill="#a9865f"/>
+            </g>
+
+            <!-- 小冰箱 -->
+            <g class="fridge">
+              <ellipse cx="558" cy="470" rx="40" ry="9" fill="#6b4f33" opacity=".12"/>
+              <rect x="528" y="372" width="60" height="96" rx="6" fill="#eef2f0" stroke="#c3cec9" stroke-width="2"/>
+              <rect x="528" y="404" width="60" height="3" fill="#c3cec9"/>
+              <rect x="574" y="384" width="5" height="14" rx="2.5" fill="#a9b6b1"/>
+              <rect x="574" y="412" width="5" height="22" rx="2.5" fill="#a9b6b1"/>
+              <circle cx="540" cy="386" r="3" fill="#8fb39a"/>
+              <rect x="532" y="468" width="8" height="6" rx="2" fill="#b7c2bd"/>
+              <rect x="576" y="468" width="8" height="6" rx="2" fill="#b7c2bd"/>
+            </g>
+
+            <!-- 书架 -->
+            <g class="shelf">
+              <ellipse cx="642" cy="470" rx="48" ry="9" fill="#6b4f33" opacity=".12"/>
+              <rect x="598" y="250" width="88" height="218" rx="5" fill="#d3b28a" stroke="#b6936b" stroke-width="2"/>
+              <rect x="604" y="256" width="76" height="204" fill="#f3e7d4"/>
+              <g stroke="#c9ad8a" stroke-width="2">
+                <path d="M604 308 H680"/>
+                <path d="M604 360 H680"/>
+                <path d="M604 412 H680"/>
+              </g>
+              <g>
+                <rect x="610" y="270" width="9" height="38" fill="#c06a4c"/>
+                <rect x="622" y="262" width="8" height="46" fill="#7f9c86"/>
+                <rect x="633" y="274" width="10" height="34" fill="#e0b25f"/>
+                <rect x="646" y="266" width="7" height="42" fill="#7d99b5"/>
+                <rect x="656" y="278" width="12" height="30" fill="#c8a67c"/>
+                <rect x="612" y="322" width="10" height="38" fill="#7d99b5"/>
+                <rect x="625" y="318" width="8" height="42" fill="#e0b25f"/>
+                <rect x="636" y="326" width="12" height="34" fill="#c06a4c"/>
+                <rect x="651" y="320" width="8" height="40" fill="#7f9c86"/>
+                <rect x="610" y="374" width="9" height="38" fill="#7f9c86"/>
+                <rect x="622" y="368" width="10" height="44" fill="#c8a67c"/>
+                <rect x="635" y="378" width="8" height="34" fill="#7d99b5"/>
+                <rect x="646" y="372" width="10" height="40" fill="#c06a4c"/>
+                <rect x="659" y="380" width="10" height="32" fill="#e0b25f"/>
+                <circle cx="620" cy="428" r="9" fill="#8fb39a"/>
+                <path d="M620 428 q-12 -8 -14 -18 q12 2 14 18" fill="#7fa287"/>
+                <path d="M620 428 q12 -8 14 -18 q-12 2 -14 18" fill="#7fa287"/>
+                <rect x="614" y="428" width="12" height="12" rx="2" fill="#d98d68"/>
+              </g>
+            </g>
+
+            <!-- 书桌与椅子 -->
+            <g class="desk">
+              <ellipse cx="770" cy="474" rx="92" ry="10" fill="#6b4f33" opacity=".10"/>
+              <rect x="690" y="428" width="158" height="14" rx="4" fill="#c9a67c" stroke="#b18f66" stroke-width="2"/>
+              <rect x="700" y="442" width="10" height="100" rx="3" fill="#b18f66"/>
+              <rect x="828" y="442" width="10" height="100" rx="3" fill="#b18f66"/>
+              <path d="M706 512 H832" stroke="#b18f66" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+              <!-- 台灯光晕 -->
+              <circle class="lamp-glow" cx="816" cy="368" r="56" fill="url(#lampGlow)"/>
+              <!-- 台灯 -->
+              <rect x="804" y="422" width="28" height="6" rx="3" fill="#7c8b86"/>
+              <path d="M818 424 V376" stroke="#7c8b86" stroke-width="4" stroke-linecap="round"/>
+              <path d="M796 376 h44 l-7 -18 h-30 z" fill="#e0b25f"/>
+              <ellipse cx="818" cy="376" rx="22" ry="4" fill="#f7dfa8" opacity=".9"/>
+              <!-- 笔记本电脑 -->
+              <rect x="710" y="420" width="82" height="8" rx="3" fill="#cfd6da"/>
+              <rect x="718" y="372" width="66" height="48" rx="4" fill="#dfe6ea" stroke="#b9c3ca" stroke-width="2"/>
+              <rect x="724" y="378" width="54" height="36" rx="2" fill="#9db5c4"/>
+              <g stroke="#d5e4ec" stroke-width="2" stroke-linecap="round">
+                <path d="M730 386 h18"/>
+                <path d="M730 393 h30"/>
+                <path d="M730 400 h22"/>
+              </g>
+              <!-- 咖啡杯 -->
+              <rect x="778" y="412" width="16" height="16" rx="4" fill="#fffdf8" stroke="#d4c3aa" stroke-width="1.5"/>
+              <path d="M794 415 q7 0 7 6 q0 6 -7 6" fill="none" stroke="#d4c3aa" stroke-width="2"/>
+              <g class="steam" stroke="#cbbdab" stroke-width="2" stroke-linecap="round" fill="none">
+                <path d="M783 408 q4 -6 0 -12"/>
+                <path d="M790 408 q4 -6 0 -12"/>
+              </g>
+              <!-- 椅子 -->
+              <rect x="748" y="500" width="58" height="10" rx="4" fill="#b58f66"/>
+              <rect x="796" y="452" width="10" height="52" rx="4" fill="#b58f66"/>
+              <rect x="750" y="510" width="8" height="54" rx="3" fill="#a9865f"/>
+              <rect x="798" y="510" width="8" height="54" rx="3" fill="#a9865f"/>
+            </g>
+
+            <!-- 地毯 -->
+            <ellipse cx="520" cy="572" rx="212" ry="48" fill="url(#rugPattern)" opacity=".92"/>
+            <ellipse cx="520" cy="572" rx="212" ry="48" fill="none" stroke="#c99572" stroke-width="4" opacity=".55"/>
+
+            <!-- 绿植 -->
+            <g class="plant">
+              <ellipse cx="914" cy="470" rx="34" ry="8" fill="#6b4f33" opacity=".12"/>
+              <path d="M894 418 h40 l-6 50 h-28 z" fill="#d98d68"/>
+              <path d="M914 418 q-10 -38 -34 -50 q2 34 34 50" fill="#7fa287"/>
+              <path d="M914 418 q12 -44 40 -54 q-4 38 -40 54" fill="#8fb39a"/>
+              <path d="M914 418 q-2 -46 14 -66 q10 34 -14 66" fill="#729277"/>
+              <path d="M914 418 q-18 -30 -40 -30 q12 26 40 30" fill="#8fb39a"/>
+            </g>
+
+            <!-- Emma -->
+            <g class="emma">
+              <ellipse cx="488" cy="552" rx="46" ry="10" fill="#2f2a24" opacity=".12"/>
+              <rect x="468" y="476" width="16" height="62" rx="8" fill="#7d99b5"/>
+              <rect x="492" y="476" width="16" height="62" rx="8" fill="#7d99b5"/>
+              <path d="M465 536 q0 10 12 10 h12 v-12 z" fill="#3f4b56"/>
+              <path d="M489 536 q0 10 12 10 h12 v-12 z" fill="#3f4b56"/>
+              <path d="M452 402 q0 -24 20 -28 h26 q20 4 20 28 v72 q0 8 -8 8 h-50 q-8 0 -8 -8 z" fill="#c97b5a"/>
+              <path d="M466 440 h20 v14 q-10 7 -20 0 z" fill="#b86a4b" opacity=".8"/>
+              <rect x="440" y="402" width="14" height="62" rx="7" fill="#b86a4b"/>
+              <rect x="508" y="402" width="14" height="62" rx="7" fill="#b86a4b"/>
+              <rect x="478" y="374" width="16" height="16" rx="6" fill="#e8b48d"/>
+              <circle cx="486" cy="350" r="28" fill="#f2c9a8"/>
+              <path d="M458 350 q0 -34 28 -34 q28 0 28 34 q-6 -17 -28 -17 q-22 0 -28 17 z" fill="#4a3a30"/>
+              <circle cx="486" cy="310" r="12" fill="#4a3a30"/>
+              <path d="M458 342 q-4 18 6 26 q-10 -14 -6 -26" fill="#4a3a30"/>
+              <path d="M514 342 q4 18 -6 26 q10 -14 6 -26" fill="#4a3a30"/>
+              <g class="eyes">
+                <circle cx="475" cy="350" r="2.6" fill="#3a322c"/>
+                <circle cx="497" cy="350" r="2.6" fill="#3a322c"/>
+              </g>
+              <path d="M480 362 q6 5 12 0" stroke="#b4695a" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <circle cx="468" cy="359" r="3" fill="#eb9c86" opacity=".5"/>
+              <circle cx="504" cy="359" r="3" fill="#eb9c86" opacity=".5"/>
+            </g>
+
+            <!-- 可点击热点 -->
+            <g class="hotspots">
+              <g class="hotspot" data-beat="tidy" tabindex="0" role="button" aria-label="点击床，和 Emma 聊收拾房间">
+                <title>收拾房间</title>
+                <circle class="hs-ring" cx="255" cy="380" r="26"/>
+                <circle class="hs-dot" cx="255" cy="380" r="9"/>
+                <g class="hs-label" transform="translate(255 380)">
+                  <rect x="-46" y="-48" width="92" height="26" rx="13"/>
+                  <text x="0" y="-30">收拾房间</text>
+                </g>
+              </g>
+              <g class="hotspot" data-beat="weekend" tabindex="0" role="button" aria-label="点击窗户，和 Emma 聊周末出行">
+                <title>周末出行</title>
+                <circle class="hs-ring" cx="445" cy="170" r="26"/>
+                <circle class="hs-dot" cx="445" cy="170" r="9"/>
+                <g class="hs-label" transform="translate(445 170)">
+                  <rect x="-46" y="-48" width="92" height="26" rx="13"/>
+                  <text x="0" y="-30">周末出行</text>
+                </g>
+              </g>
+              <g class="hotspot" data-beat="grocery" tabindex="0" role="button" aria-label="点击冰箱，和 Emma 聊采购食材">
+                <title>采购食材</title>
+                <circle class="hs-ring" cx="552" cy="420" r="26"/>
+                <circle class="hs-dot" cx="552" cy="420" r="9"/>
+                <g class="hs-label" transform="translate(552 420)">
+                  <rect x="-46" y="-48" width="92" height="26" rx="13"/>
+                  <text x="0" y="-30">采购食材</text>
+                </g>
+              </g>
+              <g class="hotspot" data-beat="homework" tabindex="0" role="button" aria-label="点击书桌，和 Emma 聊作业截止日期">
+                <title>赶截止日期</title>
+                <circle class="hs-ring" cx="754" cy="396" r="26"/>
+                <circle class="hs-dot" cx="754" cy="396" r="9"/>
+                <g class="hs-label" transform="translate(754 396)">
+                  <rect x="-46" y="-48" width="92" height="26" rx="13"/>
+                  <text x="0" y="-30">赶作业</text>
+                </g>
+              </g>
+              <g class="hotspot" data-beat="course" tabindex="0" role="button" aria-label="点击书架，和 Emma 聊课程">
+                <title>聊聊课程</title>
+                <circle class="hs-ring" cx="642" cy="330" r="26"/>
+                <circle class="hs-dot" cx="642" cy="330" r="9"/>
+                <g class="hs-label" transform="translate(642 330)">
+                  <rect x="-46" y="-48" width="92" height="26" rx="13"/>
+                  <text x="0" y="-30">聊聊课程</text>
+                </g>
+              </g>
+              <g class="hotspot" data-beat="laundry" tabindex="0" role="button" aria-label="点击衣柜，和 Emma 聊预约洗衣">
+                <title>预约洗衣</title>
+                <circle class="hs-ring" cx="72" cy="290" r="26"/>
+                <circle class="hs-dot" cx="72" cy="290" r="9"/>
+                <g class="hs-label" transform="translate(72 290)">
+                  <rect x="-46" y="-48" width="92" height="26" rx="13"/>
+                  <text x="0" y="-30">预约洗衣</text>
+                </g>
+              </g>
+            </g>
+          </svg>
+
+          <div class="scene-caption">
+            <div class="cap-row">
+              <span class="cap-chip" id="capChapter">CH 01</span>
+              <span class="cap-title" id="capTitle">初次见面</span>
+            </div>
+            <p class="cap-goal" id="capGoal">回一句英文，和 Emma 打个招呼</p>
+          </div>
+          <div class="scene-tip">点击房间里的物品，也能开启话题</div>
+        </div>
+      </section>
+
+      <section class="route-panel" aria-label="主线进度">
+        <div class="route-head">
+          <span>主线进度</span>
+          <span class="route-count" id="routeCount">1 / 9</span>
+        </div>
+        <div class="route-list" id="routeList"></div>
+        <p class="route-tip">主线会随对话自然推进；也可以点击场景中的物品换话题。</p>
+      </section>
+      </div>
+
+      <section class="chat-panel" aria-label="对话区">
+        <div class="chat-head">
+          <div class="avatar">E</div>
+          <div class="who">
+            <strong>Emma</strong>
+            <span class="online"><i></i> 隔壁 302 · 在线</span>
+          </div>
+          <div class="engine-badge" id="engineBadge">本地引擎</div>
+        </div>
+
+        <div class="messages" id="messages" aria-live="polite"></div>
+
+        <div class="coach">
+          <div class="coach-hint">
+            <span class="hint-dot"></span>
+            <span id="coachHint">试着用上 <b>spacious</b><em>宽敞的</em></span>
+          </div>
+          <div class="word-row">
+            <span class="word-label">本轮六级词</span>
+            <div class="word-chips" id="wordChips">
+              <span class="word-empty">先和 Emma 聊两句…</span>
+            </div>
+          </div>
+        </div>
+
+        <form class="composer" id="composer" autocomplete="off">
+          <button class="mic-btn" id="micBtn" type="button" aria-label="语音输入">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <rect x="9" y="3.5" width="6" height="11" rx="3" fill="currentColor"/>
+              <path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M12 17.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <input id="input" type="text" placeholder="用英文回一句…" aria-label="输入英文回复">
+          <button class="send-btn" type="submit" aria-label="发送">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M4 12 20 4l-8 16-2.4-6.4L4 12z" fill="currentColor"/>
+            </svg>
+          </button>
+        </form>
+
+        <div class="live-caption" id="liveCaption" hidden></div>
+        <div class="suggestions" id="suggestions"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-head">
+        <h2 id="settingsTitle">大模型接口</h2>
+        <button class="icon-btn" id="closeSettings" type="button" aria-label="关闭">✕</button>
+      </div>
+      <p class="modal-sub">默认使用内置本地对话引擎，无需联网。填写 OpenAI 兼容接口后，Emma 的回复将由大模型实时生成，失败时自动回退。</p>
+
+      <label class="switch-row">
+        <span>启用大模型对话</span>
+        <input type="checkbox" id="llmEnabled">
+        <i class="switch"></i>
+      </label>
+
+      <label class="field">
+        <span>Base URL</span>
+        <input id="llmBase" type="text" placeholder="https://api.openai.com/v1">
+      </label>
+      <label class="field">
+        <span>API Key</span>
+        <input id="llmKey" type="password" placeholder="sk-...">
+      </label>
+      <label class="field">
+        <span>模型</span>
+        <input id="llmModel" type="text" placeholder="gpt-4o-mini">
+      </label>
+
+      <p class="modal-note">浏览器直连接口需要服务端允许 CORS；若出现跨域错误，可用本地代理转发。密钥仅保存在本机 localStorage。</p>
+
+      <div class="modal-actions">
+        <button class="ghost-btn" id="resetLlm" type="button">恢复默认</button>
+        <button class="primary-btn" id="saveLlm" type="button">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/cet6.js"></script>
+  <script src="js/dialogue.js"></script>
+  <script src="js/llm.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

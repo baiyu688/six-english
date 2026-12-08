@@ -1,0 +1,893 @@
+/* 俯视宿舍探索引擎：移动、碰撞、镜头、交互、门动画、绘制 */
+(function () {
+  const W = window.DORM_WORLD;
+
+  function easeInOut(t) {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  class DormGame {
+    constructor(canvas, handlers) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.handlers = handlers || {};
+      this.base = W.buildBase();
+
+      this.player = {
+        x: W.SPAWN.x,
+        y: W.SPAWN.y,
+        facing: 'up',
+        walk: 0,
+        moving: false,
+        palette: {
+          hoodie: '#7d99b5',
+          hoodieDark: '#6a869f',
+          jeans: '#4f6577',
+          shoe: '#39434c',
+          skin: '#f0c6a4',
+          hair: '#3c352d',
+          bun: false
+        }
+      };
+      this.emma = {
+        x: W.EMMA.x,
+        y: W.EMMA.y,
+        facing: 'down',
+        walk: 0,
+        moving: false,
+        phase: 1.7,
+        palette: {
+          hoodie: '#c97b5a',
+          hoodieDark: '#b86a4b',
+          jeans: '#6d8090',
+          shoe: '#3f4b56',
+          skin: '#f2c9a8',
+          hair: '#4a3a30',
+          bun: true
+        }
+      };
+
+      this.cam = { x: 0, y: 0 };
+      this.keys = new Set();
+      this.joystick = { x: 0, y: 0, active: false };
+      this.path = [];
+      this.pendingTarget = null;
+      this.marker = null;
+      this.nearTarget = null;
+      this.mode = 'explore';
+      this.paused = false;
+      this.doorAngle = 0;
+      this.doorAnim = null;
+      this.npcHint = true;
+      this.lastTime = 0;
+      this.time = 0;
+      this.viewW = 0;
+      this.viewH = 0;
+      this.dpr = 1;
+      this.zoom = 0.8;
+
+      this.bindEvents();
+      this.resize();
+      this.snapCamera();
+      this.loop = this.loop.bind(this);
+    }
+
+    start() {
+      requestAnimationFrame(this.loop);
+    }
+
+    /* ---------- 基础 ---------- */
+    resize() {
+      const rect = this.canvas.getBoundingClientRect();
+      this.viewW = Math.max(1, rect.width);
+      this.viewH = Math.max(1, rect.height);
+      this.dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.zoom = Math.max(0.7, Math.min(0.95, this.viewW / 2200));
+      this.canvas.width = Math.round(this.viewW * this.dpr);
+      this.canvas.height = Math.round(this.viewH * this.dpr);
+      this.clampCamera();
+    }
+
+    bindEvents() {
+      window.addEventListener('resize', () => this.resize());
+
+      window.addEventListener('keydown', (event) => {
+        const tag = event.target && event.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || (event.target && event.target.isContentEditable)) return;
+        const key = event.key.toLowerCase();
+        if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(key) !== -1) {
+          if (this.mode === 'explore' && !this.paused) {
+            this.keys.add(key);
+            event.preventDefault();
+          }
+        }
+        if (key === 'e' && this.mode === 'explore' && !this.paused) {
+          this.triggerInteract();
+        }
+      });
+
+      window.addEventListener('keyup', (event) => {
+        this.keys.delete(event.key.toLowerCase());
+      });
+
+      window.addEventListener('blur', () => {
+        this.keys.clear();
+        this.joystick.x = 0;
+        this.joystick.y = 0;
+        this.joystick.active = false;
+        const stick = document.getElementById('stick');
+        if (stick) stick.style.transform = '';
+      });
+
+      this.canvas.addEventListener('pointerdown', (event) => {
+        if (this.mode !== 'explore' || this.paused) return;
+        if (event.button !== undefined && event.button !== 0) return;
+        const rect = this.canvas.getBoundingClientRect();
+        const sx = event.clientX - rect.left;
+        const sy = event.clientY - rect.top;
+        this.handleClick(sx / this.zoom + this.cam.x, sy / this.zoom + this.cam.y);
+      });
+
+      this.bindJoystick();
+    }
+
+    bindJoystick() {
+      const base = document.getElementById('joystick');
+      const stick = document.getElementById('stick');
+      if (!base || !stick) return;
+
+      let activeId = null;
+      const radius = 40;
+
+      const move = (event) => {
+        if (event.pointerId !== activeId) return;
+        const rect = base.getBoundingClientRect();
+        let dx = event.clientX - (rect.left + rect.width / 2);
+        let dy = event.clientY - (rect.top + rect.height / 2);
+        const len = Math.hypot(dx, dy);
+        const max = radius;
+        if (len > max) {
+          dx = (dx / len) * max;
+          dy = (dy / len) * max;
+        }
+        isFinite(dx) || (dx = 0);
+        this.joystick.x = dx / max;
+        this.joystick.y = dy / max;
+        this.joystick.active = true;
+        stick.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      };
+
+      const end = (event) => {
+        if (activeId !== null && event.pointerId !== activeId) return;
+        activeId = null;
+        this.joystick.x = 0;
+        this.joystick.y = 0;
+        this.joystick.active = false;
+        stick.style.transform = '';
+      };
+
+      base.addEventListener('pointerdown', (event) => {
+        if (this.mode !== 'explore' || this.paused) return;
+        activeId = event.pointerId;
+        base.setPointerCapture(event.pointerId);
+        move(event);
+        event.preventDefault();
+      });
+      base.addEventListener('pointermove', move);
+      base.addEventListener('pointerup', end);
+      base.addEventListener('pointercancel', end);
+    }
+
+    /* ---------- 模式 ---------- */
+    setMode(mode) {
+      this.mode = mode;
+      this.keys.clear();
+      this.joystick.x = 0;
+      this.joystick.y = 0;
+      this.path = [];
+      this.pendingTarget = null;
+      this.marker = null;
+      const stick = document.getElementById('stick');
+      if (stick) stick.style.transform = '';
+      if (mode !== 'explore') {
+        this.nearTarget = null;
+        this.emitPrompt(null);
+      } else {
+        this.updateNearTarget();
+      }
+    }
+
+    setPaused(paused) {
+      this.paused = paused;
+      if (paused) {
+        this.emitPrompt(null);
+      } else if (this.mode === 'explore') {
+        this.updateNearTarget();
+      }
+    }
+
+    setNpcHint(show) {
+      this.npcHint = !!show;
+    }
+
+    emitPrompt(target) {
+      if (this.handlers.onPrompt) this.handlers.onPrompt(target);
+    }
+
+    /* ---------- 位置与镜头 ---------- */
+    snapCamera() {
+      const target = this.cameraTarget();
+      this.cam.x = target.x - this.viewW / (2 * this.zoom);
+      this.cam.y = target.y - this.viewH / (2 * this.zoom);
+      this.clampCamera();
+    }
+
+    cameraTarget() {
+      const visH = this.viewH / this.zoom;
+      if (this.mode === 'dialog') {
+        return {
+          x: (this.player.x + this.emma.x) / 2,
+          y: (this.player.y + this.emma.y) / 2 - visH * 0.14
+        };
+      }
+      return { x: this.player.x, y: this.player.y - visH * 0.05 };
+    }
+
+    clampCamera() {
+      const visW = this.viewW / this.zoom;
+      const visH = this.viewH / this.zoom;
+      const maxX = W.W - visW;
+      const maxY = W.H - visH;
+      if (maxX <= 0) this.cam.x = (W.W - visW) / 2;
+      else this.cam.x = Math.max(0, Math.min(maxX, this.cam.x));
+      if (maxY <= 0) this.cam.y = (W.H - visH) / 2;
+      else this.cam.y = Math.max(0, Math.min(maxY, this.cam.y));
+    }
+
+    teleport(x, y) {
+      this.player.x = x;
+      this.player.y = y;
+      this.path = [];
+      this.pendingTarget = null;
+      this.marker = null;
+      this.snapCamera();
+      this.updateNearTarget();
+    }
+
+    teleportSpawn() {
+      this.teleport(W.SPAWN.x, W.SPAWN.y);
+    }
+
+    teleportDoor() {
+      this.teleport(W.DOOR_SPAWN.x, W.DOOR_SPAWN.y);
+    }
+
+    setJoystick(x, y) {
+      this.joystick.x = x;
+      this.joystick.y = y;
+    }
+
+    /* ---------- 碰撞 ---------- */
+    canStand(x, y) {
+      if (x < W.FLOOR.x1 + 18 || x > W.FLOOR.x2 - 18) return false;
+      if (y < W.FLOOR.y1 + 18 || y > W.FLOOR.y2 - 10) return false;
+      for (let i = 0; i < W.OBSTACLES.length; i++) {
+        const o = W.OBSTACLES[i];
+        if (x + 16 > o.x && x - 16 < o.x + o.w && y + 14 > o.y && y - 14 < o.y + o.h) return false;
+      }
+      if (Math.hypot(x - this.emma.x, y - this.emma.y) < 38) return false;
+      return true;
+    }
+
+    moveWithCollision(dx, dy) {
+      if (dx) {
+        const nx = this.player.x + dx;
+        if (this.canStand(nx, this.player.y)) this.player.x = nx;
+      }
+      if (dy) {
+        const ny = this.player.y + dy;
+        if (this.canStand(this.player.x, ny)) this.player.y = ny;
+      }
+    }
+
+    /* ---------- 更新 ---------- */
+    update(dt) {
+      if (this.mode === 'explore' && !this.paused) {
+        this.updatePlayer(dt);
+      } else {
+        this.player.moving = false;
+      }
+
+      if (this.doorAnim) {
+        this.doorAnim.t += dt;
+        const p = Math.min(1, this.doorAnim.t / this.doorAnim.dur);
+        this.doorAngle = this.doorAnim.from + (this.doorAnim.to - this.doorAnim.from) * easeInOut(p);
+        if (p >= 1) {
+          const cb = this.doorAnim.cb;
+          this.doorAnim = null;
+          if (cb) cb();
+        }
+      }
+
+      if (this.mode === 'dialog') {
+        const dx = this.emma.x - this.player.x;
+        const dy = this.emma.y - this.player.y;
+        this.player.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        this.emma.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'up' : 'down');
+      } else {
+        const ddx = this.player.x - this.emma.x;
+        const ddy = this.player.y - this.emma.y;
+        if (Math.hypot(ddx, ddy) < 230) {
+          this.emma.facing = Math.abs(ddx) > Math.abs(ddy) ? (ddx > 0 ? 'right' : 'left') : (ddy > 0 ? 'down' : 'up');
+        }
+      }
+
+      this.updateCamera(dt);
+      if (this.mode === 'explore' && !this.paused) this.updateNearTarget();
+    }
+
+    updatePlayer(dt) {
+      let dx = 0;
+      let dy = 0;
+
+      if (this.keys.has('w') || this.keys.has('arrowup')) dy -= 1;
+      if (this.keys.has('s') || this.keys.has('arrowdown')) dy += 1;
+      if (this.keys.has('a') || this.keys.has('arrowleft')) dx -= 1;
+      if (this.keys.has('d') || this.keys.has('arrowright')) dx += 1;
+
+      if (this.joystick.active) {
+        dx += this.joystick.x;
+        dy += this.joystick.y;
+      }
+
+      const len = Math.hypot(dx, dy);
+      if (len > 0.05) {
+        this.path = [];
+        this.pendingTarget = null;
+        this.marker = null;
+        if (len > 1) {
+          dx /= len;
+          dy /= len;
+        }
+        const speed = 240;
+        this.moveWithCollision(dx * speed * dt, dy * speed * dt);
+        this.player.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        this.player.moving = true;
+        this.player.walk += dt * 9.5;
+        return;
+      }
+
+      if (this.path.length) {
+        const p = this.path[0];
+        const pdx = p.x - this.player.x;
+        const pdy = p.y - this.player.y;
+        const dist = Math.hypot(pdx, pdy);
+        if (dist < 7) {
+          this.path.shift();
+          if (!this.path.length) {
+            this.marker = null;
+            this.player.moving = false;
+            if (this.pendingTarget) {
+              const target = this.pendingTarget;
+              this.pendingTarget = null;
+              this.delayInteract(target);
+            }
+          }
+        } else {
+          const step = Math.min(dist, 260 * dt);
+          this.moveWithCollision((pdx / dist) * step, (pdy / dist) * step);
+          this.player.facing = Math.abs(pdx) > Math.abs(pdy) ? (pdx > 0 ? 'right' : 'left') : (pdy > 0 ? 'down' : 'up');
+          this.player.moving = true;
+          this.player.walk += dt * 9.5;
+        }
+        return;
+      }
+
+      this.player.moving = false;
+    }
+
+    delayInteract(target) {
+      setTimeout(() => {
+        if (this.mode === 'explore' && !this.paused) {
+          if (this.handlers.onInteract) this.handlers.onInteract(target);
+        }
+      }, 110);
+    }
+
+    updateCamera(dt) {
+      const target = this.cameraTarget();
+      const k = 1 - Math.exp(-9 * dt);
+      this.cam.x += (target.x - this.viewW / (2 * this.zoom) - this.cam.x) * k;
+      this.cam.y += (target.y - this.viewH / (2 * this.zoom) - this.cam.y) * k;
+      this.clampCamera();
+    }
+
+    /* ---------- 交互检测 ---------- */
+    gatherTargets() {
+      const list = [
+        {
+          type: 'npc',
+          id: 'emma',
+          label: '与 Emma 对话',
+          x: this.emma.x,
+          y: this.emma.y,
+          radius: 125
+        },
+        {
+          type: 'door',
+          id: 'door',
+          label: '开门',
+          x: 2025,
+          y: 870,
+          radius: 135
+        }
+      ];
+      W.PROPS.forEach(function (p) {
+        list.push({
+          type: 'prop',
+          id: p.id,
+          label: p.label,
+          x: p.x,
+          y: p.y,
+          radius: p.r,
+          prop: p
+        });
+      });
+      return list;
+    }
+
+    updateNearTarget() {
+      const list = this.gatherTargets();
+      let best = null;
+      let bestScore = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const t = list[i];
+        const d = Math.hypot(this.player.x - t.x, this.player.y - t.y);
+        if (d <= t.radius && d / t.radius < bestScore) {
+          bestScore = d / t.radius;
+          best = t;
+        }
+      }
+
+      const changed = (best && best.id) !== (this.nearTarget && this.nearTarget.id);
+      this.nearTarget = best;
+      if (changed) this.emitPrompt(best);
+    }
+
+    triggerInteract() {
+      if (this.mode !== 'explore' || this.paused) return;
+      if (this.nearTarget && this.handlers.onInteract) {
+        this.handlers.onInteract(this.nearTarget);
+      }
+    }
+
+    getTargetById(id) {
+      const list = this.gatherTargets();
+      for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+      return null;
+    }
+
+    hitTest(wx, wy) {
+      if (Math.hypot(wx - this.emma.x, wy - this.emma.y) < 52) {
+        return this.getTargetById('emma');
+      }
+      if (wx > 2060 && wy > 748 && wy < 992) {
+        return this.getTargetById('door');
+      }
+      for (let i = 0; i < W.PROPS.length; i++) {
+        const p = W.PROPS[i];
+        if (Math.hypot(wx - p.x, wy - p.y) < Math.max(52, p.r * 0.75)) {
+          return this.getTargetById(p.id);
+        }
+      }
+      return null;
+    }
+
+    approachPoint(target) {
+      let ax = target.x;
+      let ay = target.y;
+      if (target.type === 'npc') {
+        const dx = this.player.x - target.x;
+        const dy = this.player.y - target.y;
+        const d = Math.hypot(dx, dy) || 1;
+        ax = target.x + (dx / d) * 72;
+        ay = target.y + (dy / d) * 72;
+      } else if (target.type === 'door') {
+        ax = 1995;
+        ay = 870;
+      } else {
+        const prop = target.prop;
+        const dx = this.player.x - target.x;
+        const dy = this.player.y - target.y;
+        const d = Math.hypot(dx, dy) || 1;
+        ax = target.x + (dx / d) * 60;
+        ay = target.y + (dy / d) * 60;
+        if (!W.isWalkable(ax, ay) && prop) {
+          ax = prop.x;
+          ay = prop.y + 80;
+        }
+      }
+      if (W.isWalkable(ax, ay)) return { x: ax, y: ay };
+
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const x = target.x + Math.cos(a) * 75;
+        const y = target.y + Math.sin(a) * 75;
+        if (W.isWalkable(x, y)) return { x: x, y: y };
+      }
+      return { x: this.player.x, y: this.player.y };
+    }
+
+    handleClick(wx, wy) {
+      const target = this.hitTest(wx, wy);
+      if (target) {
+        const dist = Math.hypot(this.player.x - target.x, this.player.y - target.y);
+        if (dist <= target.radius) {
+          if (this.handlers.onInteract) this.handlers.onInteract(target);
+          return;
+        }
+        const point = this.approachPoint(target);
+        const path = W.findPath(this.player.x, this.player.y, point.x, point.y);
+        if (path.length) {
+          this.path = path;
+          this.pendingTarget = target;
+          this.marker = point;
+        } else {
+          this.marker = { x: point.x, y: point.y };
+        }
+        return;
+      }
+
+      const path = W.findPath(this.player.x, this.player.y, wx, wy);
+      this.pendingTarget = null;
+      if (path.length) {
+        this.path = path;
+        this.marker = { x: path[path.length - 1].x, y: path[path.length - 1].y };
+      }
+    }
+
+    /* ---------- 门 ---------- */
+    playDoorOpen(cb) {
+      this.setMode('transition');
+      this.doorAnim = { t: 0, dur: 0.55, from: 0, to: 92, cb: cb };
+    }
+
+    closeDoor() {
+      this.doorAngle = 0;
+      this.doorAnim = null;
+    }
+
+    /* ---------- 绘制 ---------- */
+    loop(now) {
+      if (!this.lastTime) this.lastTime = now;
+      const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+      this.lastTime = now;
+      this.time += dt;
+
+      if (!this.paused) this.update(dt);
+      this.draw();
+
+      requestAnimationFrame(this.loop);
+    }
+
+    draw() {
+      const ctx = this.ctx;
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.clearRect(0, 0, this.viewW, this.viewH);
+      ctx.fillStyle = '#1c1915';
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+
+      ctx.save();
+      ctx.scale(this.zoom, this.zoom);
+      ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
+      ctx.drawImage(this.base, 0, 0);
+
+      if (this.marker) this.drawMarker(ctx);
+
+      const items = [];
+      for (let i = 0; i < W.FURNITURE.length; i++) {
+        const f = W.FURNITURE[i];
+        items.push({ y: f.y + f.h, draw: () => f.draw(ctx, f) });
+      }
+      items.push({ y: this.emma.y, draw: () => this.drawCharacter(ctx, this.emma, false) });
+      items.push({ y: this.player.y, draw: () => this.drawCharacter(ctx, this.player, true) });
+      items.push({ y: 966, draw: () => this.drawDoor(ctx) });
+      items.sort(function (a, b) { return a.y - b.y; });
+      items.forEach(function (item) { item.draw(); });
+
+      this.drawEmmaTag(ctx);
+
+      ctx.restore();
+
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.drawVignette(ctx);
+    }
+
+    drawCharacter(ctx, c, isPlayer) {
+      const p = c.palette;
+      const moving = c.moving;
+      const phase = c.walk;
+      const step = moving ? Math.sin(phase * 2) : 0;
+      const bob = moving
+        ? Math.abs(Math.sin(phase * 2)) * 1.8
+        : Math.sin(this.time * 2 + (c.phase || 0)) * 0.8;
+
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(1.35, 1.35);
+
+      // 影子
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = '#2c1d10';
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 19, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.translate(0, -bob);
+      if (c.facing === 'right') ctx.scale(-1, 1);
+
+      const side = c.facing === 'left';
+      const back = c.facing === 'up';
+
+      // 腿
+      const liftL = moving ? Math.max(0, step) * 3 : 0;
+      const liftR = moving ? Math.max(0, -step) * 3 : 0;
+      ctx.fillStyle = p.jeans;
+      rr(ctx, -9, -30 - liftL, 8, 27, 4);
+      ctx.fill();
+      rr(ctx, 2, -30 - liftR, 8, 27, 4);
+      ctx.fill();
+      ctx.fillStyle = p.shoe;
+      rr(ctx, -11, -5 - liftL, 11, 5, 3);
+      ctx.fill();
+      rr(ctx, 1, -5 - liftR, 11, 5, 3);
+      ctx.fill();
+
+      // 身体
+      ctx.fillStyle = p.hoodie;
+      rr(ctx, -17, -64, 34, 36, 13);
+      ctx.fill();
+      ctx.fillStyle = p.hoodieDark;
+      rr(ctx, -10, -44, 20, 12, 5);
+      ctx.fill();
+
+      // 手臂
+      ctx.fillStyle = p.hoodieDark;
+      const armSwing = moving ? step * 2.5 : 0;
+      rr(ctx, -23, -61 + armSwing, 8, 26, 4);
+      ctx.fill();
+      rr(ctx, 15, -61 - armSwing, 8, 26, 4);
+      ctx.fill();
+
+      // 手
+      ctx.fillStyle = p.skin;
+      circle(ctx, -19, -34 + armSwing, 3.6);
+      ctx.fillStyle = p.skin;
+      ctx.beginPath();
+      ctx.arc(-19, -34 + armSwing, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(19, -34 - armSwing, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 脖子与头
+      ctx.fillStyle = p.skin;
+      ctx.fillRect(-5, -68, 10, 7);
+      ctx.beginPath();
+      ctx.arc(0, -80, 14.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 头发
+      ctx.fillStyle = p.hair;
+      if (back) {
+        ctx.beginPath();
+        ctx.arc(0, -80, 15, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, -81, 15, Math.PI * 0.98, Math.PI * 2.02);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(side ? 10 : 0, -88, 11, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (p.bun) {
+        ctx.beginPath();
+        ctx.arc(0, -98, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 脸部
+      if (!back) {
+        ctx.fillStyle = '#3a322c';
+        if (side) {
+          ctx.beginPath();
+          ctx.arc(-6, -80, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#b4695a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(-5, -73, 3.2, 0.1, Math.PI * 0.9);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(-5, -80, 1.7, 0, Math.PI * 2);
+          ctx.arc(5, -80, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#b4695a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, -73, 3.6, 0.15, Math.PI - 0.15);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(235, 156, 134, .45)';
+        ctx.beginPath();
+        ctx.arc(-10, -75, 2.6, 0, Math.PI * 2);
+        ctx.arc(10, -75, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (isPlayer) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, .5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-14, -60);
+        ctx.lineTo(-9, -48);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    drawEmmaTag(ctx) {
+      const e = this.emma;
+      const near = this.nearTarget && this.nearTarget.id === 'emma';
+
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      if (near) {
+        const pulse = 0.55 + Math.sin(this.time * 3) * 0.12;
+        ctx.strokeStyle = 'rgba(224, 178, 95, ' + pulse + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, -2, 36, 13, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.translate(0, -168);
+      ctx.fillStyle = 'rgba(255, 252, 244, .94)';
+      ctx.strokeStyle = 'rgba(190, 165, 130, .55)';
+      ctx.lineWidth = 1;
+      rr(ctx, -28, -13, 56, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#43362a';
+      ctx.font = '600 11px "Avenir Next", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Emma', 0, 0);
+
+      if (this.npcHint) {
+        const t = this.time * 2.2;
+        const bob = Math.sin(t) * 2;
+        ctx.fillStyle = '#fffaf0';
+        ctx.strokeStyle = 'rgba(190, 165, 130, .6)';
+        rr(ctx, 26, -30 + bob, 34, 22, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(26, -16 + bob);
+        ctx.lineTo(20, -10 + bob);
+        ctx.lineTo(30, -13 + bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#c06a4c';
+        ctx.font = '700 12px "Avenir Next", sans-serif';
+        ctx.fillText('···', 43, -19 + bob);
+      }
+
+      ctx.restore();
+    }
+
+    drawDoor(ctx) {
+      const hingeX = 2128;
+      const hingeY = 790;
+      const len = 170;
+      const thick = 15;
+
+      ctx.save();
+      ctx.translate(hingeX, hingeY);
+      ctx.rotate((this.doorAngle * Math.PI) / 180);
+
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = '#2c1d10';
+      ctx.beginPath();
+      ctx.ellipse(0, len / 2, 8, len / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      fillRR(ctx, -thick / 2, 0, thick, len, 4, '#c9a67c', '#a9865f', 2);
+      ctx.strokeStyle = 'rgba(140, 105, 68, .5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 22);
+      ctx.lineTo(0, len - 22);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-4, 30);
+      ctx.lineTo(-4, len * 0.44);
+      ctx.moveTo(-4, len * 0.56);
+      ctx.lineTo(-4, len - 30);
+      ctx.stroke();
+      circle(ctx, 0, len - 34, 4, '#8a6a48');
+      ctx.restore();
+    }
+
+    drawMarker(ctx) {
+      const m = this.marker;
+      const t = (this.time * 1.6) % 1;
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.strokeStyle = 'rgba(224, 178, 95, ' + (0.8 - t * 0.6) + ')';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13 + t * 16, 6 + t * 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 246, 220, .8)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawVignette(ctx) {
+      ctx.save();
+      const g = ctx.createRadialGradient(
+        this.viewW / 2, this.viewH * 0.45, Math.min(this.viewW, this.viewH) * 0.35,
+        this.viewW / 2, this.viewH * 0.5, Math.max(this.viewW, this.viewH) * 0.75
+      );
+      g.addColorStop(0, 'rgba(30, 20, 10, 0)');
+      g.addColorStop(1, 'rgba(30, 20, 10, .38)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+
+      const warm = ctx.createLinearGradient(0, 0, 0, this.viewH * 0.5);
+      warm.addColorStop(0, 'rgba(255, 214, 150, .07)');
+      warm.addColorStop(1, 'rgba(255, 214, 150, 0)');
+      ctx.fillStyle = warm;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+      ctx.restore();
+    }
+  }
+
+  function rr(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  function circle(ctx, x, y, r) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+  }
+
+  function fillRR(ctx, x, y, w, h, r, fill, stroke, lw) {
+    rr(ctx, x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+  }
+
+  window.DormGame = DormGame;
+})();

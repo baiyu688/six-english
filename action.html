@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CET-6 Dorm Talk · 2D 横版动作 Demo</title>
+  <link rel="stylesheet" href="action.css">
+</head>
+<body>
+  <div class="stage">
+    <canvas id="actionCanvas" aria-label="宿舍横版场景，方向键移动，空格跳跃"></canvas>
+
+    <div class="hud">
+      <div class="brand-card">
+        <span class="kicker">DORM 302 · CET-6 DORM TALK</span>
+        <h1>2D 横版动作</h1>
+        <p>原生 HTML / CSS / Canvas 实现 · 无游戏引擎</p>
+      </div>
+
+      <a class="mode-link" href="index.html">返回对话模式</a>
+
+      <div class="mission-card">
+        <span class="mission-dot"></span>
+        <span>目标：跳过纸箱，爬上书桌，走到门边看看</span>
+      </div>
+
+      <div class="controls-card" aria-hidden="true">
+        <span><kbd>←</kbd><kbd>→</kbd><em>/</em><kbd>A</kbd><kbd>D</kbd> 移动</span>
+        <span><kbd>Space</kbd><em>/</em><kbd>↑</kbd><em>/</em><kbd>W</kbd> 跳跃</span>
+        <span><kbd>R</kbd> 回到起点</span>
+      </div>
+
+      <div class="touch-controls" aria-hidden="true">
+        <div class="touch-move">
+          <button type="button" data-key="left" aria-label="向左移动">←</button>
+          <button type="button" data-key="right" aria-label="向右移动">→</button>
+        </div>
+        <button type="button" class="touch-jump" data-key="jump" aria-label="跳跃">跳</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/action.js"></script>
+</body>
+</html>
