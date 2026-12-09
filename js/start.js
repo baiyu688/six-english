@@ -158,7 +158,7 @@
 
     backendNote.textContent = location.protocol === 'file:'
       ? '当前以本地文件打开，进度仅保存在浏览器。用 server.py 启动可启用后端存档。'
-      : '每个存档位同时保存：对话模式进度 · 横版动作位置 · 单词本。进入游戏后不可切换存档。';
+      : '每个存档位同时保存：公寓探索进度 · 对话进度 · 单词本。进入游戏后不可切换存档。';
   }
 
   function buildRecord(slot) {
@@ -194,34 +194,18 @@
     ui.saving = false;
   }
 
-  /* ---------- 开始游戏 ---------- */
-  function begin(record, slot) {
-    ui.started = true;
+  /* ---------- 开始游戏：写入当前存档并进入公寓 ---------- */
+  async function begin(record, slot) {
+    if (ui.navigating) return;
+    ui.navigating = true;
     ui.activeSlot = slot || ui.selectedSlot || 1;
     Store.setActiveSlot(ui.activeSlot);
-
-    const action = record.action || {};
-    const x = Number.isFinite(Number(action.x)) ? Number(action.x) : game.spawn.x;
-    const y = Number.isFinite(Number(action.y)) ? Number(action.y) : game.spawn.y;
-
-    game.applyState({ gender: record.gender, x: x, y: y });
-    game.setPaused(false);
-
-    stage.classList.remove('starting');
-    screen.classList.add('leaving');
-    setTimeout(function () { screen.hidden = true; }, 500);
-
-    ui.slots[ui.activeSlot] = record;
-    ui.lastSaved = JSON.stringify(game.getState());
-    persist(false);
-
-    if (!ui.timer) {
-      ui.timer = window.setInterval(function () {
-        if (!ui.started || game.isPaused()) return;
-        const now = JSON.stringify(game.getState());
-        if (now !== ui.lastSaved) persist(false);
-      }, 4000);
+    try {
+      if (record) await Store.save(ui.activeSlot, record);
+    } catch (err) {
+      /* 保存失败也继续进入，action.html 会使用当前存档位 */
     }
+    location.href = 'action.html';
   }
 
   function showGenderStep() {
@@ -248,7 +232,7 @@
     if (!record) return;
     const ok = window.confirm(
       '删除存档位 ' + slot + '？\n' +
-      '这个存档里的横版位置、对话进度（' + progressText(record) + '）和单词本会一起清空，无法恢复。'
+      '这个存档里的公寓位置、对话进度（' + progressText(record) + '）和单词本会一起清空，无法恢复。'
     );
     if (!ok) return;
 
