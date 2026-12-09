@@ -3,25 +3,12 @@
   const $ = function (id) { return document.getElementById(id); };
 
   const els = {
-    shell: $('gameShell'),
     canvas: $('worldCanvas'),
     locKicker: document.querySelector('.loc-kicker'),
     chapterLabel: $('chapterLabel'),
     goalLabel: $('goalLabel'),
     interactPrompt: $('interactPrompt'),
     interactLabel: $('interactLabel'),
-    drawer: $('dialogueDrawer'),
-    drawerScrim: $('drawerScrim'),
-    closeDrawer: $('closeDrawer'),
-    messages: $('messages'),
-    coachHint: $('coachHint'),
-    wordChips: $('wordChips'),
-    suggestions: $('suggestions'),
-    composer: $('composer'),
-    input: $('input'),
-    micBtn: $('micBtn'),
-    liveCaption: $('liveCaption'),
-    engineBadge: $('engineBadge'),
     speakBtn: $('speakBtn'),
     settingsBtn: $('settingsBtn'),
     restartBtn: $('restartBtn'),
@@ -72,14 +59,13 @@
     speakOn: true,
     history: [],
     started: false,
-    drawerOpen: false,
+    chatOpen: false,
     pausedByModal: false,
     collected: {},
     slot: 1,
     record: null,
     wordMode: 'none',
-    wordView: 'collected',
-    autoWalk: false
+    wordView: 'collected'
   };
 
   let game = null;
@@ -88,16 +74,15 @@
   let sendAfterVoice = false;
   let toastTimer = 0;
 
-  /* 对话界面宿主：默认是抽屉，横版特写打开时切换到特写层 */
+  /* 对话界面宿主：只有横版特写这一套界面 */
   const chatUI = { active: null };
 
   function UI() {
-    return chatUI.active || els;
+    return chatUI.active || {};
   }
 
   function uiButton(name) {
-    const ui = UI();
-    return ui[name] || els[name];
+    return UI()[name] || null;
   }
 
   /* ---------- 工具 ---------- */
@@ -123,7 +108,7 @@
     const ui = UI();
     if (ui.input) ui.input.disabled = busy;
     if (ui.micBtn) ui.micBtn.disabled = busy || !recognition;
-    const form = ui.form || els.composer;
+    const form = ui.form;
     const send = form ? form.querySelector('.send-btn') : null;
     if (send) send.disabled = busy;
   }
@@ -452,7 +437,7 @@
 
   /* ---------- 朗读 ---------- */
   function speak(text, force) {
-    if (!force && !state.drawerOpen && !chatUI.active) return;
+    if (!force && !state.chatOpen && !chatUI.active) return;
     if ((!state.speakOn && !force) || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
@@ -474,11 +459,14 @@
   function attachCinemaChat(host) {
     if (!host || !host.messages) return;
     chatUI.active = host;
-    state.drawerOpen = true;
+    state.chatOpen = true;
     els.interactPrompt.hidden = true;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     game.setPaused(true);
-
+    if (host.micBtn && !recognition) {
+      host.micBtn.disabled = true;
+      host.micBtn.title = '当前浏览器不支持语音识别，请使用 Chrome 或 Edge';
+    }
     if (!state.started) {
       state.started = true;
       game.setNpcHint(false);
@@ -495,7 +483,7 @@
   function detachCinemaChat() {
     if (!chatUI.active) return;
     chatUI.active = null;
-    state.drawerOpen = false;
+    state.chatOpen = false;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (dictating && recognition) {
       try { recognition.stop(); } catch (err) { /* noop */ }
@@ -504,45 +492,10 @@
     if (game.nearTarget) onPrompt(game.nearTarget);
   }
 
-  function openDialogue() {
-    if (state.drawerOpen) return;
-    state.drawerOpen = true;
-    els.drawer.classList.add('open');
-    els.drawer.setAttribute('aria-hidden', 'false');
-    els.drawerScrim.classList.add('show');
-    els.shell.classList.add('drawer-open');
-    els.interactPrompt.hidden = true;
-    game.setMode('dialog');
-
-    if (!state.started) {
-      state.started = true;
-      game.setNpcHint(false);
-      enterBeat(Math.min(state.beatIndex || 0, STORY.length - 1));
-    } else {
-      refreshCoach();
-      scrollBottom();
-    }
-  }
-
-  function closeDialogue() {
-    if (chatUI.active) {
-      detachCinemaChat();
-      if (window.Cinema && window.Cinema.forceClose) window.Cinema.forceClose();
-      return;
-    }
-    if (!state.drawerOpen) return;
-    state.drawerOpen = false;
-    els.drawer.classList.remove('open');
-    els.drawer.setAttribute('aria-hidden', 'true');
-    els.drawerScrim.classList.remove('show');
-    els.shell.classList.remove('drawer-open');
-
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    if (dictating && recognition) {
-      try { recognition.stop(); } catch (err) { /* noop */ }
-    }
-
-    game.setMode('explore');
+  function closeChat() {
+    if (!chatUI.active) return;
+    detachCinemaChat();
+    if (window.Cinema && window.Cinema.forceClose) window.Cinema.forceClose();
   }
 
   function enterBeat(index) {
@@ -656,7 +609,7 @@
 
   async function handleUser(text) {
     const content = String(text || '').trim();
-    if (!content || state.busy || !state.drawerOpen) return;
+    if (!content || state.busy || !state.chatOpen) return;
 
     const ui = UI();
     if (ui.input) ui.input.value = '';
@@ -692,127 +645,8 @@
   }
 
   /* ---------- 场景交互 ---------- */
-  const DESK_APPROACH = { x: 990, y: 264 };
-
-  function walkToPoint(x, y) {
-    const W = window.DORM_WORLD;
-    if (!W) return Promise.resolve(false);
-    const path = W.findPath(game.player.x, game.player.y, x, y);
-    if (!path.length) {
-      return Promise.resolve(Math.hypot(game.player.x - x, game.player.y - y) < 80);
-    }
-    game.path = path;
-    game.pendingTarget = null;
-    game.marker = null;
-    return new Promise(function (resolve) {
-      let guard = 0;
-      const tick = function () {
-        if (!state.autoWalk) { resolve(false); return; }
-        if (!game.path.length || guard++ > 600) {
-          setTimeout(function () {
-            resolve(Math.hypot(game.player.x - x, game.player.y - y) < 80);
-          }, 90);
-          return;
-        }
-        setTimeout(tick, 40);
-      };
-      tick();
-    });
-  }
-
-  function openDoorAwait(id) {
-    return new Promise(function (resolve) {
-      const deadline = Date.now() + 4200;
-      let done = false;
-      const finish = function (value) {
-        if (done) return;
-        done = true;
-        resolve(value);
-      };
-      const tick = function () {
-        const st = game.doors && game.doors[id];
-        if (!st) { finish(false); return; }
-        if (st.open && !st.anim) { finish(true); return; }
-        if (!st.busy && !st.anim) {
-          try { game.openDoor(id); } catch (err) { /* noop */ }
-        }
-        if (Date.now() > deadline) { finish(!!st.open); return; }
-        setTimeout(tick, 90);
-      };
-      tick();
-    });
-  }
-
-  async function startDeskAutoWalk() {
-    if (state.autoWalk || !game) return;
-    if (window.Cinema && window.Cinema.isOpen()) return;
-    const W = window.DORM_WORLD;
-    if (!W) return;
-
-    state.autoWalk = true;
-    game.keys.clear();
-    game.joystick.active = false;
-    game.joystick.x = 0;
-    game.joystick.y = 0;
-    game.setMode('explore');
-    game.setPaused(false);
-    els.interactPrompt.hidden = true;
-    toast('正在走向书桌…');
-
-    const roomId = W.roomAt(game.player.x, game.player.y).id;
-    const legs = [];
-    if (roomId !== 'bedroom') {
-      const via = {
-        kitchen: { inside: [1090, 1345], door: 'door-kitchen', outside: [1246, 1345] },
-        bathroom: { inside: [1946, 1345], door: 'door-bathroom', outside: [1790, 1345] },
-        roommate: { inside: [1946, 505], door: 'door-roommate', outside: [1790, 505] }
-      }[roomId];
-      if (via) {
-        legs.push({ x: via.inside[0], y: via.inside[1] });
-        legs.push({ door: via.door });
-        legs.push({ x: via.outside[0], y: via.outside[1] });
-      }
-      legs.push({ x: 1246, y: 505 });
-      legs.push({ door: 'door-bedroom' });
-      legs.push({ x: 1090, y: 505 });
-    }
-    legs.push({ x: DESK_APPROACH.x, y: DESK_APPROACH.y });
-
-    let ok = true;
-    for (let i = 0; i < legs.length; i++) {
-      if (!state.autoWalk) { ok = false; break; }
-      const leg = legs[i];
-      if (leg.door) {
-        const opened = await openDoorAwait(leg.door);
-        if (!opened) { ok = false; break; }
-      } else {
-        const reached = await walkToPoint(leg.x, leg.y);
-        if (!reached) { ok = false; break; }
-      }
-    }
-
-    state.autoWalk = false;
-    if (!ok) {
-      els.interactPrompt.hidden = true;
-      toast('去书桌的路被挡住了');
-      return;
-    }
-    if (window.Cinema && window.Cinema.openFocus) window.Cinema.openFocus();
-  }
-
-  /* ---------- 室友弹框：敲门后不进入对话 ---------- */
-  function showRoommateModal() {
-    els.roommateModal.hidden = false;
-    game.setPaused(true);
-  }
-
-  function closeRoommateModal() {
-    els.roommateModal.hidden = true;
-    game.setPaused(false);
-  }
-
   function onPrompt(target) {
-    if (!target || state.drawerOpen || state.autoWalk) {
+    if (!target || state.chatOpen) {
       els.interactPrompt.hidden = true;
       return;
     }
@@ -827,7 +661,7 @@
         els.interactPrompt.hidden = true;
         window.Cinema.openDialog();
       } else {
-        openDialogue();
+        toast('对话界面未加载');
       }
       return;
     }
@@ -890,6 +724,23 @@
     }
   }
 
+  function showRoommateModal() {
+    if (!els.roommateModal) {
+      toast('Emma 在房间里，走近按 E 开始对话');
+      return;
+    }
+    els.roommateModal.hidden = false;
+    game.setPaused(true);
+  }
+
+  function closeRoommateModal() {
+    if (!els.roommateModal || els.roommateModal.hidden) return;
+    els.roommateModal.hidden = true;
+    game.setPaused(false);
+    game.setMode('explore');
+    toast('Emma 在房间里，走近按 E 开始对话');
+  }
+
   function showCampus() {
     game.setPaused(true);
     els.campusOverlay.hidden = false;
@@ -911,11 +762,7 @@
   /* ---------- 语音识别 ---------- */
   function setupRecognition() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      els.micBtn.disabled = true;
-      els.micBtn.title = '当前浏览器不支持语音识别，请使用 Chrome 或 Edge';
-      return;
-    }
+    if (!SR) return;
 
     recognition = new SR();
     recognition.lang = 'en-US';
@@ -927,23 +774,17 @@
       dictating = true;
       sendAfterVoice = false;
       const btn = uiButton('micBtn');
-      btn.classList.add('recording');
-      btn.setAttribute('aria-label', '停止录音');
-      els.liveCaption.hidden = true;
+      if (btn) {
+        btn.classList.add('recording');
+        btn.setAttribute('aria-label', '停止录音');
+      }
     };
 
     recognition.onresult = function (event) {
-      let interim = '';
       let finalText = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcript = event.results[i][0].transcript;
         if (event.results[i].isFinal) finalText += transcript;
-        else interim += transcript;
-      }
-      const preview = (finalText || interim).trim();
-      if (preview) {
-        els.liveCaption.hidden = false;
-        els.liveCaption.textContent = preview;
       }
       if (finalText.trim()) {
         const input = UI().input;
@@ -962,18 +803,18 @@
         'audio-capture': '未检测到麦克风设备'
       };
       toast(map[event.error] || ('语音识别异常：' + event.error));
-      els.liveCaption.hidden = true;
     };
 
     recognition.onend = function () {
       dictating = false;
       const btn = uiButton('micBtn');
-      btn.classList.remove('recording');
-      btn.setAttribute('aria-label', '语音输入');
-      setTimeout(function () { els.liveCaption.hidden = true; }, 400);
+      if (btn) {
+        btn.classList.remove('recording');
+        btn.setAttribute('aria-label', '语音输入');
+      }
 
       const input = UI().input;
-      if (sendAfterVoice && input && input.value.trim() && !state.busy && state.drawerOpen) {
+      if (sendAfterVoice && input && input.value.trim() && !state.busy && state.chatOpen) {
         sendAfterVoice = false;
         const text = input.value;
         input.value = '';
@@ -987,7 +828,7 @@
       toast('当前浏览器不支持语音识别，请使用 Chrome 或 Edge');
       return;
     }
-    if (!state.drawerOpen) return;
+    if (!state.chatOpen) return;
     if (dictating) {
       try { recognition.stop(); } catch (err) { /* noop */ }
       return;
@@ -999,9 +840,11 @@
 
   /* ---------- 设置 ---------- */
   function updateEngineBadge() {
+    const badge = UI().engineBadge;
+    if (!badge) return;
     const ready = window.LLM.isReady();
-    els.engineBadge.textContent = ready ? '大模型已连接' : '本地引擎';
-    els.engineBadge.classList.toggle('live', ready);
+    badge.textContent = ready ? '大模型已连接' : '本地引擎';
+    badge.classList.toggle('live', ready);
   }
 
   function fillSettings() {
@@ -1081,52 +924,6 @@
   }
 
   function bindEvents() {
-    /* 书桌自动寻路期间暂时接管输入 */
-    window.addEventListener('keydown', function (event) {
-      if (!state.autoWalk) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }, true);
-    window.addEventListener('keyup', function (event) {
-      if (!state.autoWalk) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }, true);
-    window.addEventListener('pointerdown', function (event) {
-      if (!state.autoWalk) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }, true);
-
-    /* 点击书桌：自动绕开障碍、开门，走到书桌后进入特写 */
-    window.addEventListener('pointerdown', function (event) {
-      if (state.autoWalk) return;
-      if (window.Cinema && window.Cinema.isOpen()) return;
-      if (state.drawerOpen) return;
-      if (!els.campusOverlay.hidden || !els.settingsModal.hidden || !els.wordBookModal.hidden) return;
-      if (event.target !== els.canvas) return;
-      if (event.button !== undefined && event.button !== 0) return;
-      const rect = els.canvas.getBoundingClientRect();
-      const wx = (event.clientX - rect.left) / game.zoom + game.cam.x;
-      const wy = (event.clientY - rect.top) / game.zoom + game.cam.y;
-      const target = game.hitTest(wx, wy);
-      const onDesk = wx > 748 && wx < 1112 && wy > 98 && wy < 252;
-      if (onDesk || (target && target.type === 'prop' && target.prop && target.prop.id === 'desk')) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        startDeskAutoWalk();
-      }
-    }, true);
-
-    els.composer.addEventListener('submit', function (event) {
-      event.preventDefault();
-      handleUser(els.input.value);
-    });
-
-    els.micBtn.addEventListener('click', toggleMic);
-    els.closeDrawer.addEventListener('click', closeDialogue);
-    els.drawerScrim.addEventListener('click', closeDialogue);
-
     els.interactPrompt.addEventListener('click', function () {
       game.triggerInteract();
     });
@@ -1142,9 +939,6 @@
 
     els.settingsBtn.addEventListener('click', openSettings);
     els.closeSettings.addEventListener('click', closeSettings);
-    els.drawerScrim.addEventListener('click', function () {
-      if (state.drawerOpen) closeDialogue();
-    });
     els.saveLlm.addEventListener('click', saveSettings);
     els.resetLlm.addEventListener('click', function () {
       const d = window.LLM.defaults;
@@ -1230,18 +1024,6 @@
       if (event.target === els.roommateModal) closeRoommateModal();
     });
 
-    els.wordChips.addEventListener('click', function (event) {
-      const chip = event.target.closest('.word-chip');
-      if (chip) speak(chip.getAttribute('data-word'), true);
-    });
-
-    els.suggestions.addEventListener('click', function (event) {
-      const chip = event.target.closest('.sug-chip');
-      if (!chip || state.busy) return;
-      els.input.value = chip.textContent;
-      els.input.focus();
-    });
-
     document.addEventListener('keydown', function (event) {
       if (event.key !== 'Escape') return;
       if (!els.settingsModal.hidden) {
@@ -1256,12 +1038,6 @@
         closeRoommateModal();
         return;
       }
-      if (!els.campusOverlay.hidden) return;
-      if (chatUI.active) {
-        closeDialogue();
-        return;
-      }
-      if (state.drawerOpen) closeDialogue();
     });
 
     els.restartBtn.addEventListener('click', function () {
@@ -1274,7 +1050,6 @@
         try { recognition.stop(); } catch (err) { /* noop */ }
       }
 
-      els.messages.innerHTML = '';
       state.beatIndex = 0;
       state.turns = 0;
       state.fallbackCursor = 0;
@@ -1282,7 +1057,7 @@
       state.started = false;
       state.busy = false;
 
-      closeDialogue();
+      closeChat();
       game.closeAllDoors();
       game.teleportSpawn();
       game.setMode('explore');
@@ -1368,7 +1143,6 @@
   }
 
   function buildChapterInitial() {
-    els.messages.innerHTML = '';
     updateWordStrip([]);
     setInitialHUD();
     refreshCoach();

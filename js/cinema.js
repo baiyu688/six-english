@@ -555,6 +555,13 @@
     return { bs: bs, ox: (W - VW * bs) / 2, oy: (H - VH * bs) / 2 };
   }
 
+  /* 衣柜 / 睡觉等整间房场景：完整缩放进视口，避免上下被裁掉 */
+  function applyRoomTransform() {
+    const s = Math.min(W / VW, H / VH);
+    ctx.translate((W - VW * s) / 2, (H - VH * s) / 2);
+    ctx.scale(s, s);
+  }
+
   function applySceneTransform() {
     const b = sceneBase();
     const z = focus.zoom;
@@ -1520,8 +1527,10 @@
   }
 
   function drawWardrobeScene() {
+    ctx.fillStyle = '#17110c';
+    ctx.fillRect(0, 0, W, H);
     ctx.save();
-    applySceneTransform();
+    applyRoomTransform();
 
     const wall = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
     wall.addColorStop(0, '#2a231d');
@@ -1644,8 +1653,10 @@
   }
 
   function drawSleepScene() {
+    ctx.fillStyle = '#17110c';
+    ctx.fillRect(0, 0, W, H);
     ctx.save();
-    applySceneTransform();
+    applyRoomTransform();
 
     const nightP = sleep.option === 'night'
       ? (sleep.t < 2.6 ? sleep.t / 2.6 * 0.5
@@ -1823,6 +1834,30 @@ ctx.fill();
     ctx.moveTo(headX + 92, 548);
     ctx.quadraticCurveTo(headX + 210, 576, headX + 370, 580);
     ctx.stroke();
+
+ctx.fillStyle = p.hair;
+ if (p.style === 'long') {
+      // 女生：长发披散在枕头上，两侧垂长发束
+   ctx.save();
+ctx.translate(headX, headY);        // 把原点移到头部中心
+ctx.rotate(-Math.PI / 2);           // 旋转 15°（改成你要的角度）
+ctx.translate(-headX-10, -headY);      // 再把原点还原，路径仍用原坐标
+
+// 下面路径坐标完全不动
+ctx.beginPath();
+ctx.moveTo(headX + 10, headY - 20);
+ctx.quadraticCurveTo(headX - 26, headY - 30, headX - 40, headY + 6);
+ctx.quadraticCurveTo(headX - 46, headY + 40, headX - 40, headY + 78);
+ctx.quadraticCurveTo(headX - 28, headY + 66, headX - 22, headY + 74);
+ctx.quadraticCurveTo(headX - 14, headY + 60, headX - 6, headY + 70);
+ctx.quadraticCurveTo(headX + 2, headY + 56, headX + 10, headY + 62);
+ctx.quadraticCurveTo(headX + 16, headY + 44, headX + 20, headY + 40);
+ctx.quadraticCurveTo(headX + 18, headY - 4, headX + 10, headY - 22);
+ctx.closePath();
+ctx.fill();
+
+ctx.restore();
+    } 
 
     // 床头柜 + 闹钟
     fillRR(860, 600, 110, 90, 8, '#7c5c3e');

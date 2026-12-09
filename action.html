@@ -45,56 +45,9 @@
       </div>
     </div>
 
-    <div class="drawer-scrim" id="drawerScrim" aria-hidden="true"></div>
-
-    <section class="drawer" id="dialogueDrawer" aria-hidden="true" aria-label="与 Emma 的对话">
-      <div class="chat-head">
-        <div class="avatar">E</div>
-        <div class="who">
-          <strong>Emma</strong>
-          <span class="online"><i></i> 合租公寓 · 室友</span>
-        </div>
-        <span class="engine-badge" id="engineBadge">本地引擎</span>
-        <button class="icon-btn close-drawer" id="closeDrawer" type="button" aria-label="收起对话">✕</button>
-      </div>
-
-      <div class="messages" id="messages" aria-live="polite"></div>
-
-      <div class="coach">
-        <div class="coach-hint">
-          <span class="hint-dot"></span>
-          <span id="coachHint">试着用上 <b>spacious</b><em>宽敞的</em></span>
-        </div>
-        <div class="word-row">
-          <span class="word-label">本轮六级词</span>
-          <div class="word-chips" id="wordChips">
-            <span class="word-empty">先和 Emma 聊两句…</span>
-          </div>
-        </div>
-      </div>
-
-      <form class="composer" id="composer" autocomplete="off">
-        <button class="mic-btn" id="micBtn" type="button" aria-label="语音输入">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <rect x="9" y="3.5" width="6" height="11" rx="3" fill="currentColor"/>
-            <path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            <path d="M12 17.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-          </svg>
-        </button>
-        <input id="input" type="text" placeholder="用英文回一句…" aria-label="输入英文回复">
-        <button class="send-btn" type="submit" aria-label="发送">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="M4 12 20 4l-8 16-2.4-6.4L4 12z" fill="currentColor"/>
-          </svg>
-        </button>
-      </form>
-
-      <div class="live-caption" id="liveCaption" hidden></div>
-      <div class="suggestions" id="suggestions"></div>
-    </section>
   </div>
 
-  <div class="campus-overlay" id="campusOverlay" hidden>
+    <div class="campus-overlay" id="campusOverlay" hidden>
     <div class="campus-sky" aria-hidden="true">
       <span class="campus-sun"></span>
       <span class="campus-building b1"></span>
