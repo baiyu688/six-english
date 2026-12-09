@@ -695,10 +695,11 @@
     await sayLines([{ en: line, zh: zh }]);
   }
 
-  async function llmReply() {
+  async function llmReply(options) {
     const beat = STORY[state.beatIndex];
     const freeMode = !!(window.LLM && window.LLM.isReady && window.LLM.isReady());
     const introduceNew = freeMode && ((state.freeTurns + 1) % 5 === 0);
+    const alreadyReminded = !!(options && options.alreadyReminded);
     setBusy(true);
     showTyping(true);
 
@@ -708,7 +709,8 @@
             words: untriggeredWords(freeMode ? 9 : 6),
             chapter: 'CH ' + beat.chapter + ' — ' + beat.title,
             freeChat: freeMode,
-            introduceNew: introduceNew
+            introduceNew: introduceNew,
+            alreadyReminded: alreadyReminded
           })
         : undefined;
       const res = await window.LLM.chat({
@@ -756,15 +758,19 @@
     state.lastUserRow = addMessage('user', content);
     state.history.push({ role: 'user', content: content });
 
-    if (CJK_RE.test(content)) {
+    const isChinese = CJK_RE.test(content);
+    if (isChinese) {
       await sayLines([window.DORM.chineseReply]);
-      if (!(window.LLM && window.LLM.isReady && window.LLM.isReady())) refreshCoach();
-      return;
     }
 
     if (window.LLM && window.LLM.isReady && window.LLM.isReady()) {
-      await llmReply();
+      await llmReply({ alreadyReminded: isChinese });
       state.freeTurns = (state.freeTurns || 0) + 1;
+      return;
+    }
+
+    if (isChinese) {
+      await localReply(content);
       return;
     }
 
@@ -779,11 +785,7 @@
       return;
     }
 
-    if (window.LLM.isReady()) {
-      await llmReply();
-    } else {
-      await localReply(content);
-    }
+    await localReply(content);
 
     state.turns += 1;
     refreshCoach();

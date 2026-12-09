@@ -12,6 +12,12 @@ __pycache__/
 .server-*.log
 .npm-cache/
 
+# 本地密钥 / 私有配置（防止误把 API key 等提交到 GitHub）
+.env
+.env.*
+*.key
+local-config.*
+
 # 工具生成的分享包
 .trae-html-share-packages/
 

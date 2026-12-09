@@ -75,6 +75,9 @@
     const topicRule = freeChat
       ? '- Chat like a real roommate: casual, warm, curious about the learner\'s day, hobbies, food, mood, plans and small daily life.'
       : '- Stay on daily dorm-life topics: tidying up, groceries, laundry, deadlines, courses, commuting, weekend plans.';
+    const chineseRule = options.alreadyReminded
+      ? '- The learner used Chinese and you have already reminded them once; now just answer what they meant, in English. Do NOT mention language choice again.'
+      : '- If the learner writes Chinese, gently remind them once in English to keep practising in English, then continue in English.';
     const vocabRules = freeChat
       ? (introduceNew
         ? '- This is roughly the 5-reply checkpoint: naturally use AT LEAST ONE new CET-6 word from this unpractised list: ' + (words || 'spacious, clutter, deadline') + '. Use more of them if they fit naturally, and never force unrelated words.'
@@ -86,7 +89,7 @@
       '',
       'STYLE',
       '- Reply in English only, 1-2 short spoken sentences, natural roommate tone, contractions welcome. Maximum 30 words.',
-      '- If the learner writes Chinese, gently remind them once in English to keep practising in English, then continue in English.',
+      chineseRule,
       '- Keep the conversation continuous with the history. Never restart or introduce yourself again.',
       topicRule,
       '',

@@ -417,8 +417,8 @@
   };
 
   const CHINESE_REPLY = {
-    en: "Ah, let's try that in English — it's much better practice for your CET-6 speaking. It's essential to use it a little every day. So, go ahead and tell me what you were saying.",
-    zh: "啊，我们用英语来说吧——这对你的六级口语是更好的练习。每天用一点点很关键。所以你刚才想说什么，尽管说吧。"
+    en: "Let's try that in English — it's much better practice for your English learning. Using it a little every day is essential, so what were you going to say? Go ahead.",
+    zh: "我们用英语来说吧，这对你的英语学习是更好的练习。每天用一点点很关键，所以你刚才想说什么？尽管说吧。"
   };
 
   window.DORM = {
