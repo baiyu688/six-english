@@ -810,7 +810,8 @@
         const path = W.findPath(this.player.x, this.player.y, point.x, point.y);
         if (path.length) {
           this.path = path;
-          this.pendingTarget = target;
+          // noAuto 物件（如书桌）：只寻路，不挂自动交互目标——到达后由玩家按 E/点提示再交互
+          this.pendingTarget = (target.prop && target.prop.noAuto) ? null : target;
           this.marker = point;
         } else {
           this.marker = { x: point.x, y: point.y };

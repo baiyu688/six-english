@@ -198,6 +198,7 @@
 
   function pressKey(code) {
     if (paused) return;
+
     if (LEFT_KEYS.indexOf(code) !== -1) input.left = true;
     else if (RIGHT_KEYS.indexOf(code) !== -1) input.right = true;
     else if (JUMP_KEYS.indexOf(code) !== -1) {
@@ -252,6 +253,7 @@
         event.preventDefault();
         if (paused) return;
         button.classList.add('active');
+
         if (key === 'left') input.left = true;
         else if (key === 'right') input.right = true;
         else if (key === 'jump') {
@@ -343,6 +345,7 @@
     updateDeskHud();
   }
 
+
   function enterCloseup() {
     playerMode = 'closeup';
     // 可视宽度约 680 世界像素；窄屏时降低放大倍数
@@ -409,6 +412,7 @@
       const wy = (event.clientY - rect.top) / viewScale() + camY;
       const desk = solidById.desk;
       const chair = solidById.chair;
+
 
       if (playerMode === 'free') {
         // 点击书桌（含台灯/电脑上方区域，留出容差）

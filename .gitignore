@@ -1,0 +1,19 @@
+# 浏览器用户数据目录 / 无头 Chrome 截图临时目录
+.cp*/
+.chrome-profile*/
+
+# 截图与临时图片
+.*.png
+.preview*.png
+
+# Python 缓存与本地日志
+__pycache__/
+*.pyc
+.server-*.log
+.npm-cache/
+
+# 工具生成的分享包
+.trae-html-share-packages/
+
+# 本地存档（如需把存档数据排除出仓库，取消下一行注释）
+# server_data/saves.json

@@ -1359,7 +1359,7 @@
     { id: 'bed', label: '查看床铺', x: 240, y: 370, r: 120, inspect: '床垫 mattress 有点软。先把箱子收好，晚上才能睡个安稳觉。' },
     { id: 'wardrobe', label: '查看衣柜', x: 240, y: 707, r: 105, inspect: '衣柜 wardrobe 里还空着一半，正好能放下你的外套。' },
     { id: 'bookshelf', label: '查看书架', x: 580, y: 165, r: 105, inspect: '书架上堆着上学期的教材，期末前得好好 revise 一遍。' },
-    { id: 'desk', label: '查看书桌', x: 930, y: 175, r: 110, inspect: '桌上摊着没写完的 draft，台灯还亮着，deadline 快到了。' },
+    { id: 'desk', label: '书桌 · 专注模式', x: 930, y: 175, r: 110, noAuto: true, inspect: '桌上摊着没写完的 draft，台灯还亮着，deadline 快到了。' },
     { id: 'plant', label: '查看绿植', x: 1060, y: 780, r: 90, inspect: '窗边的绿植需要一点 moisture，叶子已经有点卷了。' },
     { id: 'kettle', label: '拿起浇水壶', x: 990, y: 735, r: 70, inspect: '浇水壶 watering can 就放在窗台边。' },
     { id: 'fridge', label: '查看冰箱', x: 170, y: 1225, r: 110, inspect: '冰箱里只剩一点牛奶和鸡蛋，得买些 nutritious 的食材。' },
