@@ -1361,6 +1361,7 @@
     { id: 'bookshelf', label: '查看书架', x: 580, y: 165, r: 105, inspect: '书架上堆着上学期的教材，期末前得好好 revise 一遍。' },
     { id: 'desk', label: '查看书桌', x: 930, y: 175, r: 110, inspect: '桌上摊着没写完的 draft，台灯还亮着，deadline 快到了。' },
     { id: 'plant', label: '查看绿植', x: 1060, y: 780, r: 90, inspect: '窗边的绿植需要一点 moisture，叶子已经有点卷了。' },
+    { id: 'kettle', label: '拿起浇水壶', x: 990, y: 735, r: 70, inspect: '浇水壶 watering can 就放在窗台边。' },
     { id: 'fridge', label: '查看冰箱', x: 170, y: 1225, r: 110, inspect: '冰箱里只剩一点牛奶和鸡蛋，得买些 nutritious 的食材。' },
     { id: 'counter', label: '查看厨房台面', x: 400, y: 1062, r: 110, inspect: '台面上还留着昨晚的 pasta，水槽里泡着一只杯子。' },
     { id: 'sofa', label: '查看沙发', x: 1465, y: 200, r: 130, inspect: '客厅的沙发 sofa 很软，周末可以窝在这里看一整天剧。' },

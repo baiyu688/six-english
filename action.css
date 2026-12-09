@@ -586,6 +586,39 @@ body {
   border-color: #ebdcc6;
 }
 
+/* 选择存档位提示 + 选中态 + 动作按钮排 */
+.slot-required {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(176, 95, 66, .1);
+  border: 1px dashed #cf9a7f;
+  color: #a2532f;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .5px;
+  text-align: center;
+}
+
+.save-check.slot-card.selected {
+  border-color: #b05f42;
+  background: #fbf1ea;
+  box-shadow: 0 8px 18px rgba(176, 95, 66, .18);
+}
+
+.save-check.slot-card.selected .save-check-body strong {
+  color: #a2532f;
+}
+
+.slot-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.slot-actions[hidden] { display: none; }
+
 .start-primary,
 .start-secondary {
   width: 100%;

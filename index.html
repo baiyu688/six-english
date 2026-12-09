@@ -64,6 +64,8 @@
         </div>
 
         <div class="start-step" id="stepWelcome">
+          <p class="slot-required">请先选择存档位 1 或 2</p>
+
           <div class="save-slots">
             <div class="slot-item">
               <button class="save-check slot-card" id="slotCard1" data-slot="1" data-state="loading" type="button">
@@ -90,7 +92,10 @@
             </div>
           </div>
 
-          <button class="start-primary" id="enterBtn" type="button">开始游戏</button>
+          <div class="slot-actions" id="slotActions" hidden>
+            <button class="start-primary" id="continueBtn" type="button">继续游戏</button>
+            <button class="start-secondary" id="newGameBtn" type="button">开启新游戏</button>
+          </div>
 
           <p class="start-note" id="backendNote">正在读取后端存档…</p>
         </div>
@@ -144,21 +149,6 @@
             </button>
           </div>
 
-          <div class="step-title">
-            <span>02</span>
-            <h2>选择存档位</h2>
-          </div>
-
-          <div class="slot-pick">
-            <button class="slot-option selected" type="button" data-slot="1">
-              <strong>存档位 1</strong>
-              <span id="slotOptionMeta1">空</span>
-            </button>
-            <button class="slot-option" type="button" data-slot="2">
-              <strong>存档位 2</strong>
-              <span id="slotOptionMeta2">空</span>
-            </button>
-          </div>
 
           <div class="start-actions">
             <button class="start-link" id="backBtn" type="button">返回</button>

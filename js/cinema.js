@@ -96,6 +96,47 @@
     fpT: 0
   };
 
+  /* 衣柜挂衣小游戏：两排挂钩，低排站着可挂，高排需要跳起 */
+  const W_HOOKS = [
+    { x: 520, y: 648, high: false },
+    { x: 640, y: 648, high: false },
+    { x: 820, y: 568, high: true },
+    { x: 940, y: 568, high: true }
+  ];
+  const W_CLOTHES = [
+    { x: 470, color: '#8fa99a', hookIndex: -1 },
+    { x: 590, color: '#c97b5a', hookIndex: -1 },
+    { x: 730, color: '#7d99b5', hookIndex: -1 },
+    { x: 860, color: '#c9b458', hookIndex: -1 }
+  ];
+  const wardrobe = {
+    x: 720,
+    feetY: FLOOR_Y,
+    vy: 0,
+    onGround: true,
+    walk: 0,
+    facing: 1,
+    holding: -1,
+    hung: 0,
+    keys: { left: false, right: false },
+    jump: false
+  };
+
+  /* 睡觉特写：人物躺床上，横版视角播放时间流逝动画 */
+  const SLEEP_NAP_TOTAL = 4.6;     // 小睡 20 分钟：闹钟分针转 120°
+  const SLEEP_NIGHT_TOTAL = 7.8;   // 睡到第二天：日落 → 星夜 → 日出
+  const SLEEP_STARS = [
+    { x: 950, y: 250 }, { x: 1030, y: 205 }, { x: 1120, y: 300 }, { x: 1190, y: 235 },
+    { x: 990, y: 375 }, { x: 1180, y: 430 }, { x: 1085, y: 350 }, { x: 1245, y: 318 },
+    { x: 930, y: 320 }, { x: 1150, y: 470 }
+  ];
+  const sleep = {
+    option: 'nap',       // 'nap' 小睡 20 分钟 | 'night' 睡到第二天
+    t: 0,
+    done: false,
+    doneT: 0
+  };
+
   /* ---------- 基础绘制工具 ---------- */
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -1019,7 +1060,11 @@
       lastT = t;
       time += dt;
       if (mode === 'focus') updateFocus(dt);
+      if (mode === 'wardrobe') updateWardrobe(dt);
+      if (mode === 'sleep') updateSleep(dt);
       if (mode === 'dialog') drawDialogScene();
+      else if (mode === 'wardrobe') drawWardrobeScene();
+      else if (mode === 'sleep') drawSleepScene();
       else drawFocusScene();
       raf = requestAnimationFrame(step);
     });
@@ -1123,7 +1168,7 @@
     } catch (err) { /* noop */ }
 
     if (was === 'dialog' && window.DormTalk) window.DormTalk.detachChat();
-    if (was === 'focus' && window.DormTalk && window.DormTalk.setPaused) {
+    if ((was === 'focus' || was === 'wardrobe' || was === 'sleep') && window.DormTalk && window.DormTalk.setPaused) {
       window.DormTalk.setPaused(false);
     }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -1339,6 +1384,533 @@
     focus.onChair = false;
     focus.facing = -1;
     enterCloseupChrome();
+  }
+
+  /* ---------- 衣柜挂衣小游戏 ---------- */
+  function resetWardrobe() {
+    wardrobe.x = 720;
+    wardrobe.feetY = FLOOR_Y;
+    wardrobe.vy = 0;
+    wardrobe.onGround = true;
+    wardrobe.walk = 0;
+    wardrobe.facing = -1;
+    wardrobe.holding = -1;
+    wardrobe.hung = 0;
+    wardrobe.keys.left = false;
+    wardrobe.keys.right = false;
+    wardrobe.jump = false;
+    W_CLOTHES.forEach(function (c) { c.hookIndex = -1; });
+    focusHint.hidden = false;
+    focusControls.hidden = false;
+    focusSitBtn.hidden = false;
+    focusSitBtn.textContent = '拿起 / 挂上';
+    refreshWardrobeHint();
+  }
+
+  function refreshWardrobeHint() {
+    if (wardrobe.hung >= W_CLOTHES.length) {
+      focusHint.textContent = '都挂好了！衣橱整整齐齐 · 按 Esc 离开';
+      return;
+    }
+    focusHint.textContent = wardrobe.holding >= 0
+      ? '走近挂钩按 E（或点「拿起 / 挂上」）挂上 · 高排挂钩需要跳起来够'
+      : 'A / D 移动 · 空格跳跃 · 走近地上的衣服按 E 拿起';
+  }
+
+  function updateWardrobe(dt) {
+    const dir = (wardrobe.keys.right ? 1 : 0) - (wardrobe.keys.left ? 1 : 0);
+    if (dir) {
+      wardrobe.facing = dir;
+      wardrobe.walk += dt * 10;
+      wardrobe.x = clamp(wardrobe.x + dir * 260 * dt, 380, 1060);
+    } else {
+      wardrobe.walk = 0;
+    }
+
+    if (wardrobe.jump) {
+      wardrobe.jump = false;
+      if (wardrobe.onGround) {
+        wardrobe.vy = -940;
+        wardrobe.onGround = false;
+      }
+    }
+
+    if (!wardrobe.onGround) {
+      wardrobe.vy += 2300 * dt;
+      wardrobe.feetY += wardrobe.vy * dt;
+      if (wardrobe.feetY >= FLOOR_Y) {
+        wardrobe.feetY = FLOOR_Y;
+        wardrobe.vy = 0;
+        wardrobe.onGround = true;
+      }
+    }
+  }
+
+  function wardrobeAction() {
+    if (wardrobe.holding >= 0) {
+      let best = -1;
+      let bestD = 60;
+      W_HOOKS.forEach(function (hook, i) {
+        const taken = W_CLOTHES.some(function (c) { return c.hookIndex === i; });
+        if (taken) return;
+        const d = Math.abs(wardrobe.x - hook.x);
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      if (best === -1) {
+        focusHint.textContent = '附近没有空挂钩，再走两步。';
+        return;
+      }
+      const hook = W_HOOKS[best];
+      if (hook.high && wardrobe.onGround) {
+        focusHint.textContent = '上排挂钩太高了——跳起来挂！';
+        return;
+      }
+      W_CLOTHES[wardrobe.holding].hookIndex = best;
+      wardrobe.holding = -1;
+      wardrobe.hung += 1;
+      refreshWardrobeHint();
+      if (wardrobe.hung >= W_CLOTHES.length) {
+        collectTasks(['wardrobe', 'hanger', 'fold']);
+        if (window.DormTalk && window.DormTalk.toast) window.DormTalk.toast('衣柜整理完毕，顺手记了 3 个词。');
+      }
+      return;
+    }
+
+    let pick = -1;
+    let pickD = 60;
+    W_CLOTHES.forEach(function (c, i) {
+      if (c.hookIndex !== -1) return;
+      const d = Math.abs(wardrobe.x - c.x);
+      if (d < pickD) { pickD = d; pick = i; }
+    });
+    if (pick === -1) {
+      focusHint.textContent = '附近没有散落的衣服了。';
+      return;
+    }
+    wardrobe.holding = pick;
+    refreshWardrobeHint();
+  }
+
+  function drawHookBar(x, y, high) {
+    fillRR(x - 4, y, 8, 12, 3, '#c9a672');
+    circle(x, y, 5, '#e0c6a3');
+    if (high) {
+      ctx.strokeStyle = 'rgba(255, 212, 137, .55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y - 2, 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  function drawClothItem(x, y, color, tilt) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt || 0);
+    fillRR(-7, -14, 14, 10, 3, '#d8c9a8');
+    ctx.strokeStyle = '#a5916c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.quadraticCurveTo(8, -20, 12, -14);
+    ctx.stroke();
+    fillRR(-16, -6, 32, 34, 8, color);
+    fillRR(-10, 8, 20, 20, 6, 'rgba(0,0,0,.12)');
+    ctx.restore();
+  }
+
+  function drawWardrobeScene() {
+    ctx.save();
+    applySceneTransform();
+
+    const wall = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+    wall.addColorStop(0, '#2a231d');
+    wall.addColorStop(0.55, '#3a3027');
+    wall.addColorStop(1, '#4b3c2e');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, VW, FLOOR_Y);
+
+    // 衣柜柜体
+    fillRR(400, 250, 640, 420, 14, '#5a4128');
+    fillRR(416, 266, 608, 388, 10, '#6b4f31');
+    ctx.strokeStyle = 'rgba(0,0,0,.25)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(740, 266);
+    ctx.lineTo(740, 654);
+    ctx.stroke();
+
+    // 挂钩（低排 / 高排）
+    W_HOOKS.forEach(function (hook) {
+      drawHookBar(hook.x, hook.y, hook.high);
+    });
+
+    const floor = ctx.createLinearGradient(0, FLOOR_Y, 0, VH);
+    floor.addColorStop(0, '#2b2016');
+    floor.addColorStop(1, '#17110c');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, FLOOR_Y, VW, VH - FLOOR_Y);
+
+    // 地上散落的衣服
+    W_CLOTHES.forEach(function (c) {
+      if (c.hookIndex !== -1) return;
+      drawClothItem(c.x, FLOOR_Y - 6, c.color, 0.18);
+    });
+
+    // 已挂好的衣服
+    W_CLOTHES.forEach(function (c) {
+      if (c.hookIndex === -1) return;
+      const hook = W_HOOKS[c.hookIndex];
+      drawClothItem(hook.x, hook.y + 8, c.color, 0);
+    });
+
+    drawPerson({
+      x: wardrobe.x,
+      feetY: wardrobe.feetY,
+      scale: 0.6,
+      palette: playerPalette(),
+      facing: wardrobe.facing,
+      walk: wardrobe.walk
+    });
+
+    // 手中衣服跟随人物
+    if (wardrobe.holding >= 0) {
+      const c = W_CLOTHES[wardrobe.holding];
+      drawClothItem(wardrobe.x + wardrobe.facing * 46, wardrobe.feetY - 118, c.color, 0);
+    }
+
+    ctx.restore();
+  }
+
+  function openWardrobe() {
+    if (mode || opening) return;
+    opening = true;
+    mode = 'wardrobe';
+
+    showRoot();
+    dialogSec.hidden = true;
+    focusSec.hidden = false;
+    root.classList.add('focus-mode');
+    root.classList.remove('task-open');
+
+    if (window.DormTalk && window.DormTalk.setPaused) window.DormTalk.setPaused(true);
+    resetWardrobe();
+    kicker.textContent = 'FOCUS · 衣柜';
+    title.textContent = '整理衣柜';
+    exitBtn.innerHTML = '收好衣服 <kbd>Esc</kbd>';
+    playScene();
+    revealAfterBlack();
+
+    setTimeout(function () { opening = false; }, 520);
+  }
+
+  /* ---------- 睡觉特写：横版床上入睡 + 时间流逝 ---------- */
+  function lerpColor(a, b, p) {
+    const pa = parseInt(a.slice(1), 16);
+    const pb = parseInt(b.slice(1), 16);
+    const r = Math.round(((pa >> 16) & 255) + (((pb >> 16) & 255) - ((pa >> 16) & 255)) * p);
+    const g = Math.round(((pa >> 8) & 255) + (((pb >> 8) & 255) - ((pa >> 8) & 255)) * p);
+    const bch = Math.round((pa & 255) + ((pb & 255) - (pa & 255)) * p);
+    return 'rgb(' + r + ',' + g + ',' + bch + ')';
+  }
+
+  function resetSleep(option) {
+    sleep.option = option === 'night' ? 'night' : 'nap';
+    sleep.t = 0;
+    sleep.done = false;
+    sleep.doneT = 0;
+  }
+
+  function updateSleep(dt) {
+    sleep.t += dt;
+    const total = sleep.option === 'nap' ? SLEEP_NAP_TOTAL : SLEEP_NIGHT_TOTAL;
+    if (sleep.t >= total && !sleep.done) sleep.done = true;
+    if (sleep.done) {
+      sleep.doneT += dt;
+      if (sleep.doneT > 1.3) {
+        if (window.DormTalk && window.DormTalk.toast) {
+          window.DormTalk.toast(sleep.option === 'nap' ? '睡了个午觉，精神清爽。' : '新的一天开始了！');
+        }
+        closeCinema();
+      }
+    }
+  }
+
+  function sleepSky(p, palette) {
+    // p: 0 白天 → 0.5 深夜 → 1 白天；palette='day' 时固定白天
+    if (palette === 'day') return '#87b7d9';
+    if (p < 0.5) return lerpColor('#87b7d9', '#16203a', p / 0.5);
+    return lerpColor('#16203a', '#87b7d9', (p - 0.5) / 0.5);
+  }
+
+  function drawSleepScene() {
+    ctx.save();
+    applySceneTransform();
+
+    const nightP = sleep.option === 'night'
+      ? (sleep.t < 2.6 ? sleep.t / 2.6 * 0.5
+        : sleep.t < 5.2 ? 0.5 + (sleep.t - 2.6) / 2.6 * 0.0
+        : Math.min(1, 0.5 + (sleep.t - 5.2) / 2.4 * 0.5))
+      : 0;
+    const isNight = nightP > 0.42 && nightP < 0.62;
+    const skyDark = nightP >= 0.42 && nightP <= 0.68;
+
+    // 室内墙
+    const wallDark = sleep.option === 'night' ? Math.abs(nightP - 0.5) * 2 < 0.5 : false;
+    const wallTop = wallDark ? '#1d1a26' : '#2a231d';
+    const wallBottom = wallDark ? '#2c2638' : '#4b3c2e';
+    const wall = ctx.createLinearGradient(0, 0, 0, 900);
+    wall.addColorStop(0, wallTop);
+    wall.addColorStop(1, wallBottom);
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, VW, VH);
+
+    // 窗户（右侧大窗）
+    const wx = 880, wy = 160, ww = 360, wh = 400;
+    const sky = sleepSky(sleep.option === 'night' ? nightP : 0, sleep.option === 'night' ? 'night' : 'day');
+    fillRR(wx - 10, wy - 10, ww + 20, wh + 20, 12, '#6b4f31');
+    ctx.fillStyle = sky;
+    ctx.fillRect(wx, wy, ww, wh);
+
+    if (sleep.option === 'night') {
+      // 弧线轨迹参数：圆心在窗底中央，半径 170
+      const skyPos = function (thetaDeg) {
+        const rad = thetaDeg * Math.PI / 180;
+        return { x: 1060 + 170 * Math.cos(rad), y: 560 - 170 * Math.sin(rad) };
+      };
+
+      // 日落：太阳沿半圆弧从弧顶划向右下方（t 0→2.6）
+      if (sleep.t < 2.6) {
+        const sp = sleep.t / 2.6;
+        const pos = skyPos(90 - 90 * sp);
+        circle(pos.x, pos.y, 34, '#f2b25a');
+        // 天空向暮色过渡
+        ctx.fillStyle = 'rgba(232, 120, 80, ' + (sp * 0.45).toFixed(2) + ')';
+        ctx.fillRect(wx, wy, ww, wh);
+      }
+
+      // 深夜：月亮沿半圆弧从左下划过弧顶到右下（t 2.6→5.2）+ 星星
+      if (sleep.t >= 2.6 && sleep.t < 5.2) {
+        const mp = (sleep.t - 2.6) / 2.6;
+        const pos = skyPos(180 - 180 * mp);
+        const moonAlpha = Math.min(1, Math.min(mp, 1 - mp) * 8);
+        if (moonAlpha > 0) {
+          ctx.globalAlpha = moonAlpha;
+          circle(pos.x, pos.y, 30, '#f4e9c8');
+          circle(pos.x + 12, pos.y - 8, 24, sky);
+          ctx.globalAlpha = 1;
+        }
+
+        SLEEP_STARS.forEach(function (s, i) {
+          const tw = 0.55 + 0.45 * Math.sin(time * 2.4 + i * 1.7);
+          ctx.fillStyle = 'rgba(255, 246, 214, ' + tw.toFixed(2) + ')';
+          ctx.fillRect(s.x, s.y, 3, 3);
+        });
+      }
+
+      // 日出：太阳从左下方沿弧线升到弧顶（t 5.2→7.6）
+      if (sleep.t >= 5.2) {
+        const rp = clamp((sleep.t - 5.2) / 2.4, 0, 1);
+        const pos = skyPos(180 - 90 * rp);
+        circle(pos.x, pos.y, 34, rp < 0.5 ? '#f2b25a' : '#f7d98c');
+        ctx.fillStyle = 'rgba(247, 190, 110, ' + ((1 - rp) * 0.4).toFixed(2) + ')';
+        ctx.fillRect(wx, wy, ww, wh);
+      }
+    } else {
+      // 白天：云
+      circle(960, 250, 26, 'rgba(255,255,255,.85)');
+      circle(995, 240, 32, 'rgba(255,255,255,.85)');
+      circle(1035, 255, 24, 'rgba(255,255,255,.8)');
+      circle(1150, 380, 22, 'rgba(255,255,255,.7)');
+      circle(1185, 372, 28, 'rgba(255,255,255,.75)');
+    }
+
+    // 窗棂
+    ctx.strokeStyle = '#5c412a';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(wx + ww / 2, wy);
+    ctx.lineTo(wx + ww / 2, wy + wh);
+    ctx.moveTo(wx, wy + wh / 2);
+    ctx.lineTo(wx + ww, wy + wh / 2);
+    ctx.stroke();
+
+    // 床（横置，靠左）
+    fillRR(120, 600, 740, 46, 12, '#8a6a48');                     // 床头板侧沿
+    fillRR(140, 560, 700, 60, 10, '#a9855c');                     // 床架
+    fillRR(150, 566, 680, 26, 8, '#e9dcc4');                      // 床垫
+    fillRR(210, 548, 120, 34, 12, '#fffdf6', '#e0d3b8', 2);       // 枕头
+    // 睡着的人物：侧脸仰卧，鼻尖朝上，头发在后脑枕侧
+    const p = playerPalette();
+    const breathe = Math.sin(time * 1.6) * 3;
+    const headX = 288;
+    const headY = 540 + breathe * 0.4;
+
+    // 床腿
+    fillRR(160, 660, 20, 80, 4, '#8a6a48');
+    fillRR(800, 660, 20, 80, 4, '#8a6a48');
+
+   
+    // 脖子（从头部下方伸入被子，压在被子之上，头再盖住它的顶端）
+    fillRR(headX + 21, headY-8 , 32, 34, 12, p.skin);
+
+    // 头（侧脸朝上仰卧：圆头 + 鼻尖朝上凸起）
+    circle(headX, headY, 30, p.skin);
+    ctx.fillStyle = p.skin;
+    ctx.beginPath();
+    ctx.moveTo(headX + 4, headY - 27);
+    ctx.quadraticCurveTo(headX + 12, headY - 39, headX + 20, headY - 25);
+    ctx.closePath();
+    ctx.fill();
+    // 后脑头发（枕侧下半圆）
+    ctx.fillStyle = p.hair;
+    ctx.beginPath();
+    ctx.arc(headX, headY, 30, Math.PI * 0.06, Math.PI * 0.94);
+    ctx.closePath();
+    ctx.fill();
+// 头顶（靠被子远端）上半圆也补上头发
+ctx.fillStyle = p.hair;
+ctx.beginPath();
+ctx.arc(headX-3, headY-2, 30, Math.PI * 0.94-1.5, Math.PI * 2.06-1.8);  
+ctx.closePath();
+ctx.fill();
+    if (p.style === 'long') {
+      // 女生：长发披散在枕头上，两侧垂长发束
+      ctx.beginPath();
+      ctx.arc(headX , headY + 8, 34, Math.PI * 0.0, Math.PI * 1.02);
+      ctx.closePath();
+      ctx.fill();
+      rr(headX - 38, headY + 2, 14, 56, 7, p.hair);
+      rr(headX + 16, headY + 10, 14, 46, 7, p.hair);
+
+    } else {
+      // 男生：短发，仅后脑短束
+      rr(headX - 30, headY + 6, 10, 30, 5, p.hair);
+    }
+    // 侧脸闭眼（朝上侧面的弧线）
+    ctx.strokeStyle = '#7a5c48';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(headX -3, headY - 15, 8, Math.PI * 0.2-1.5, Math.PI * 0.85-2);
+    ctx.stroke();
+    // 朝天的小嘴（呼吸起伏）
+    ctx.beginPath();
+    ctx.arc(headX + 12 + breathe * 0.4, headY - 2, 3.5, 0, Math.PI);
+    ctx.stroke();
+
+ // 被子：紧贴着头部鼓起（盖住身体，鼓包隆起贴头）
+    const quilt = ctx.createLinearGradient(0, 510, 0, 630);
+    quilt.addColorStop(0, p.hoodie);
+    quilt.addColorStop(1, p.hoodieDark);
+    ctx.fillStyle = quilt;
+    ctx.beginPath();
+    ctx.moveTo(headX-15 , 605);                                  // 紧贴头右侧的被子底缘起点
+    ctx.quadraticCurveTo(headX + 10, 522, headX + 82, 524);       // 头部旁的鼓起（隆起）
+    ctx.quadraticCurveTo(headX + 150, 514, headX + 220, 534);     // 鼓包延伸
+    ctx.quadraticCurveTo(headX + 420, 570, 830, 556);             // 被子脊背线延伸到床尾
+    ctx.lineTo(830, 612);                                         // 尾侧
+    ctx.quadraticCurveTo(headX + 220, 624, headX + 28, 612);      // 底边收回
+    ctx.closePath();
+    ctx.fill();
+    // 被子褶皱线（沿鼓包）
+    ctx.strokeStyle = 'rgba(0,0,0,.16)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(headX + 74, 532);
+    ctx.quadraticCurveTo(headX + 170, 558, headX + 320, 566);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(headX + 92, 548);
+    ctx.quadraticCurveTo(headX + 210, 576, headX + 370, 580);
+    ctx.stroke();
+
+    // 床头柜 + 闹钟
+    fillRR(860, 600, 110, 90, 8, '#7c5c3e');
+    fillRR(872, 612, 86, 14, 4, '#94714e');
+    const cx = 915;
+    const cy = 560;
+    circle(cx - 20, cy - 34, 9, '#c9a672');
+    circle(cx + 20, cy - 34, 9, '#c9a672');
+    circle(cx, cy, 40, '#fffdf6', '#5a4632', 5);
+    ctx.fillStyle = '#4f4335';
+    ctx.fillRect(cx - 2, cy - 26, 4, 10);
+    ctx.fillRect(cx - 26, cy - 2, 10, 4);
+    ctx.fillRect(cx + 16, cy - 2, 10, 4);
+
+    // 指针动画
+    let minuteAngle;
+    if (sleep.option === 'nap') {
+      // 小睡：分针从 12 点方向顺时针转 120°（20 分钟）
+      const mp = clamp((sleep.t - 0.7) / 2.4, 0, 1);
+      minuteAngle = -Math.PI / 2 + mp * (120 * Math.PI / 180);
+    } else {
+      // 睡到第二天：分针快转两圈表现一夜
+      minuteAngle = -Math.PI / 2 + (sleep.t / SLEEP_NIGHT_TOTAL) * 720 * Math.PI / 180;
+    }
+    const hourAngle = -Math.PI / 2 + (sleep.option === 'night'
+      ? (sleep.t / SLEEP_NIGHT_TOTAL) * 360 * Math.PI / 180
+      : 0.35);
+    ctx.strokeStyle = '#3a2f26';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(hourAngle) * 20, cy + Math.sin(hourAngle) * 20);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#b05f42';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(minuteAngle) * 30, cy + Math.sin(minuteAngle) * 30);
+    ctx.stroke();
+    circle(cx, cy, 4, '#3a2f26');
+
+    // 夜里室内压暗
+    if (sleep.option === 'night') {
+      const dark = Math.abs(nightP - 0.5) * 2 < 0.9 ? 0.34 : 0;
+      if (dark > 0) {
+        ctx.fillStyle = 'rgba(10, 14, 36, ' + dark.toFixed(2) + ')';
+        ctx.fillRect(0, 0, VW, VH);
+      }
+    }
+
+    // 状态文字
+    ctx.fillStyle = 'rgba(255, 248, 236, .92)';
+    ctx.font = '600 30px "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'center';
+    if (sleep.done) {
+      ctx.fillText(sleep.option === 'nap' ? '睡醒了！精神满满。' : '睡醒了！新的一天开始了。', VW / 2, 130);
+    } else if (sleep.t < 1.2) {
+      ctx.fillText('呼呼大睡…', VW / 2, 130);
+    }
+    ctx.textAlign = 'left';
+
+    ctx.restore();
+  }
+
+  function openSleep(option) {
+    if (mode || opening) return;
+    opening = true;
+    mode = 'sleep';
+
+    showRoot();
+    dialogSec.hidden = true;
+    focusSec.hidden = false;
+    root.classList.add('focus-mode');
+    root.classList.remove('task-open');
+
+    if (window.DormTalk && window.DormTalk.setPaused) window.DormTalk.setPaused(true);
+    resetSleep(option);
+    focusHint.hidden = true;
+    focusControls.hidden = true;
+    fpChooser.hidden = true;
+    focusTask.hidden = true;
+    kicker.textContent = 'SLEEP · 睡觉';
+    title.textContent = option === 'night' ? '睡到第二天' : '小睡 20 分钟';
+    exitBtn.innerHTML = '跳过 <kbd>Esc</kbd>';
+    playScene();
+    revealAfterBlack();
+
+    setTimeout(function () { opening = false; }, 520);
   }
 
   /* ---------- 第一人称习题 ---------- */
@@ -1602,6 +2174,11 @@
     });
 
     canvas.addEventListener('pointerdown', function (event) {
+      if (mode === 'wardrobe') {
+        event.preventDefault();
+        wardrobeAction();
+        return;
+      }
       if (mode !== 'focus' || focus.phase !== 'closeup' || focus.sitT > 0) return;
       if (event.button !== undefined && event.button !== 0) return;
       const rect = canvas.getBoundingClientRect();
@@ -1614,10 +2191,18 @@
     });
 
     focusJumpBtn.addEventListener('click', function () {
+      if (mode === 'wardrobe') {
+        wardrobe.jump = true;
+        return;
+      }
       if (mode === 'focus' && focus.phase === 'closeup' && focus.sitT <= 0) focus.jump = true;
     });
 
     focusSitBtn.addEventListener('click', function () {
+      if (mode === 'wardrobe') {
+        wardrobeAction();
+        return;
+      }
       if (mode === 'focus' && focus.phase === 'closeup') sitOnChair();
     });
 
@@ -1638,6 +2223,11 @@
       const dir = btn.getAttribute('data-focus');
       const press = function (event) {
         event.preventDefault();
+        if (mode === 'wardrobe') {
+          if (dir === 'left') wardrobe.keys.left = true;
+          else wardrobe.keys.right = true;
+          return;
+        }
         if (mode !== 'focus' || focus.phase !== 'closeup' || focus.sitT > 0) return;
         if (dir === 'left') focus.keys.left = true;
         else focus.keys.right = true;
@@ -1645,6 +2235,8 @@
       const release = function () {
         focus.keys.left = false;
         focus.keys.right = false;
+        wardrobe.keys.left = false;
+        wardrobe.keys.right = false;
       };
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
@@ -1663,6 +2255,8 @@
         event.preventDefault();
         event.stopPropagation();
         if (mode === 'dialog') {
+          closeCinema();
+        } else if (mode === 'wardrobe' || mode === 'sleep') {
           closeCinema();
         } else if (focus.phase === 'fp') {
           if (focus.task) closeTask();
@@ -1694,19 +2288,50 @@
       }
     }, true);
 
+    window.addEventListener('keydown', function (event) {
+      if (mode !== 'wardrobe') return;
+
+      if (event.target && (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA')) return;
+
+      const key = event.key.toLowerCase();
+      if (key === 'a' || key === 'arrowleft') {
+        wardrobe.keys.left = true;
+        event.preventDefault();
+        event.stopPropagation();
+      } else if (key === 'd' || key === 'arrowright') {
+        wardrobe.keys.right = true;
+        event.preventDefault();
+        event.stopPropagation();
+      } else if (key === ' ' || key === 'w' || key === 'arrowup') {
+        event.preventDefault();
+        event.stopPropagation();
+        wardrobe.jump = true;
+      } else if (key === 'e') {
+        event.preventDefault();
+        event.stopPropagation();
+        wardrobeAction();
+      }
+    }, true);
+
     window.addEventListener('keyup', function (event) {
-      if (mode !== 'focus') return;
+      if (mode !== 'focus' && mode !== 'wardrobe') return;
       const key = event.key.toLowerCase();
       if (key === 'a' || key === 'arrowleft') focus.keys.left = false;
       if (key === 'd' || key === 'arrowright') focus.keys.right = false;
+      if (key === 'a' || key === 'arrowleft') wardrobe.keys.left = false;
+      if (key === 'd' || key === 'arrowright') wardrobe.keys.right = false;
     }, true);
   }
 
   bind();
 
+  window.__wardrobeState = wardrobe;
+
   window.Cinema = {
     openDialog: openDialog,
     openFocus: openFocus,
+    openWardrobe: openWardrobe,
+    openSleep: openSleep,
     close: closeCinema,
     forceClose: closeCinema,
     isOpen: function () { return !!mode; },

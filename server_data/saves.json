@@ -16,5 +16,68 @@
     "version": 1,
     "savedAt": "2026-12-08T08:04:57+00:00",
     "updatedAt": 1796717097.4329996
+  },
+  "1cfb85f7-3f34-42c0-88a8-5b2c165fc1ea-s1": {
+    "version": 2,
+    "gender": "female",
+    "x": 620.0,
+    "y": 594.0,
+    "scene": "dorm",
+    "action": {
+      "x": 620.0,
+      "y": 594.0,
+      "scene": "dorm"
+    },
+    "dialogue": {
+      "beatIndex": 0,
+      "started": false,
+      "turns": 0
+    },
+    "words": {
+      "chaos": {
+        "word": "chaos",
+        "zh": "混乱",
+        "count": 1
+      },
+      "clutter": {
+        "word": "clutter",
+        "zh": "杂物；凌乱",
+        "count": 1
+      },
+      "honest": {
+        "word": "honest",
+        "zh": "诚实的；正直的",
+        "count": 1
+      },
+      "overwhelm": {
+        "word": "overwhelm",
+        "zh": "压倒；使不知所措",
+        "count": 1
+      }
+    },
+    "createdAt": "2026-12-09T05:29:55.369Z",
+    "savedAt": "2026-12-09T07:26:47+00:00",
+    "updatedAt": 1796801207.0005178
+  },
+  "1cfb85f7-3f34-42c0-88a8-5b2c165fc1ea-s2": {
+    "version": 2,
+    "gender": "male",
+    "x": 620.0,
+    "y": 594.0,
+    "scene": "dorm",
+    "action": {
+      "x": 620.0,
+      "y": 594.0,
+      "scene": "dorm"
+    },
+    "dialogue": {
+      "beatIndex": 0,
+      "started": false,
+      "turns": 0
+    },
+    "words": {},
+    "createdAt": "2026-12-09T06:28:25.987Z",
+    "savedAt": "2026-12-09T07:22:38+00:00",
+    "updatedAt": 1796800958.5828798
   }
 }

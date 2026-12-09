@@ -94,6 +94,13 @@
   let playerMode = 'free';
   let gotoTargetX = 0;
 
+  /* 屋内小彩蛋：窗帘开关 / 床上打盹 */
+  let curtains = true;
+  let napTimer = 0;
+  let napped = false;
+  let hudOverride = '';
+  let hudOverrideUntil = 0;
+
   /* ---------- 工具 ---------- */
   function rr(x, y, w, h, r) {
     const radius = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
@@ -297,6 +304,7 @@
 
   function updateDeskHud() {
     if (!deskHudEl) return;
+    if (hudOverride && performance.now() < hudOverrideUntil) return;
     if (playerMode === 'free') {
       deskHudEl.hidden = true;
       return;
@@ -314,6 +322,15 @@
       deskHudBtnEl.textContent = '起身';
       deskHudBtnEl.hidden = false;
     }
+  }
+
+  function flashHud(text, seconds) {
+    if (!deskHudEl || !deskHudTextEl) return;
+    hudOverride = text;
+    hudOverrideUntil = performance.now() + seconds * 1000;
+    deskHudEl.hidden = false;
+    deskHudTextEl.textContent = text;
+    if (deskHudBtnEl) deskHudBtnEl.hidden = true;
   }
 
   function startGoToDesk() {
@@ -397,6 +414,18 @@
         // 点击书桌（含台灯/电脑上方区域，留出容差）
         if (wx >= desk.x - 40 && wx <= desk.x + desk.w + 60 && wy >= 420 && wy <= 700) {
           startGoToDesk();
+          return;
+        }
+        // 点击窗户 → 开关窗帘
+        if (wx >= 1120 && wx <= 1500 && wy >= 60 && wy <= 430) {
+          curtains = !curtains;
+          flashHud(curtains ? '拉开窗帘，阳光洒进屋里。' : '拉上窗帘，光线暗了些。', 3);
+          return;
+        }
+        // 点击地毯 → 拉伸小彩蛋
+        if (wx >= 740 && wx <= 1780 && wy >= 650 && wy <= 770) {
+          flashHud('在地毯上压压腿、拉伸一下——深呼吸，今天也要开口说英语。', 3);
+          return;
         }
       } else if (playerMode === 'closeup') {
         // 点击椅子坐下（含靠背与座位容差）
@@ -613,6 +642,28 @@
     // 特写模式下限制在书桌区域附近活动
     if (playerMode === 'closeup') {
       player.x = clamp(player.x, CLOSEUP_MIN_X, CLOSEUP_MAX_X);
+    }
+
+    // 屋内彩蛋：床上静立 2 秒 → 打盹
+    const bed = solidById.bed;
+    const onBedTop = playerMode === 'free' && player.grounded &&
+      Math.abs((player.y + player.h) - bed.y) < 2 &&
+      player.x + player.w > bed.x + 6 && player.x < bed.x + bed.w - 6;
+    if (onBedTop && Math.abs(player.vx) < 5) {
+      napTimer += dt;
+      if (napTimer > 2 && !napped) {
+        napped = true;
+        flashHud('Zzz… 在床上打了个盹，梦里全是英文单词。', 3);
+      }
+    } else {
+      napTimer = 0;
+      napped = false;
+    }
+
+    // 提示条临时文案到期恢复
+    if (hudOverride && performance.now() > hudOverrideUntil) {
+      hudOverride = '';
+      updateDeskHud();
     }
 
     if (player.grounded && Math.abs(player.vx) > 40) {
@@ -949,6 +1000,7 @@
   }
 
   function drawLightBeam() {
+    if (!curtains) return;
     const g = ctx.createLinearGradient(0, 340, 0, 690);
     g.addColorStop(0, 'rgba(255, 243, 199, .38)');
     g.addColorStop(0.65, 'rgba(255, 243, 199, .16)');

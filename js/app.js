@@ -722,19 +722,24 @@
 
   function openDoorAwait(id) {
     return new Promise(function (resolve) {
+      const deadline = Date.now() + 4200;
       let done = false;
       const finish = function (value) {
         if (done) return;
         done = true;
-        clearTimeout(timer);
         resolve(value);
       };
-      const timer = setTimeout(function () { finish(false); }, 2600);
-      try {
-        game.openDoor(id, function () { finish(true); });
-      } catch (err) {
-        finish(false);
-      }
+      const tick = function () {
+        const st = game.doors && game.doors[id];
+        if (!st) { finish(false); return; }
+        if (st.open && !st.anim) { finish(true); return; }
+        if (!st.busy && !st.anim) {
+          try { game.openDoor(id); } catch (err) { /* noop */ }
+        }
+        if (Date.now() > deadline) { finish(!!st.open); return; }
+        setTimeout(tick, 90);
+      };
+      tick();
     });
   }
 
@@ -875,6 +880,10 @@
         els.interactLabel.textContent = '书桌 · 专注模式';
         els.interactPrompt.hidden = true;
         window.Cinema.openFocus();
+        return;
+      }
+      if (window.PropActivities && window.PropActivities.handle(target.prop.id)) {
+        els.interactPrompt.hidden = true;
         return;
       }
       toast(target.prop.inspect);
@@ -1331,6 +1340,14 @@
     game.setNpcHint(true);
     if (els.locKicker) els.locKicker.textContent = 'SHARED APARTMENT · 卧室';
     loadActiveSave();
+
+    if (window.PropActivities) {
+      window.PropActivities.init({
+        game: game,
+        toast: toast,
+        collectWords: collectWords
+      });
+    }
 
     buildChapterInitial();
     refreshCoach();

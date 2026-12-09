@@ -2,6 +2,14 @@
 (function () {
   const W = window.DORM_WORLD;
 
+  function furnitureFor(id) {
+    const list = W.FURNITURE || [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
   function easeInOut(t) {
     return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   }
@@ -366,7 +374,52 @@
 
       this.updateCamera(dt);
       if (this.mode === 'explore' && !this.paused) this.updateNearTarget();
+      if (this.mode === 'explore' && !this.paused) this.autoOpenDoors(dt);
       this.updateRoom();
+    }
+
+    /* ---------- 自动门：仅自动寻路经过时自动开门；手动走路仍需按 E ---------- */
+    autoOpenDoors(dt) {
+      const autoPath = !!(this.path && this.path.length);
+      for (let i = 0; i < W.DOORS.length; i++) {
+        const door = W.DOORS[i];
+        const st = this.doors[door.id];
+        if (!st || door.kind === 'roommate') continue;   // 室友的门必须敲门，不自动开
+
+        if (st.manualCloseT > 0) st.manualCloseT -= dt;
+        const d = Math.hypot(this.player.x - door.center.x, this.player.y - door.center.y);
+
+        // 已经自动打开的门：继续转开门角度，走远后自动关上
+        if (st.open && st.autoOpen) {
+          st.autoAngle = Math.min(95, (st.autoAngle || 0) + dt * 320);
+          st.angle = st.autoAngle;
+          if (d > 210) {
+            st.autoCloseT = (st.autoCloseT || 0) + dt;
+            if (st.autoCloseT > 0.5) {
+              st.open = false;
+              st.angle = 0;
+              st.autoOpen = false;
+              st.autoCloseT = 0;
+            }
+          } else {
+            st.autoCloseT = 0;
+          }
+          continue;
+        }
+
+        // 只有自动寻路才自动开门；手动 WASD/摇杆走到门前需要按 E
+        if (!autoPath) continue;
+        // 点击门时由到达后的交互开门，避免开完又被交互关掉
+        if (this.pendingTarget && this.pendingTarget.type === 'door') continue;
+        if (st.busy || st.anim) continue;
+
+        if (!st.open && d <= 100) {
+          st.open = true;            // 立即放行，不打断当前寻路
+          st.autoOpen = true;
+          st.autoAngle = st.angle || 0;
+          st.autoCloseT = 0;
+        }
+      }
     }
 
     /* ---------- 门：多扇门独立开关 / 敲门 ---------- */
@@ -464,6 +517,9 @@
       st.open = false;
       st.busy = false;
       st.anim = null;
+      st.autoOpen = false;
+      st.autoCloseT = 0;
+      st.manualCloseT = 2.5;   // 手动关门后短暂冷却，避免自动门立即重开
     }
 
     closeAllDoors() {
@@ -532,9 +588,11 @@
 
     delayInteract(target) {
       setTimeout(() => {
-        if (this.mode === 'explore' && !this.paused) {
-          if (this.handlers.onInteract) this.handlers.onInteract(target);
-        }
+        if (this.mode !== 'explore' || this.paused) return;
+        // 必须仍在物件跟前才触发，避免走开后误弹
+        const d = this.targetDistance(target);
+        if (d > this.targetReach(target) + 12) return;
+        if (this.handlers.onInteract) this.handlers.onInteract(target);
       }, 110);
     }
 
@@ -578,10 +636,26 @@
           x: p.x,
           y: p.y,
           radius: p.r,
+          rect: furnitureFor(p.id),
           prop: p
         });
       });
       return list;
+    }
+
+    targetDistance(t) {
+      if (t && t.type === 'prop' && t.rect) {
+        const f = t.rect;
+        const dx = Math.max(f.x - this.player.x, 0, this.player.x - (f.x + f.w));
+        const dy = Math.max(f.y - this.player.y, 0, this.player.y - (f.y + f.h));
+        return Math.hypot(dx, dy);
+      }
+      return Math.hypot(this.player.x - t.x, this.player.y - t.y);
+    }
+
+    targetReach(t) {
+      if (t && t.type === 'prop') return t.rect ? 54 : t.radius;
+      return t.radius;
     }
 
     updateNearTarget() {
@@ -590,9 +664,10 @@
       let bestScore = Infinity;
       for (let i = 0; i < list.length; i++) {
         const t = list[i];
-        const d = Math.hypot(this.player.x - t.x, this.player.y - t.y);
-        if (d <= t.radius && d / t.radius < bestScore) {
-          bestScore = d / t.radius;
+        const d = this.targetDistance(t);
+        const reach = this.targetReach(t);
+        if (d <= reach && d / reach < bestScore) {
+          bestScore = d / reach;
           best = t;
         }
       }
@@ -633,7 +708,12 @@
       }
       for (let i = 0; i < W.PROPS.length; i++) {
         const p = W.PROPS[i];
-        if (Math.hypot(wx - p.x, wy - p.y) < Math.max(52, p.r * 0.75)) {
+        const f = furnitureFor(p.id);
+        if (f) {
+          if (wx >= f.x - 8 && wx <= f.x + f.w + 8 && wy >= f.y - 8 && wy <= f.y + f.h + 8) {
+            return this.getTargetById(p.id);
+          }
+        } else if (Math.hypot(wx - p.x, wy - p.y) < Math.max(52, p.r * 0.75)) {
           return this.getTargetById(p.id);
         }
       }
@@ -672,6 +752,29 @@
         if (best) return { x: best.x, y: best.y };
         ax = target.x;
         ay = target.y + 70;
+      } else if (target.prop && target.rect) {
+        const f = target.rect;
+        const margin = 34;
+        const cx = Math.max(f.x + 36, Math.min(this.player.x, f.x + f.w - 36));
+        const cy = Math.max(f.y + 36, Math.min(this.player.y, f.y + f.h - 36));
+        const candidates = [
+          { x: cx, y: f.y + f.h + margin },
+          { x: cx, y: f.y - margin },
+          { x: f.x - margin, y: cy },
+          { x: f.x + f.w + margin, y: cy }
+        ];
+        let best = null;
+        let bestD = Infinity;
+        for (let i = 0; i < candidates.length; i++) {
+          const c = candidates[i];
+          if (!this.canStand(c.x, c.y)) continue;
+          const d = Math.hypot(this.player.x - c.x, this.player.y - c.y);
+          if (d < bestD) {
+            bestD = d;
+            best = c;
+          }
+        }
+        if (best) return best;
       } else {
         const prop = target.prop;
         const dx = this.player.x - target.x;
@@ -698,8 +801,8 @@
     handleClick(wx, wy) {
       const target = this.hitTest(wx, wy);
       if (target) {
-        const dist = Math.hypot(this.player.x - target.x, this.player.y - target.y);
-        if (dist <= target.radius) {
+        const dist = this.targetDistance(target);
+        if (dist <= this.targetReach(target)) {
           if (this.handlers.onInteract) this.handlers.onInteract(target);
           return;
         }

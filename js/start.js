@@ -12,13 +12,15 @@
   const stepWelcome = document.getElementById('stepWelcome');
   const stepGender = document.getElementById('stepGender');
 
-  const enterBtn = document.getElementById('enterBtn');
+
   const backBtn = document.getElementById('backBtn');
   const startGameBtn = document.getElementById('startGameBtn');
   const genderCards = Array.prototype.slice.call(document.querySelectorAll('.gender-card'));
   const slotCards = Array.prototype.slice.call(document.querySelectorAll('.slot-card'));
-  const slotOptions = Array.prototype.slice.call(document.querySelectorAll('.slot-option'));
   const deleteBtns = Array.prototype.slice.call(document.querySelectorAll('.slot-del'));
+  const slotActions = document.getElementById('slotActions');
+  const continueBtn = document.getElementById('continueBtn');
+  const newGameBtn = document.getElementById('newGameBtn');
 
   const backendNote = document.getElementById('backendNote');
   const saveStatus = document.getElementById('saveStatus');
@@ -63,8 +65,9 @@
   }
 
   function slotMetaText(record) {
-    if (!record) return '空存档位';
-    return genderLabel(record.gender) + ' · ' + formatTime(record.savedAt) + ' · ' + progressText(record);
+    if (!record) return '【空存档】';
+    const words = Store.wordCount(record);
+    return '【' + genderLabel(record.gender) + '，宿舍，已学习 ' + words + ' 个单词】';
   }
 
   function countFound() {
@@ -97,9 +100,13 @@
 
   function selectSlot(slot) {
     ui.selectedSlot = slot;
-    slotOptions.forEach(function (option) {
-      option.classList.toggle('selected', Number(option.getAttribute('data-slot')) === slot);
+    slotCards.forEach(function (card) {
+      card.classList.toggle('selected', Number(card.getAttribute('data-slot')) === slot);
     });
+    if (slotActions) {
+      slotActions.hidden = false;
+      if (continueBtn) continueBtn.hidden = !ui.slots[slot];
+    }
   }
 
   /* ---------- 渲染 ---------- */
@@ -113,12 +120,12 @@
 
       const record = ui.slots[slot];
       card.setAttribute('data-state', ui.loading ? 'loading' : (record ? 'found' : 'empty'));
-      card.disabled = !record || ui.loading;
+      card.disabled = ui.loading;
       card.classList.toggle('is-active', slot === ui.activeSlot && !!record);
+      card.classList.toggle('selected', !ui.loading && slot === ui.selectedSlot);
       if (meta) {
         if (ui.loading) meta.textContent = '读取中…';
-        else if (record) meta.textContent = slotMetaText(record);
-        else meta.textContent = '空存档位 · 点“开始游戏”新建';
+        else meta.textContent = record ? slotMetaText(record) : '【空存档】';
       }
       if (badge) {
         if (ui.loading) badge.textContent = '读取中';
@@ -132,19 +139,8 @@
     setStatus(found ? 'saved' : '', ui.loading ? '读取中' : (found ? '发现 ' + found + ' 个存档' : '等待进入'));
   }
 
-  function renderSlotOptions() {
-    for (let slot = 1; slot <= MAX_SLOTS; slot++) {
-      const option = document.querySelector('.slot-option[data-slot="' + slot + '"]');
-      const meta = document.getElementById('slotOptionMeta' + slot);
-      const record = ui.slots[slot];
-      if (option) option.classList.toggle('has-save', !!record);
-      if (meta) meta.textContent = record ? slotMetaText(record) : '空 · 将新建';
-    }
-  }
-
   function renderSave() {
     renderSlotCards();
-    renderSlotOptions();
   }
 
   /* ---------- 读取 / 写入 ---------- */
@@ -211,13 +207,6 @@
   function showGenderStep() {
     showStep('gender');
 
-    // 默认选中第一个空存档位；两个都满时默认存档位 1
-    let target = 1;
-    for (let slot = 1; slot <= MAX_SLOTS; slot++) {
-      if (!ui.slots[slot]) { target = slot; break; }
-    }
-    selectSlot(target);
-    renderSlotOptions();
 
     if (!ui.selectedGender) {
       const latest = ui.slots[1] && ui.slots[2]
@@ -252,17 +241,32 @@
   }
 
   function bindEvents() {
-    enterBtn.addEventListener('click', showGenderStep);
-
-    // 点击有存档的槽位卡片 → 继续该存档（并切换为当前存档）
+    // 选择存档位：选中后显示「继续游戏 / 开启新游戏」
     slotCards.forEach(function (card) {
       card.addEventListener('click', function () {
         if (ui.loading) return;
-        const slot = Number(card.getAttribute('data-slot'));
-        const record = ui.slots[slot];
-        if (record) begin(record, slot);
+        selectSlot(Number(card.getAttribute('data-slot')));
       });
     });
+
+    if (continueBtn) {
+      continueBtn.addEventListener('click', function () {
+        const record = ui.slots[ui.selectedSlot];
+        if (record) begin(record, ui.selectedSlot);
+      });
+    }
+
+    if (newGameBtn) {
+      newGameBtn.addEventListener('click', function () {
+        const slot = ui.selectedSlot;
+        const existing = ui.slots[slot];
+        if (existing) {
+          const ok = window.confirm('存档位 ' + slot + ' 已有存档（' + slotMetaText(existing) + '），开启新游戏会覆盖它，继续吗？');
+          if (!ok) return;
+        }
+        showGenderStep();
+      });
+    }
 
     deleteBtns.forEach(function (btn) {
       btn.addEventListener('click', function (event) {
@@ -276,12 +280,6 @@
       renderSave();
     });
 
-    slotOptions.forEach(function (option) {
-      option.addEventListener('click', function () {
-        selectSlot(Number(option.getAttribute('data-slot')));
-      });
-    });
-
     genderCards.forEach(function (card) {
       card.addEventListener('click', function () {
         selectGender(card.getAttribute('data-gender'));
@@ -291,12 +289,6 @@
     startGameBtn.addEventListener('click', function () {
       if (!ui.selectedGender) return;
       const slot = ui.selectedSlot;
-      const existing = ui.slots[slot];
-      if (existing) {
-        const ok = window.confirm('存档位 ' + slot + ' 已有存档（' + slotMetaText(existing) + '），新建会覆盖它，继续吗？');
-        if (!ok) return;
-      }
-
       const fresh = Store.emptyRecord(ui.selectedGender);
       fresh.action = { x: game.spawn.x, y: game.spawn.y, scene: 'dorm' };
       game.reset();
