@@ -164,8 +164,21 @@
     return Object.keys(record.words).length;
   }
 
+  function isStaticHost() {
+    const host = String(location.hostname || '').toLowerCase();
+    if (!host) return false;
+    return /(^|\.)github\.io$/.test(host)
+      || /(^|\.)githubpages\.io$/.test(host)
+      || /(^|\.)pages\.dev$/.test(host)
+      || /(^|\.)netlify\.app$/.test(host)
+      || /(^|\.)vercel\.app$/.test(host)
+      || /(^|\.)gitlab\.io$/.test(host)
+      || /(^|\.)gitee\.io$/.test(host)
+      || /(^|\.)surge\.sh$/.test(host);
+  }
+
   function remoteAvailable() {
-    return location.protocol !== 'file:';
+    return location.protocol !== 'file:' && !isStaticHost();
   }
 
   async function fetchRemote(slot) {

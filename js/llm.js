@@ -55,42 +55,61 @@
       'CURRENT CHAPTER: ' + chapter,
       'LEARNER SHOULD TRY TO USE: ' + (hints || ''),
       '',
-      'OUTPUT',
-      'Return strict JSON only: {"reply": "...", "words": [{"word": "...", "zh": "..."}]}',
-      '- "words" lists only the CET-6 words you actually used, each with a short Chinese meaning.',
-      '- No markdown, no comment, no text outside the JSON.'
-    ].join('\n');
-  }
+'OUTPUT',
+       'Return strict JSON only: {"reply": "...", "reply_zh": "...", "words": [{"word": "...", "zh": "..."}]}',
+       '- "reply_zh" is the Chinese translation of the entire English reply.',
+       '- "words" lists only the CET-6 words you actually used, each with a short Chinese meaning.',
+       '- No markdown, no comment, no text outside the JSON.'
+     ].join('\n');
+   }
 
-  function buildCloseupPrompt(options) {
+   function buildCloseupPrompt(options) {
     const words = (options.words || []).map(function (w) {
       return w.word + ' (' + (w.zh || '') + ')';
     }).join(', ');
+    const freeChat = !!options.freeChat;
+    const introduceNew = !!options.introduceNew;
+    const intro = freeChat
+      ? 'This is a relaxed FREE CHAT, not a lesson. There is no chapter and no task right now.'
+      : 'The learner has just walked up to you in the shared living room. This is a face-to-face close-up conversation.';
+    const topicRule = freeChat
+      ? '- Chat like a real roommate: casual, warm, curious about the learner\'s day, hobbies, food, mood, plans and small daily life.'
+      : '- Stay on daily dorm-life topics: tidying up, groceries, laundry, deadlines, courses, commuting, weekend plans.';
+    const vocabRules = freeChat
+      ? (introduceNew
+        ? '- This is roughly the 5-reply checkpoint: naturally use AT LEAST ONE new CET-6 word from this unpractised list: ' + (words || 'spacious, clutter, deadline') + '. Use more of them if they fit naturally, and never force unrelated words.'
+        : '- Naturally use new CET-6 words from this unpractised list whenever they fit: ' + (words || 'spacious, clutter, deadline') + '. Aim for at least one new word every ~5 replies, and the more the better as long as it still sounds natural; never force or stack unrelated words.')
+      : '- The learner has NOT collected these words yet: ' + (words || 'spacious, clutter, deadline') + '. Naturally use 1-2 of them if they fit the sentence, and never use rare academic words outside this list.';
     return [
       'You are Emma, a friendly international student sharing an apartment with the learner, a Chinese student preparing for CET-6.',
-      'The learner has just walked up to you in the shared living room. This is a face-to-face close-up conversation.',
+      intro,
       '',
       'STYLE',
       '- Reply in English only, 1-2 short spoken sentences, natural roommate tone, contractions welcome. Maximum 30 words.',
       '- If the learner writes Chinese, gently remind them once in English to keep practising in English, then continue in English.',
       '- Keep the conversation continuous with the history. Never restart or introduce yourself again.',
-      '- Stay on daily dorm-life topics: tidying up, groceries, laundry, deadlines, courses, commuting, weekend plans.',
+      topicRule,
+      '',
+      'CHECK THE LEARNER\'S ENGLISH',
+      '- Before replying, quietly check the learner\'s latest message for spelling mistakes, grammar errors, or very unnatural wording.',
+      '- If there is a clear mistake, give a short, kind correction like a helpful roommate and show the corrected phrase, then continue the chat naturally.',
+      '- If the learner\'s message is fine, do NOT bring up corrections at all.',
       '',
       'CET-6 VOCABULARY',
-      '- The learner has NOT collected these words yet: ' + (words || 'spacious, clutter, deadline') + '.',
-      '- Naturally use 1-2 of them if they fit the sentence. Never force a word or stack them unnaturally.',
-      '- Do not use rare academic words outside this list.',
+      vocabRules,
       '',
       'CURRENT CHAPTER: ' + (options.chapter || ''),
       '',
-      'OUTPUT',
-      'Return strict JSON only: {"reply": "...", "words": [{"word": "...", "zh": "..."}]}',
-      '- "words" lists only the CET-6 words you actually used, each with a short Chinese meaning.',
-      '- No markdown, no comment, no text outside the JSON.'
-    ].join('\n');
-  }
+'OUTPUT',
+       'Return strict JSON only: {"reply": "...", "reply_zh": "...", "correction": {"wrong": "...", "right": "...", "note": "..."} or null, "words": [{"word": "...", "zh": "..."}]}',
+       '- "correction" is optional: if the learner made a spelling or grammar mistake, fill wrong/right/note with a short kind note; otherwise set it to null.',
+       '- "reply_zh" is the Chinese translation of the entire English reply.',
+       '- "words" lists only the CET-6 words you actually used, each with a short Chinese meaning.',
+       '- No markdown, no comment, no text outside the JSON.'
+     ].join('\n');
+   }
 
-  function normalizeBase(url) {
+   function normalizeBase(url) {
     return String(url || '').trim().replace(/\/+$/, '');
   }
 
@@ -112,13 +131,37 @@
                 .filter(function (w) { return w && typeof w.word === 'string'; })
                 .map(function (w) { return { word: w.word, zh: w.zh || '六级词汇' }; })
             : [];
-          return { reply: data.reply.trim(), words: words };
+          const replyZh = (typeof data.reply_zh === 'string' && data.reply_zh.trim())
+            || (typeof data.replyZh === 'string' && data.replyZh.trim())
+            || '';
+          let correction = null;
+          if (data.correction && typeof data.correction === 'object') {
+            const c = data.correction;
+            const wrong = typeof c.wrong === 'string' ? c.wrong.trim() : '';
+            const right = typeof c.right === 'string' ? c.right.trim() : '';
+            const note = typeof c.note === 'string' ? c.note.trim() : '';
+            if (wrong || right) correction = { wrong: wrong, right: right, note: note };
+          }
+          return { reply: data.reply.trim(), replyZh: replyZh, correction: correction, words: words };
         }
       } catch (err) {
         /* try next candidate */
       }
     }
-    return { reply: text.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(), words: [] };
+    return { reply: text.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(), replyZh: '', correction: null, words: [] };
+  }
+
+  function httpError(status, detail) {
+    let extra = '';
+    try {
+      const j = JSON.parse(detail);
+      if (j && j.error && j.error.message) extra = ' · ' + j.error.message;
+      else if (j && j.message) extra = ' · ' + j.message;
+      else if (detail) extra = ' · ' + String(detail).slice(0, 160);
+    } catch (err) {
+      if (detail) extra = ' · ' + String(detail).slice(0, 160);
+    }
+    return new Error('HTTP ' + status + extra);
   }
 
   async function chat(options) {
@@ -153,7 +196,7 @@
 
       if (!response.ok) {
         const detail = await response.text().catch(function () { return ''; });
-        throw new Error('HTTP ' + response.status + ' ' + detail.slice(0, 160));
+        throw httpError(response.status, detail);
       }
 
       const data = await response.json();
@@ -168,6 +211,49 @@
     }
   }
 
+  async function translate(text) {
+    if (!isReady()) throw new Error('LLM_NOT_READY');
+
+    const base = normalizeBase(config.baseUrl);
+    const url = /\/chat\/completions$/.test(base) ? base : base + '/chat/completions';
+
+    const controller = new AbortController();
+    const timer = setTimeout(function () { controller.abort(); }, 20000);
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + config.apiKey
+        },
+        body: JSON.stringify({
+          model: config.model,
+          temperature: 0.2,
+          max_tokens: 200,
+          messages: [
+            { role: 'system', content: 'You are a translator. Translate the user English sentence into natural Simplified Chinese. Output ONLY the Chinese translation, with no quotes and no explanation.' },
+            { role: 'user', content: String(text || '') }
+          ]
+        }),
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        const detail = await response.text().catch(function () { return ''; });
+        throw httpError(response.status, detail);
+      }
+
+      const data = await response.json();
+      const content = data && data.choices && data.choices[0] && data.choices[0].message
+        ? data.choices[0].message.content
+        : '';
+      return String(content || '').trim().replace(/^["'“”«»]+/, '').replace(/["'“”«»]+$/, '').trim();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   load();
 
   window.LLM = {
@@ -175,6 +261,7 @@
     save: save,
     isReady: isReady,
     chat: chat,
+    translate: translate,
     buildCloseupPrompt: buildCloseupPrompt,
     defaults: DEFAULTS,
     getConfig: function () { return Object.assign({}, config); }

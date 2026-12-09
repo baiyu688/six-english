@@ -9,36 +9,41 @@
       title: '初次见面',
       goal: '回一句英文，和 Emma 打个招呼',
       enter: [
-        "Hey, you must be the new roommate! I'm Emma — I live right next door in 302.",
-        "Sorry about the chaos in here. The boxes are everywhere and the clutter is honestly overwhelming."
+        { en: "Hey, you must be the new roommate! I'm Emma — I live right next door in 302.", zh: "嘿，你一定是新来的室友吧！我是 Emma——我就住在隔壁 302。" },
+        { en: "Sorry about the chaos in here. The boxes are everywhere and the clutter is honestly overwhelming.", zh: "抱歉这里这么乱。箱子到处都是，杂物说实话有点让人招架不住。" }
       ],
       replies: [
         {
           k: ['help', 'hand', 'carry'],
-          t: "That's really generous of you. If we eliminate the empty boxes first, the room will feel much more spacious."
+          t: "That's really generous of you. If we eliminate the empty boxes first, the room will feel much more spacious.",
+          zh: "你真是太慷慨了。如果我们先把空箱子清理掉，房间会宽敞很多。"
         },
         {
           k: ['tidy', 'clean', 'mess', 'clutter'],
-          t: "Exactly my thought. A quick routine will make the chore far less of a burden."
+          t: "Exactly my thought. A quick routine will make the chore far less of a burden.",
+          zh: "正是我的想法。养成一个简单的惯例，家务活就不会那么像负担了。"
         },
         {
           k: ['room', 'nice', 'cozy', 'good'],
-          t: "Right? The furniture is adequate, but a warmer lamp would make it feel more cozy and decent."
+          t: "The furniture is adequate, but a warmer lamp would make it feel more cozy and decent.",
+          zh: "家具是够用了，但一盏暖一点的灯会让它更温馨体面。"
         },
         {
           k: ['hi', 'hello', 'hey'],
-          t: "Hi! Good to finally meet you. I was worried the new roommate would be reluctant to share the kitchen."
+          t: "Hi! Good to finally meet you. I was worried the new roommate would be reluctant to share the kitchen.",
+          zh: "嗨！终于见到你了。我之前还担心新室友会不愿意共用厨房呢。"
         },
         {
           k: ['food', 'eat', 'dinner', 'lunch', 'hungry', 'cook'],
-          t: "Food sounds good. The fridge only has a temporary supply, so we'll need a grocery list soon."
+          t: "Food sounds good. The fridge only has a temporary supply, so we'll need a grocery run soon.",
+          zh: "吃的听起来不错。冰箱里只有临时的一点存货，所以我们很快得去采购一趟。"
         }
       ],
       fallback: [
-        "I'm glad we hit it off. Some roommates keep to themselves, but I'd rather maintain a friendly routine.",
-        "Let me know if anything feels inconvenient for you — I can adjust my schedule easily."
+        { en: "I'm glad we hit it off. Some roommates keep to themselves, but I'd rather maintain a friendly routine.", zh: "很高兴我们一见如故。有些室友各过各的，但我更愿意保持一种友好的相处惯例。" },
+        { en: "Let me know if anything feels inconvenient for you — I can adjust my schedule easily.", zh: "如果有什么让你不方便的，尽管告诉我——我可以轻松调整我的时间安排。" }
       ],
-      nudge: "Anyway, should we start with the clutter? I can't concentrate in this chaos.",
+      nudge: { en: "Anyway, let's start with the clutter. I can't concentrate in this chaos.", zh: "话说回来，我们从这堆杂物开始吧。这种混乱里我没法专心。" },
       hints: ['spacious', 'clutter'],
       advance: ['tidy', 'clean', 'box', 'help', 'start', 'room'],
       suggestions: [
@@ -53,32 +58,36 @@
       title: '收拾房间',
       goal: '分工收拾房间，试着用上 eliminate',
       enter: [
-        "Let's start with the wardrobe — I'll eliminate the old clutter, you take the floor.",
-        "If we divide the chores, this won't be such a burden. A simple routine keeps the room tidy."
+        { en: "Let's start with the wardrobe — I'll eliminate the old clutter, you take the floor.", zh: "我们从衣柜开始吧——我来清理旧的杂物，你负责地板。" },
+        { en: "If we divide the chores, this won't be such a burden. A simple routine keeps the room tidy.", zh: "如果我们把家务分工，这就不算什么负担了。一个简单的惯例就能让房间保持整洁。" }
       ],
       replies: [
         {
           k: ['sure', 'ok', 'yes', 'good', 'fine'],
-          t: "Great. I'll utilize the vacuum first, then we can rearrange the desk area."
+          t: "Great. I'll utilize the vacuum first, then we can rearrange the desk area.",
+          zh: "太好了。我先用吸尘器，然后我们可以重新整理书桌区域。"
         },
         {
           k: ['tired', 'exhausted', 'sleep'],
-          t: "Same. Cleaning can cause real fatigue, but a spacious room is worth it."
+          t: "Same. Cleaning can cause real fatigue, but a spacious room is worth it.",
+          zh: "一样。打扫确实会让人疲惫，但一个宽敞的房间值得。"
         },
         {
           k: ['desk', 'floor', 'bed'],
-          t: "The desk is a priority — too much clutter there and I can't concentrate on my assignment."
+          t: "The desk is a priority — too much clutter there and I can't concentrate on my assignment.",
+          zh: "书桌得优先处理——那里杂物太多，我没法专心做作业。"
         },
         {
           k: ['music', 'listen', 'song'],
-          t: "Music helps me sustain the routine. We just need to keep the volume at a reasonable level."
+          t: "Music helps me sustain the routine. We just need to keep the volume at a reasonable level.",
+          zh: "音乐能帮我坚持这个惯例。我们只要把音量保持在合理的水平就行。"
         }
       ],
       fallback: [
-        "You're much more efficient than me. I usually postpone cleaning until the room is a chaos.",
-        "Let's distribute the boxes by the door. That way we can remove them all in one trip."
+        { en: "You're much more efficient than me. I usually postpone cleaning until the room is a chaos.", zh: "你比我高效多了。我通常会把打扫一直拖到房间一团乱。" },
+        { en: "Let's distribute the boxes by the door. That way we can remove them all in one trip.", zh: "我们把箱子分到门边吧。这样一趟就能把它们全搬走。" }
       ],
-      nudge: "By the way, the fridge is almost empty. Should we purchase some ingredients after this?",
+      nudge: { en: "By the way, the fridge is almost empty. We should purchase some ingredients after this.", zh: "对了，冰箱几乎空了。这之后我们该买点食材。" },
       hints: ['eliminate', 'burden'],
       advance: ['food', 'eat', 'fridge', 'grocery', 'hungry', 'supermarket', 'cook', 'shopping'],
       suggestions: [
@@ -93,32 +102,36 @@
       title: '采购食材',
       goal: '一起列采购清单，试着用上 nutritious',
       enter: [
-        "The fridge only has a temporary supply of milk and eggs. We need a proper grocery list.",
-        "Let's pick ingredients for something nutritious — instant noodles are convenient, but they lack nutrition."
+        { en: "The fridge only has a temporary supply of milk and eggs. We need a proper grocery list.", zh: "冰箱里只有临时的一点牛奶和鸡蛋。我们需要一份像样的采购清单。" },
+        { en: "Let's pick ingredients for something nutritious — instant noodles are convenient, but they lack nutrition.", zh: "我们挑点有营养的食材吧——方便面是方便，但没什么营养。" }
       ],
       replies: [
         {
           k: ['list', 'plan', 'write'],
-          t: "Good idea. Let's compile a list and set a budget — food prices here are not always reasonable."
+          t: "Good idea. Let's compile a list and set a budget — food prices here are not always reasonable.",
+          zh: "好主意。我们列个清单、定个预算吧——这里的食品价格并不总是合理。"
         },
         {
           k: ['cheap', 'price', 'money', 'cost'],
-          t: "The supermarket on the corner is affordable. We can also purchase vegetables in a large quantity."
+          t: "The supermarket on the corner is affordable. We can also purchase vegetables in a large quantity.",
+          zh: "街角的超市很实惠。我们也可以大量购买蔬菜。"
         },
         {
           k: ['cook', 'dinner', 'pasta', 'rice'],
-          t: "I can cook a simple pasta — not fancy, but nutritious and adequate after a long day."
+          t: "I can cook a simple pasta — not fancy, but nutritious and adequate after a long day.",
+          zh: "我会做一份简单的意面——不花哨，但很有营养，忙完漫长的一天吃正合适。"
         },
         {
           k: ['fridge', 'empty', 'milk', 'egg'],
-          t: "Exactly. We should purchase enough for the week, but not so much that it deteriorates in the fridge."
+          t: "Exactly. We should purchase enough for the week, but not so much that it deteriorates in the fridge.",
+          zh: "正是。我们应该买够一周的量，但别多到在冰箱里坏掉。"
         }
       ],
       fallback: [
-        "Shopping together would be efficient. I'll verify the opening hours before we go.",
-        "I'm trying to maintain a balanced diet this semester. My budget is limited, though."
+        { en: "Shopping together would be efficient. I'll verify the opening hours before we go.", zh: "一起去买东西会很高效。出发前我会确认一下营业时间。" },
+        { en: "I'm trying to maintain a balanced diet this semester. My budget is limited, though.", zh: "这学期我在努力保持均衡饮食。不过我的预算有限。" }
       ],
-      nudge: "Anyway, the deadline for my assignment is Friday. Can we shop before that?",
+      nudge: { en: "Anyway, the deadline for my assignment is Friday. We need to shop before that.", zh: "总之，我的作业截止日期是周五。我们得在那之前采购。" },
       hints: ['nutritious', 'budget'],
       advance: ['homework', 'study', 'deadline', 'essay', 'assignment', 'paper', 'due', '作业'],
       suggestions: [
@@ -133,32 +146,36 @@
       title: '赶截止日期',
       goal: '讨论作业进度，试着用上 concentrate',
       enter: [
-        "Speaking of the deadline — my assignment for Professor Lee is due Friday midnight.",
-        "I really need to concentrate. Every little distraction slows me down, and I've barely finished the draft."
+        { en: "Speaking of the deadline — my assignment for Professor Lee is due Friday midnight.", zh: "说到截止日期——我给 Lee 教授做的作业周五午夜就要交了。" },
+        { en: "I really need to concentrate. Every little distraction slows me down, and I've barely finished the draft.", zh: "我真的需要集中注意力。每一点小干扰都会拖慢我，而我的草稿才勉强写完。" }
       ],
       replies: [
         {
           k: ['help', 'explain', 'stuck', 'question'],
-          t: "Could you illustrate that part for me? Your explanation might facilitate my draft."
+          t: "It would help if you illustrated that part for me. Your explanation might facilitate my draft.",
+          zh: "要是你能给我讲解那部分就帮大忙了。你的解释也许能帮我推进草稿。"
         },
         {
           k: ['tired', 'hard', 'difficult', 'stress'],
-          t: "I know. The workload is immense, but if we persist, we'll submit it on time."
+          t: "I know. The workload is immense, but if we persist, we'll submit it on time.",
+          zh: "我知道。工作量很大，但只要我们坚持，就能按时交。"
         },
         {
           k: ['library', 'quiet', 'room'],
-          t: "The library is quiet but always occupied. Maybe we reserve a study room instead."
+          t: "The library is quiet but always occupied. Maybe we should reserve a study room instead.",
+          zh: "图书馆很安静，但总是被占满。也许我们该预约一间自习室。"
         },
         {
           k: ['late', 'postpone', 'tomorrow'],
-          t: "We could postpone dinner, but not the deadline. Let's finish the essential parts first."
+          t: "We could postpone dinner, but not the deadline. Let's finish the essential parts first.",
+          zh: "晚饭可以推迟，但截止日期不行。我们先把关键部分完成吧。"
         }
       ],
       fallback: [
-        "I acknowledge that I've been procrastinating. Tonight I'll eliminate every distraction and just write.",
-        "A short break can facilitate concentration, as long as we don't postpone for too long."
+        { en: "I acknowledge that I've been procrastinating. Tonight I'll eliminate every distraction and just write.", zh: "我承认我一直在拖延。今晚我会排除一切干扰，专心写。" },
+        { en: "A short break can facilitate concentration, as long as we don't postpone for too long.", zh: "短暂的休息能促进专注，只要别推迟太久。" }
       ],
-      nudge: "Once we submit this, we can reserve the washing machine and relax.",
+      nudge: { en: "Once we submit this, we can reserve the washing machine and relax.", zh: "等我们交了这个，就可以预约洗衣机放松一下了。" },
       hints: ['concentrate', 'deadline'],
       advance: ['laundry', 'wash', 'clothes', 'machine', '洗衣机', '洗衣服'],
       suggestions: [
@@ -173,33 +190,37 @@
       title: '预约洗衣',
       goal: '研究洗衣房预约流程，试着用上 procedure',
       enter: [
-        "Perfect timing — I need to reserve the washing machine downstairs.",
-        "The procedure is simple: scan the code, choose a slot, and the appliance starts by itself.",
-        "Just don't leave your laundry in there, or someone will remove it — which is always awkward."
+        { en: "Perfect timing — I need to reserve the washing machine downstairs.", zh: "时机正好——我得预约楼下的洗衣机。" },
+        { en: "The procedure is simple: scan the code, choose a slot, and the appliance starts by itself.", zh: "流程很简单：扫码、选个时段，机器就会自己启动。" },
+        { en: "Just don't leave your laundry in there, or someone will remove it — which is always awkward.", zh: "就是别把你的衣服晾在那里不管，不然会被别人拿走——那总是很尴尬。" }
       ],
       replies: [
         {
           k: ['app', 'how', 'book', 'reserve'],
-          t: "The app is efficient. It shows which machines are occupied and sends a reminder when yours is done."
+          t: "The app is efficient. It shows which machines are occupied and sends a reminder when yours is done.",
+          zh: "这个应用很高效。它会显示哪些机器被占用，你的衣服洗好后还会发提醒。"
         },
         {
           k: ['clothes', 'sweater', 'delicate'],
-          t: "Use the gentle cycle for delicate clothes; the normal one is too intense."
+          t: "Use the gentle cycle for delicate clothes; the normal one is too intense.",
+          zh: "娇贵的衣服用轻柔档；标准档太强了。"
         },
         {
           k: ['cost', 'money', 'price', 'fee'],
-          t: "It's quite affordable — three dollars per load, and the dryer is free. That's a bargain."
+          t: "It's quite affordable — three dollars per load, and the dryer is free. That's a bargain.",
+          zh: "挺实惠的——每洗一次三美元，烘干还免费。真划算。"
         },
         {
           k: ['time', 'wait', 'hour'],
-          t: "The whole procedure takes about an hour. I'll wait in the lounge and revise my notes."
+          t: "The whole procedure takes about an hour. I'll wait in the lounge and revise my notes.",
+          zh: "整个流程大约要一个小时。我会在休息室等着，顺便复习笔记。"
         }
       ],
       fallback: [
-        "I maintain a weekly routine — every Sunday evening, one load of laundry.",
-        "If you're reluctant to use the dryer, a drying rack by the window works fine."
+        { en: "I maintain a weekly routine — every Sunday evening, one load of laundry.", zh: "我保持着每周的惯例——每周日晚上洗一桶衣服。" },
+        { en: "If you're reluctant to use the dryer, a drying rack by the window works fine.", zh: "如果你不想用烘干机，窗边的晾衣架也完全行得通。" }
       ],
-      nudge: "Speaking of classes, how is your seminar this semester?",
+      nudge: { en: "Speaking of classes, I'm curious about your seminar this semester.", zh: "说到课程，我挺好奇你这学期的研讨课。" },
       hints: ['reserve', 'procedure'],
       advance: ['course', 'class', 'seminar', 'professor', 'lecture', 'presentation', '课'],
       suggestions: [
@@ -214,32 +235,36 @@
       title: '聊聊课程',
       goal: '聊聊这学期的课，试着用上 evaluate',
       enter: [
-        "How's your seminar going? Mine requires a group presentation next week.",
-        "The professor is strict, but her feedback is precise — she actually evaluates us by clear criteria."
+        { en: "My seminar this semester requires a group presentation next week.", zh: "我这学期的研讨课下周要做小组展示。" },
+        { en: "The professor is strict, but her feedback is precise — she actually evaluates us by clear criteria.", zh: "教授很严格，但她的反馈很精准——她确实按照明确的标准来评估我们。" }
       ],
       replies: [
         {
           k: ['group', 'team', 'partner'],
-          t: "Our group is diverse, which is great. We divide the work and supervise each other's parts."
+          t: "Our group is diverse, which is great. We divide the work and supervise each other's parts.",
+          zh: "我们小组很多元，这很好。我们分工合作，并互相监督各自的部分。"
         },
         {
           k: ['nervous', 'afraid', 'presentation', 'speak'],
-          t: "Don't be embarrassed if you forget a word. Take a breath and emphasize your main point."
+          t: "Don't be embarrassed if you forget a word. Take a breath and emphasize your main point.",
+          zh: "如果忘词了也别尴尬。深呼吸，强调你的要点。"
         },
         {
           k: ['professor', 'teacher', 'strict'],
-          t: "She's demanding, but she guarantees feedback within a week. That's pretty reasonable."
+          t: "She's demanding, but she guarantees feedback within a week. That's pretty reasonable.",
+          zh: "她要求很高，但保证一周内给反馈。这挺合理的。"
         },
         {
           k: ['topic', 'choose', 'idea'],
-          t: "Pick a specific topic and justify your choice. A vague idea won't satisfy the criteria."
+          t: "Pick a specific topic and justify your choice. A vague idea won't satisfy the criteria.",
+          zh: "选一个具体的题目并说明你的理由。模糊的想法满足不了标准。"
         }
       ],
       fallback: [
-        "I participate more when the class is small. A seminar feels less intimidating than a lecture.",
-        "Our assessment is mostly coursework, which relieves some of the pressure."
+        { en: "I participate more when the class is small. A seminar feels less intimidating than a lecture.", zh: "小班课上我参与得更多。研讨课不像讲座那样让人紧张。" },
+        { en: "Our assessment is mostly coursework, which relieves some of the pressure.", zh: "我们的评估主要是平时课程作业，这缓解了一些压力。" }
       ],
-      nudge: "Anyway, do you have plans for the weekend? A few of us might take a short excursion.",
+      nudge: { en: "Anyway, a few of us might take a short excursion this weekend.", zh: "总之，我们几个人可能在这周末去短途出游。" },
       hints: ['evaluate', 'precise'],
       advance: ['weekend', 'trip', 'travel', 'plan', 'go out', 'hike', '出去'],
       suggestions: [
@@ -254,32 +279,36 @@
       title: '周末出行',
       goal: '一起计划周末小旅行，试着用上 excursion',
       enter: [
-        "A few of us are planning a short excursion this weekend — nothing extravagant, just a nearby town.",
-        "The commute to the station takes an hour, so we'd need to reserve tickets tonight."
+        { en: "A few of us are planning a short excursion this weekend — nothing extravagant, just a nearby town.", zh: "我们几个人打算这周末去短途出游——不铺张，就去附近的小镇。" },
+        { en: "The commute to the station takes an hour, so we'd need to reserve tickets tonight.", zh: "到车站的通勤要一个小时，所以我们今晚得订票。" }
       ],
       replies: [
         {
           k: ['budget', 'cheap', 'money', 'cost'],
-          t: "Total expense should be reasonable — around forty dollars, including the train and lunch."
+          t: "Total expense should be reasonable — around forty dollars, including the train and lunch.",
+          zh: "总花费应该合理——大约四十美元，包括火车和午餐。"
         },
         {
           k: ['bike', 'rent', 'walk'],
-          t: "We could rent bikes there. The old town is unique, and the riverside scenery is lovely."
+          t: "We could rent bikes there. The old town is unique, and the riverside scenery is lovely.",
+          zh: "我们可以在那儿租自行车。老城区很独特，河边的风景很美。"
         },
         {
           k: ['weather', 'rain', 'sun'],
-          t: "The forecast says it'll be humid but sunny. Bring a light jacket just in case."
+          t: "The forecast says it'll be humid but sunny. Bring a light jacket just in case.",
+          zh: "天气预报说会潮湿但晴朗。带件薄外套以防万一。"
         },
         {
           k: ['sure', 'yes', 'join', 'go'],
-          t: "Great! Then I'll reserve four seats. It's a small commitment, just a day trip."
+          t: "Great! Then I'll reserve four seats. It's a small commitment, just a day trip.",
+          zh: "太好了！那我订四个座位。这不算什么，就是一日游。"
         }
       ],
       fallback: [
-        "I need a break from the routine. Some fresh air restores my energy.",
-        "Let's keep the plan flexible. If it rains, we can switch to a museum instead."
+        { en: "I need a break from the routine. Some fresh air restores my energy.", zh: "我需要从日常中休息一下。新鲜空气能恢复我的精力。" },
+        { en: "Let's keep the plan flexible. If it rains, we can switch to a museum instead.", zh: "我们把计划保持灵活吧。如果下雨，我们可以改去博物馆。" }
       ],
-      nudge: "Oh, before I forget — could I borrow your phone charger for a bit?",
+      nudge: { en: "Oh, before I forget — I'd like to borrow your phone charger for a bit.", zh: "哦，差点忘了——我想借你的手机充电器用一下。" },
       hints: ['excursion', 'commute'],
       advance: ['borrow', 'charger', 'lend', '借'],
       suggestions: [
@@ -294,32 +323,36 @@
       title: '借点东西',
       goal: '回应借充电器的请求，试着用上 temporarily',
       enter: [
-        "Could I borrow your charger for ten minutes? Mine died temporarily — the cable is loose.",
-        "I'll return it right away. I know it's inconvenient to be without a phone, so thanks for being generous."
+        { en: "I need to borrow your charger for ten minutes. Mine died temporarily — the cable is loose.", zh: "我得借你的充电器用十分钟。我的暂时坏了——线松了。" },
+        { en: "I'll return it right away. I know it's inconvenient to be without a phone, so thanks for being generous.", zh: "我马上还你。我知道没手机很不方便，谢谢你这么慷慨。" }
       ],
       replies: [
         {
           k: ['sure', 'ok', 'here', 'yes'],
-          t: "You're a lifesaver. I'll remind myself to give it back before dinner."
+          t: "You're a lifesaver. I'll remind myself to give it back before dinner.",
+          zh: "你真是救星。我会提醒自己晚饭前还给你。"
         },
         {
           k: ['no', 'busy', 'need', 'sorry'],
-          t: "Totally fine — I'll ask upstairs instead. It's no burden, and people here are usually generous."
+          t: "Totally fine — I'll ask upstairs instead. It's no burden, and people here are usually generous.",
+          zh: "完全没问题——我去楼上问问。这不麻烦，这里的人通常都很热心。"
         },
         {
           k: ['buy', 'new', 'cable', 'phone'],
-          t: "I should purchase a new cable. This one is beyond repair, but the shop still covers the warranty."
+          t: "I should purchase a new cable. This one is beyond repair, but the shop still covers the warranty.",
+          zh: "我该买根新线了。这根已经修不好了，但店还在保修期内。"
         },
         {
           k: ['lend', 'borrow', 'keep'],
-          t: "I'd rather borrow than buy. Sharing is more efficient, and it saves the extra expense."
+          t: "I'd rather borrow than buy. Sharing is more efficient, and it saves the extra expense.",
+          zh: "我宁愿借也不愿买。共享更高效，还能省下额外开销。"
         }
       ],
       fallback: [
-        "Thanks for being so accommodating. I'll return the favour whenever you need.",
-        "I try to maintain a friendly atmosphere on our floor. Small things matter."
+        { en: "Thanks for being so accommodating. I'll return the favour whenever you need.", zh: "谢谢你这么通融。你需要的时候，我一定会还这个人情。" },
+        { en: "I try to maintain a friendly atmosphere on our floor. Small things matter.", zh: "我尽量在我们这层保持友好的氛围。小事也很重要。" }
       ],
-      nudge: "Anyway, how do you commute to campus? The bus is always crowded.",
+      nudge: { en: "Anyway, commuting to campus by bus is always crowded.", zh: "总之，坐公交去学校总是很挤。" },
       hints: ['temporarily', 'inconvenient'],
       advance: ['commute', 'bus', 'subway', 'traffic', 'tired', 'sleep', '通勤', '晚安'],
       suggestions: [
@@ -334,32 +367,36 @@
       title: '通勤与晚安',
       goal: '吐槽今天的疲惫，试着用上 fatigue',
       enter: [
-        "Honestly, the commute is the worst part of my day — two buses and a subway transfer.",
-        "By the time I get home I'm exhausted, and the fatigue makes it hard to concentrate on anything."
+        { en: "Honestly, the commute is the worst part of my day — two buses and a subway transfer.", zh: "老实说，通勤是我一天中最糟糕的部分——两趟公交外加一次地铁换乘。" },
+        { en: "By the time I get home I'm exhausted, and the fatigue makes it hard to concentrate on anything.", zh: "等我到家已经筋疲力尽了，这种疲劳让人很难专注于任何事。" }
       ],
       replies: [
         {
           k: ['tired', 'exhausted', 'sleep', 'night'],
-          t: "Same here. An early night is a sensible strategy — no screens after eleven."
+          t: "Same here. An early night is a sensible strategy — no screens after eleven.",
+          zh: "我也一样。早点睡是明智的做法——十一点后不碰屏幕。"
         },
         {
           k: ['bike', 'walk', 'exercise'],
-          t: "Walking is a good alternative. It's demanding at first, but it sustains my energy better than the bus."
+          t: "Walking is a good alternative. It's demanding at first, but it sustains my energy better than the bus.",
+          zh: "走路是个不错的替代方式。一开始挺累的，但它比坐公交更能保持我的精力。"
         },
         {
           k: ['traffic', 'crowded', 'bus', 'subway'],
-          t: "The traffic really tests my patience. I've learned to tolerate it with a podcast."
+          t: "The traffic really tests my patience. I've learned to tolerate it with a podcast.",
+          zh: "交通真的很考验我的耐心。我学会了用播客来忍受它。"
         },
         {
           k: ['goodnight', 'bye', 'night', 'tomorrow'],
-          t: "Good night! Let's maintain this little routine — English small talk every evening?"
+          t: "Good night! Let's maintain this little routine — English small talk every evening.",
+          zh: "晚安！我们保持这个小惯例吧——每晚用英语闲聊几句。"
         }
       ],
       fallback: [
-        "Let's terminate the day on a positive note. Tomorrow's schedule is a bit lighter.",
-        "I appreciate the company. Living alone can isolate you, so chatting really helps."
+        { en: "Let's terminate the day on a positive note. Tomorrow's schedule is a bit lighter.", zh: "让我们以积极的心情结束这一天。明天的日程会轻松一些。" },
+        { en: "I appreciate the company. Living alone can isolate you, so chatting really helps.", zh: "我很感激有你作伴。一个人住会让人孤立，所以聊聊天真的很有帮助。" }
       ],
-      nudge: "One last thing — don't hesitate to knock if you need anything. A good neighbour is essential in a new city.",
+      nudge: { en: "One last thing — don't hesitate to knock if you need anything. A good neighbour is essential in a new city.", zh: "最后一件事——有需要尽管敲门。在一个新城市里，好邻居很重要。" },
       hints: ['fatigue', 'maintain'],
       advance: [],
       suggestions: [
@@ -379,7 +416,10 @@
     wardrobe: 'laundry'
   };
 
-  const CHINESE_REPLY = "Ah, let's try that in English — it's much better practice for your CET-6 speaking. It's essential to use it a little every day. So, what were you saying?";
+  const CHINESE_REPLY = {
+    en: "Ah, let's try that in English — it's much better practice for your CET-6 speaking. It's essential to use it a little every day. So, go ahead and tell me what you were saying.",
+    zh: "啊，我们用英语来说吧——这对你的六级口语是更好的练习。每天用一点点很关键。所以你刚才想说什么，尽管说吧。"
+  };
 
   window.DORM = {
     story: STORY,

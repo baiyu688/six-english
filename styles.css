@@ -431,6 +431,56 @@ a.ghost-btn {
   text-align: right;
 }
 
+.zh-btn {
+  color: #8c7454;
+  border-color: #e3d3b8;
+  background: #fff3df;
+}
+
+.msg-zh {
+  margin-top: 6px;
+  padding: 8px 12px;
+  background: #fff6e8;
+  border: 1px dashed #e0c9a6;
+  border-radius: 6px;
+  color: #6b4f2e;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.intro-zh {
+  padding: 8px 12px;
+  background: #fff6e8;
+  border: 1px dashed #e0c9a6;
+  border-radius: 6px;
+  color: #6b4f2e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.fix-note {
+  margin-top: 6px;
+  padding: 6px 10px;
+  background: #fff0e6;
+  border: 1px solid #f0d0b8;
+  border-radius: 6px;
+  color: #7a4a35;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.fix-note .fix-label {
+  font-size: 10px;
+  color: #b06a3f;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.fix-note s { color: #b25a4a; }
+.fix-note b { color: #2f7d54; }
+.fix-note em { color: #8a6a4f; font-style: normal; margin-left: 4px; }
+
 /* 六级词汇高亮 */
 .word {
   position: relative;
@@ -1695,11 +1745,16 @@ a.ghost-btn {
   font-size: 10.5px;
   color: #6f5c47;
   background: #fffaf0;
-  border: 1px dashed #dcc9ad;
+  border: 1px solid #dcc9ad;
   border-radius: 8px;
   padding: 3px 8px;
   cursor: pointer;
   transition: .18s;
+}
+
+.style-chip:hover {
+  background: #fff;
+  border-color: #c9a377;
 }
 
 .style-chip b {
@@ -1708,9 +1763,36 @@ a.ghost-btn {
   margin-right: 5px;
 }
 
-.style-chip:hover {
-  background: #fff;
-  border-color: #c9a377;
+.styles-zh-toggle {
+  margin-left: 5px;
+  font-size: 9.5px;
+  color: #8a7455;
+  background: #fff3df;
+  border: 1px solid #e3d3b8;
+  border-radius: 99px;
+  padding: 1px 7px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.styles-zh-toggle:hover { color: var(--accent-deep); border-color: #c9a377; }
+
+.style-zh {
+  display: none;
+  margin-top: 3px;
+  color: #8a7455;
+  font-size: 9.5px;
+  line-height: 1.4;
+  white-space: normal;
+  font-weight: 400;
+}
+
+.cine-styles.zh-on .style-zh { display: block; }
+
+.cine-styles.zh-on .style-chip {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .cine-composer.composer {

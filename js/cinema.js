@@ -1190,12 +1190,12 @@
     const target = nextTargetWord();
     if (!target) return;
     const examples = [
-      { label: '随口聊聊', text: 'I keep seeing "' + target.word + '" in my notes — it means "' + target.zh + '", right?' },
-      { label: '反问一句', text: 'How would you use "' + target.word + '" in a real conversation?' },
-      { label: '温和建议', text: 'Let\'s try to use "' + target.word + '" naturally when we chat today.' }
+      { label: '随口聊聊', text: 'I keep seeing "' + target.word + '" in my notes — it means "' + target.zh + '", right?', zh: '我最近在笔记里总看到"' + target.word + '"这个词——它的意思是"' + target.zh + '"，对吧？' },
+      { label: '反问一句', text: 'How would you use "' + target.word + '" in a real conversation?', zh: '你会怎么在真实对话里用"' + target.word + '"这个词？' },
+      { label: '温和建议', text: 'Let\'s try to use "' + target.word + '" naturally when we chat today.', zh: '今天聊天时，我们试着自然地用一下"' + target.word + '"。' }
     ];
-    stylesEl.innerHTML = '<span class="styles-label">风格示例</span>' + examples.map(function (e) {
-      return '<button type="button" class="style-chip" data-text="' + esc(e.text) + '"><b>' + esc(e.label) + '</b>' + esc(e.text) + '</button>';
+    stylesEl.innerHTML = '<span class="styles-label">风格示例 <button type="button" class="styles-zh-toggle">中文</button></span>' + examples.map(function (e) {
+      return '<button type="button" class="style-chip" data-text="' + esc(e.text) + '"><b>' + esc(e.label) + '</b>' + esc(e.text) + '<span class="style-zh">' + esc(e.zh) + '</span></button>';
     }).join('');
   }
 
@@ -1211,17 +1211,21 @@
     return { word: key, zh: all[key] };
   }
 
-  function npcFallback() {
+  function npcFallback(text) {
     const target = nextTargetWord();
     if (!target) return '';
     styleCursor = (styleCursor + 1) % 3;
-    const openers = ['Haha, fair enough.', 'Got it.', 'That makes sense.'];
     const lines = [
-      'By the way, I came across the word "' + target.word + '" today — it means "' + target.zh + '". Do you ever use it?',
-      'Quick question: what does "' + target.word + '" mean again? Is it "' + target.zh + '"?',
+      'By the way, I came across the word "' + target.word + '" today — it means "' + target.zh + '". I should use it more often.',
+      'I keep forgetting what "' + target.word + '" means, so I noted down that it is "' + target.zh + '".',
       'I wrote "' + target.word + '" on a sticky note. It means "' + target.zh + '" — let\'s try using it today.'
     ];
-    return openers[styleCursor] + ' ' + lines[styleCursor];
+    const linesZh = [
+      '顺便说一下，我今天遇到了单词"' + target.word + '"——它的意思是"' + target.zh + '"。我该多用用它。',
+      '我老是记不住"' + target.word + '"是什么意思，所以我记下了它的意思是"' + target.zh + '"。',
+      '我在便利贴上写了"' + target.word + '"——它的意思是"' + target.zh + '"——今天咱们试着用一下。'
+    ];
+    return { en: lines[styleCursor], zh: linesZh[styleCursor] };
   }
 
   /* ---------- 专注模式状态 ---------- */
@@ -2202,6 +2206,11 @@ ctx.restore();
     });
 
     stylesEl.addEventListener('click', function (event) {
+      const toggle = event.target.closest('.styles-zh-toggle');
+      if (toggle) {
+        stylesEl.classList.toggle('zh-on');
+        return;
+      }
       const chip = event.target.closest('.style-chip');
       if (!chip) return;
       inputEl.value = chip.getAttribute('data-text') || '';

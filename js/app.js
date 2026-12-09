@@ -44,6 +44,12 @@
     roommateModal: $('roommateModal'),
     closeRoommate: $('closeRoommate'),
     roommateDone: $('roommateDone'),
+    introModal: $('introModal'),
+    closeIntro: $('closeIntro'),
+    introLine: $('introLine'),
+    introZh: $('introZh'),
+    introZhBtn: $('introZhBtn'),
+    introEnter: $('introEnter'),
     toast: $('toast')
   };
 
@@ -59,6 +65,9 @@
     speakOn: true,
     history: [],
     started: false,
+    freeTurns: 0,
+    metEmma: false,
+    lastUserRow: null,
     chatOpen: false,
     pausedByModal: false,
     collected: {},
@@ -180,7 +189,8 @@
     state.record.dialogue = {
       beatIndex: state.beatIndex,
       started: state.started,
-      turns: state.turns
+      turns: state.turns,
+      met: state.metEmma
     };
     Store.save(state.slot, state.record);
   }
@@ -362,7 +372,7 @@
     }
   }
 
-  function addMessage(role, text, extraWords) {
+  function addMessage(role, text, extraWords, extraZh) {
     const box = UI().messages;
     if (!box) return;
     const result = window.CET6.analyze(text, extraWords || []);
@@ -386,6 +396,14 @@
     body.appendChild(bubble);
 
     if (role === 'npc') {
+      if (extraZh) {
+        const zhDiv = document.createElement('div');
+        zhDiv.className = 'msg-zh';
+        zhDiv.textContent = extraZh;
+        zhDiv.hidden = true;
+        body.appendChild(zhDiv);
+      }
+
       const foot = document.createElement('div');
       foot.className = 'msg-foot';
 
@@ -396,6 +414,34 @@
       replay.addEventListener('click', function () { speak(text, true); });
       foot.appendChild(replay);
 
+      const zhBtn = document.createElement('button');
+      zhBtn.type = 'button';
+      zhBtn.className = 'speak-mini zh-btn';
+      zhBtn.textContent = '中文';
+      zhBtn.addEventListener('click', async function () {
+        let zhDiv = body.querySelector('.msg-zh');
+        if (zhDiv) { zhDiv.hidden = !zhDiv.hidden; return; }
+        if (!(window.LLM && window.LLM.isReady && window.LLM.isReady() && window.LLM.translate)) {
+          toast('需先在「接口设置」启用大模型，才能翻译这句话');
+          return;
+        }
+        zhBtn.disabled = true;
+        zhBtn.textContent = '翻译中…';
+        try {
+          const zh = await window.LLM.translate(text);
+          zhDiv = document.createElement('div');
+          zhDiv.className = 'msg-zh';
+          zhDiv.textContent = zh || '（暂无翻译）';
+          body.appendChild(zhDiv);
+        } catch (err) {
+          toast('翻译失败：' + (err && err.message ? err.message : '请检查接口设置'));
+        } finally {
+          zhBtn.disabled = false;
+          zhBtn.textContent = '中文';
+        }
+      });
+      foot.appendChild(zhBtn);
+
       result.words.forEach(function (w) {
         const chip = document.createElement('span');
         chip.className = 'mini-word';
@@ -405,23 +451,74 @@
 
       body.appendChild(foot);
       if (result.words.length) updateWordStrip(result.words);
-    } else if (result.words.length) {
-      const meta = document.createElement('div');
-      meta.className = 'msg-meta';
-      meta.textContent = '用上了 ' + result.words.length + ' 个六级词';
-      body.appendChild(meta);
+    } else {
+      if (result.words.length) {
+        const meta = document.createElement('div');
+        meta.className = 'msg-meta';
+        meta.textContent = '用上了 ' + result.words.length + ' 个六级词';
+        body.appendChild(meta);
+      }
+
+      const foot = document.createElement('div');
+      foot.className = 'msg-foot';
+
+      const zhBtn = document.createElement('button');
+      zhBtn.type = 'button';
+      zhBtn.className = 'speak-mini zh-btn';
+      zhBtn.textContent = '中文';
+      zhBtn.addEventListener('click', async function () {
+        let zhDiv = body.querySelector('.msg-zh');
+        if (zhDiv) { zhDiv.hidden = !zhDiv.hidden; return; }
+        if (!(window.LLM && window.LLM.isReady && window.LLM.isReady() && window.LLM.translate)) {
+          toast('需先在「接口设置」启用大模型，才能翻译这句话');
+          return;
+        }
+        zhBtn.disabled = true;
+        zhBtn.textContent = '翻译中…';
+        try {
+          const zh = await window.LLM.translate(text);
+          zhDiv = document.createElement('div');
+          zhDiv.className = 'msg-zh';
+          zhDiv.textContent = zh || '（暂无翻译）';
+          body.appendChild(zhDiv);
+        } catch (err) {
+          toast('翻译失败：' + (err && err.message ? err.message : '请检查接口设置'));
+        } finally {
+          zhBtn.disabled = false;
+          zhBtn.textContent = '中文';
+        }
+      });
+      foot.appendChild(zhBtn);
+      body.appendChild(foot);
     }
 
     row.appendChild(body);
     box.appendChild(row);
     scrollBottom();
+    return row;
   }
 
-  async function npcSay(text, extraWords) {
+  function showCorrection(row, corr) {
+    if (!row || !corr) return;
+    const body = row.querySelector('.msg-body');
+    if (!body || body.querySelector('.fix-note')) return;
+    const esc = window.CET6.escapeHtml;
+    const parts = ['<span class="fix-label">小纠正</span>'];
+    if (corr.wrong && corr.right) parts.push('<s>' + esc(corr.wrong) + '</s> → <b>' + esc(corr.right) + '</b>');
+    else if (corr.right) parts.push('<b>' + esc(corr.right) + '</b>');
+    if (corr.note) parts.push('<em>' + esc(corr.note) + '</em>');
+    const note = document.createElement('div');
+    note.className = 'fix-note';
+    note.innerHTML = parts.join(' ');
+    body.appendChild(note);
+    scrollBottom();
+  }
+
+  async function npcSay(text, extraWords, extraZh) {
     showTyping(true);
     await wait(400 + Math.min(1000, text.length * 8));
     showTyping(false);
-    addMessage('npc', text, extraWords);
+    addMessage('npc', text, extraWords, extraZh);
     state.history.push({ role: 'npc', content: text });
     speak(text);
     await wait(230);
@@ -430,7 +527,12 @@
   async function sayLines(lines) {
     setBusy(true);
     for (let i = 0; i < lines.length; i++) {
-      await npcSay(lines[i]);
+      const item = lines[i];
+      if (typeof item === 'string') {
+        await npcSay(item);
+      } else {
+        await npcSay(item.en, item.words, item.zh);
+      }
     }
     setBusy(false);
   }
@@ -467,15 +569,23 @@
       host.micBtn.disabled = true;
       host.micBtn.title = '当前浏览器不支持语音识别，请使用 Chrome 或 Edge';
     }
+    const freeMode = !!(window.LLM && window.LLM.isReady && window.LLM.isReady());
     if (!state.started) {
       state.started = true;
       game.setNpcHint(false);
-      enterBeat(Math.min(state.beatIndex || 0, STORY.length - 1));
+      if (freeMode) {
+        startFreeChat();
+      } else {
+        enterBeat(Math.min(state.beatIndex || 0, STORY.length - 1));
+      }
+    } else if (freeMode) {
+      scrollBottom();
+      if (!host.messages.children.length) startFreeChat();
     } else {
       refreshCoach();
       scrollBottom();
       if (!host.messages.children.length) {
-        sayLines(['Hey, good to see you again. Shall we keep practising?']);
+        sayLines([{ en: 'Hey, good to see you again. Shall we keep practising?', zh: '嘿，又见到你啦。我们继续练习吧？' }]);
       }
     }
   }
@@ -496,6 +606,19 @@
     if (!chatUI.active) return;
     detachCinemaChat();
     if (window.Cinema && window.Cinema.forceClose) window.Cinema.forceClose();
+  }
+
+  function startFreeChat() {
+    state.freeTurns = 0;
+    els.chapterLabel.textContent = 'FREE TALK · 自由闲聊';
+    els.goalLabel.textContent = '随便聊，Emma 每几句会自然带进一个新词';
+    const ui = UI();
+    if (ui.coachHint) ui.coachHint.innerHTML = '随便聊，Emma 每约 5 句会带进一个新词';
+    if (ui.suggestions) ui.suggestions.innerHTML = '';
+    sayLines([{
+      en: "Hey, my dear roommate, nice to see you. How's your day going? Let's just chat, shall we?",
+      zh: '嘿，亲爱的室友，很高兴见到你。今天过得怎么样？咱们随便聊聊天吧！'
+    }]);
   }
 
   function enterBeat(index) {
@@ -554,27 +677,38 @@
       return r.k.some(function (key) { return keywordHit(text, key); });
     });
 
+    let zh = '';
     if (matched) {
       line = matched.t;
+      zh = matched.zh || '';
     } else {
-      line = beat.fallback[state.fallbackCursor % beat.fallback.length];
+      const fb = beat.fallback[state.fallbackCursor % beat.fallback.length];
       state.fallbackCursor += 1;
-      if (state.turns >= 1 && beat.nudge) line = line + ' ' + beat.nudge;
+      line = typeof fb === 'string' ? fb : fb.en;
+      zh = typeof fb === 'string' ? '' : (fb.zh || '');
+      if (state.turns >= 1 && beat.nudge) {
+        const nudge = typeof beat.nudge === 'string' ? beat.nudge : beat.nudge.en;
+        line = line + ' ' + nudge;
+      }
     }
 
-    await sayLines([line]);
+    await sayLines([{ en: line, zh: zh }]);
   }
 
   async function llmReply() {
     const beat = STORY[state.beatIndex];
+    const freeMode = !!(window.LLM && window.LLM.isReady && window.LLM.isReady());
+    const introduceNew = freeMode && ((state.freeTurns + 1) % 5 === 0);
     setBusy(true);
     showTyping(true);
 
     try {
       const system = window.LLM.buildCloseupPrompt
         ? window.LLM.buildCloseupPrompt({
-            words: untriggeredWords(6),
-            chapter: 'CH ' + beat.chapter + ' — ' + beat.title
+            words: untriggeredWords(freeMode ? 9 : 6),
+            chapter: 'CH ' + beat.chapter + ' — ' + beat.title,
+            freeChat: freeMode,
+            introduceNew: introduceNew
           })
         : undefined;
       const res = await window.LLM.chat({
@@ -586,22 +720,28 @@
         system: system
       });
       showTyping(false);
-      addMessage('npc', res.reply, res.words);
+      addMessage('npc', res.reply, res.words, res.replyZh);
+      if (res.correction) showCorrection(state.lastUserRow, res.correction);
       state.history.push({ role: 'npc', content: res.reply });
       speak(res.reply);
       await wait(220);
     } catch (err) {
       showTyping(false);
-      toast('大模型调用失败，已回退本地对话');
+      toast('大模型调用失败：' + (err && err.message ? err.message : '未知错误') + '，已回退本地对话');
       const fallbackBeat = STORY[state.beatIndex];
       const last = state.history.length ? String(state.history[state.history.length - 1].content) : '';
-      let line = fallbackBeat.fallback[state.fallbackCursor % fallbackBeat.fallback.length];
+      const fb = fallbackBeat.fallback[state.fallbackCursor % fallbackBeat.fallback.length];
       state.fallbackCursor += 1;
+      let line = typeof fb === 'string' ? fb : fb.en;
+      let zh = typeof fb === 'string' ? '' : (fb.zh || '');
       const matched = fallbackBeat.replies.find(function (r) {
         return r.k.some(function (key) { return keywordHit(last, key); });
       });
-      if (matched) line = matched.t;
-      await npcSay(line);
+      if (matched) {
+        line = matched.t;
+        zh = matched.zh || '';
+      }
+      await npcSay(line, [], zh);
     } finally {
       setBusy(false);
     }
@@ -613,12 +753,18 @@
 
     const ui = UI();
     if (ui.input) ui.input.value = '';
-    addMessage('user', content);
+    state.lastUserRow = addMessage('user', content);
     state.history.push({ role: 'user', content: content });
 
     if (CJK_RE.test(content)) {
       await sayLines([window.DORM.chineseReply]);
-      refreshCoach();
+      if (!(window.LLM && window.LLM.isReady && window.LLM.isReady())) refreshCoach();
+      return;
+    }
+
+    if (window.LLM && window.LLM.isReady && window.LLM.isReady()) {
+      await llmReply();
+      state.freeTurns = (state.freeTurns || 0) + 1;
       return;
     }
 
@@ -657,8 +803,13 @@
   function onInteract(target) {
     if (!target) return;
     if (target.type === 'npc') {
+      els.interactPrompt.hidden = true;
+      const freeMode = !!(window.LLM && window.LLM.isReady && window.LLM.isReady());
+      if (freeMode && !state.metEmma) {
+        showIntroModal();
+        return;
+      }
       if (window.Cinema && window.Cinema.openDialog) {
-        els.interactPrompt.hidden = true;
         window.Cinema.openDialog();
       } else {
         toast('对话界面未加载');
@@ -739,6 +890,33 @@
     game.setPaused(false);
     game.setMode('explore');
     toast('Emma 在房间里，走近按 E 开始对话');
+  }
+
+  function showIntroModal() {
+    if (!els.introModal) {
+      if (window.Cinema && window.Cinema.openDialog) window.Cinema.openDialog();
+      return;
+    }
+    if (els.introLine) {
+      els.introLine.textContent = "Hi! I'm Emma — your roommate next door. I'm a student here too, and I'm preparing for my CET-6. It's really nice to finally meet you.";
+    }
+    if (els.introZh) {
+      els.introZh.textContent = '嗨！我是 Emma——你隔壁的室友。我也是这里的学生，也在准备六级。终于见到你啦，很高兴认识你！';
+      els.introZh.hidden = true;
+    }
+    els.introModal.hidden = false;
+    game.setPaused(true);
+  }
+
+  function closeIntroModal(enter) {
+    if (!els.introModal || els.introModal.hidden) return;
+    els.introModal.hidden = true;
+    game.setPaused(false);
+    if (!enter) return;
+    state.metEmma = true;
+    if (state.record) flushRecord();
+    els.interactPrompt.hidden = true;
+    if (window.Cinema && window.Cinema.openDialog) window.Cinema.openDialog();
   }
 
   function showCampus() {
@@ -892,6 +1070,7 @@
     }
 
     state.collected = state.record.words || {};
+    state.metEmma = !!(state.record.dialogue && (state.record.dialogue.met || state.record.dialogue.started));
 
     if (els.saveTag) {
       els.saveTag.textContent = '存档位 ' + state.slot;
@@ -1024,6 +1203,15 @@
       if (event.target === els.roommateModal) closeRoommateModal();
     });
 
+    if (els.closeIntro) els.closeIntro.addEventListener('click', function () { closeIntroModal(false); });
+    if (els.introEnter) els.introEnter.addEventListener('click', function () { closeIntroModal(true); });
+    if (els.introZhBtn) els.introZhBtn.addEventListener('click', function () {
+      if (els.introZh) els.introZh.hidden = !els.introZh.hidden;
+    });
+    if (els.introModal) els.introModal.addEventListener('click', function (event) {
+      if (event.target === els.introModal) closeIntroModal(false);
+    });
+
     document.addEventListener('keydown', function (event) {
       if (event.key !== 'Escape') return;
       if (!els.settingsModal.hidden) {
@@ -1055,6 +1243,7 @@
       state.fallbackCursor = 0;
       state.history = [];
       state.started = false;
+      state.metEmma = false;
       state.busy = false;
 
       closeChat();
@@ -1071,7 +1260,7 @@
       refreshCoach();
       setBusy(false);
       if (state.record) {
-        state.record.dialogue = { beatIndex: 0, started: false, turns: 0 };
+        state.record.dialogue = { beatIndex: 0, started: false, turns: 0, met: false };
         flushRecord();
       }
       toast('已回到卧室，先去客厅或敲 Emma 的房门吧');
