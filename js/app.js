@@ -69,6 +69,13 @@
     return Language && Language.active ? Language.active() : null;
   }
 
+  /* 引擎直接说出的固定句（开场 / 再次进入）由语言包提供 */
+  function chatLine(key) {
+    const pack = languagePack();
+    const line = pack && pack.chat ? pack.chat[key] : null;
+    return line && typeof line === 'object' ? line : null;
+  }
+
   function currentStory() {
     const pack = languagePack();
     if (pack && pack.story && pack.story.length) return pack.story;
@@ -745,7 +752,7 @@
       refreshCoach();
       scrollBottom();
       if (!host.messages.children.length) {
-        sayLines([{ en: 'Hey, good to see you again. Shall we keep practising?', zh: '嘿，又见到你啦。我们继续练习吧？' }]);
+        sayLines([chatLine('reenter') || { en: 'Hey, good to see you again. Shall we keep practising?', zh: '嘿，又见到你啦。我们继续练习吧？' }]);
       }
     }
   }
@@ -787,7 +794,7 @@
     const ui = UI();
     if (ui.coachHint) ui.coachHint.innerHTML = '随便聊，Emma 每约 5 句会带进一个新词';
     if (ui.suggestions) ui.suggestions.innerHTML = '';
-    sayLines([{
+    sayLines([chatLine('open') || {
       en: "Hey, my dear roommate, nice to see you. How's your day going? Let's just chat, shall we?",
       zh: '嘿，亲爱的室友，很高兴见到你。今天过得怎么样？咱们随便聊聊天吧！'
     }]);
@@ -1553,6 +1560,17 @@
     toast(window.LLM.isReady() ? '大模型已启用，Emma 的回复将由 AI 生成' : '已切换回本地对话引擎');
   }
 
+  /* 同步恢复存档语言：避免后端存档较慢时先用英语开口 */
+  function restoreLocalLanguage() {
+    if (!Store || !Language || !Language.setActive) return;
+    const local = Store.readLocal(Store.activeSlot());
+    if (local && local.language) {
+      Language.setActive(local.language);
+      STORY = currentStory();
+      applyLanguageUi();
+    }
+  }
+
   /* ---------- 读取当前存档位：角色 / 单词本 / 对话进度同属一个存档 ---------- */
   async function loadActiveSave() {
     if (!Store) return;
@@ -1806,6 +1824,7 @@
     window.LLM.load();
     loadSpeakPreference();
     if (Store) Store.ensurePlayer();
+    restoreLocalLanguage();
 
     game = new window.DormGame(els.canvas, {
       onPrompt: onPrompt,

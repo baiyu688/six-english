@@ -118,6 +118,34 @@
       translate: translatePrompt
     },
 
+    /* 对话里由引擎直接说出的句子（开场 / 再次进入 / 本地兜底），须跟随当前语言 */
+    chat: {
+      open: {
+        text: "Hey, my dear roommate, nice to see you. How's your day going? Let's just chat, shall we?",
+        gloss: '嘿，亲爱的室友，很高兴见到你。今天过得怎么样？咱们随便聊聊天吧！'
+      },
+      reenter: {
+        text: 'Hey, good to see you again. Shall we keep practising?',
+        gloss: '嘿，又见到你啦。我们继续练习吧？'
+      },
+      fallback: function (target, index) {
+        const word = target.word;
+        const zh = target.zh;
+        const lines = [
+          'By the way, I came across the word "' + word + '" today — it means "' + zh + '". I should use it more often.',
+          'I keep forgetting what "' + word + '" means, so I noted down that it is "' + zh + '".',
+          'I wrote "' + word + '" on a sticky note. It means "' + zh + '" — let\'s try using it today.'
+        ];
+        const linesZh = [
+          '顺便说一下，我今天遇到了单词"' + word + '"——它的意思是"' + zh + '"。我该多用用它。',
+          '我老是记不住"' + word + '"是什么意思，所以我记下了它的意思是"' + zh + '"。',
+          '我在便利贴上写了"' + word + '"——它的意思是"' + zh + '"——今天咱们试着用一下。'
+        ];
+        const i = index % 3;
+        return { text: lines[i], gloss: linesZh[i] };
+      }
+    },
+
     ui: {
       wordCover: '英文 · 点按揭晓',
       wordCoverZh: '中文 · 点按揭晓',

@@ -171,6 +171,34 @@
       translate: translatePrompt
     },
 
+    /* 对话里由引擎直接说出的句子（开场 / 再次进入 / 本地兜底），须跟随当前语言 */
+    chat: {
+      open: {
+        text: '你好呀，又見到你啦。今日過得點呀？隨便傾下偈啦。',
+        gloss: '嘿，亲爱的室友，又见到你啦。今天过得怎么样？咱们随便聊聊天吧！'
+      },
+      reenter: {
+        text: '你好呀，又見到你啦。我哋繼續練習啦。',
+        gloss: '嘿，又见到你啦。我们继续练习吧？'
+      },
+      fallback: function (target, index) {
+        const word = target.word;
+        const zh = target.zh;
+        const lines = [
+          '順便講下，我今日見到「' + word + '」呢個詞——意思係「' + zh + '」。我要多用下先得。',
+          '我成日唔記得「' + word + '」點解，所以記低咗佢意思係「' + zh + '」。',
+          '我喺便條紙寫咗「' + word + '」——意思係「' + zh + '」——今日試下用吓。'
+        ];
+        const linesZh = [
+          '顺便说一下，我今天遇到了「' + word + '」这个词——它的意思是「' + zh + '」。我该多用用它。',
+          '我老是记不住「' + word + '」是什么意思，所以我记下了它的意思是「' + zh + '」。',
+          '我在便利贴上写了「' + word + '」——它的意思是「' + zh + '」——今天咱们试着用一下。'
+        ];
+        const i = index % 3;
+        return { text: lines[i], gloss: linesZh[i] };
+      }
+    },
+
     ui: {
       wordCover: '粤文 · 点按揭晓',
       wordCoverZh: '中文 · 点按揭晓',

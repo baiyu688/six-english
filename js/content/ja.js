@@ -168,6 +168,34 @@
       translate: translatePrompt
     },
 
+    /* 对话里由引擎直接说出的句子（开场 / 再次进入 / 本地兜底），须跟随当前语言 */
+    chat: {
+      open: {
+        text: 'こんにちは、また会えてうれしいよ。今日はどうだった？ちょっとおしゃべりしようか。',
+        gloss: '嘿，亲爱的室友，又见到你啦。今天过得怎么样？咱们随便聊聊天吧！'
+      },
+      reenter: {
+        text: 'こんにちは、また会えたね。続けて練習しようか。',
+        gloss: '嘿，又见到你啦。我们继续练习吧？'
+      },
+      fallback: function (target, index) {
+        const word = target.word;
+        const zh = target.zh;
+        const lines = [
+          'そういえば、今日「' + word + '」っていう言葉を見かけたよ。意味は「' + zh + '」なんだ。もっと使わないとね。',
+          '「' + word + '」の意味をよく忘れるから、「' + zh + '」ってメモしておいたよ。',
+          '「' + word + '」を付箋に書いておいたよ。意味は「' + zh + '」だって。今日はこれを使ってみよう。'
+        ];
+        const linesZh = [
+          '顺便说一下，我今天看到了「' + word + '」这个词，意思是「' + zh + '」。我得常用用。',
+          '我老是忘记「' + word + '」的意思，所以记下了它的意思是「' + zh + '」。',
+          '我把「' + word + '」写在便利贴上了，意思是「' + zh + '」。今天试着用一下吧。'
+        ];
+        const i = index % 3;
+        return { text: lines[i], gloss: linesZh[i] };
+      }
+    },
+
     ui: {
       wordCover: '日文 · 点按揭晓',
       wordCoverZh: '中文 · 点按揭晓',

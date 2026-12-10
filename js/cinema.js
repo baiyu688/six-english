@@ -1340,6 +1340,15 @@
     const target = nextTargetWord();
     if (!target) return '';
     styleCursor = (styleCursor + 1) % 3;
+
+    const pack = window.DormLanguage && window.DormLanguage.active
+      ? window.DormLanguage.active()
+      : null;
+    if (pack && pack.chat && typeof pack.chat.fallback === 'function') {
+      const line = pack.chat.fallback(target, styleCursor);
+      if (line) return line;
+    }
+
     const lines = [
       'By the way, I came across the word "' + target.word + '" today — it means "' + target.zh + '". I should use it more often.',
       'I keep forgetting what "' + target.word + '" means, so I noted down that it is "' + target.zh + '".',

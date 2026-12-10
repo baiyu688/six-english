@@ -296,7 +296,7 @@
     }
 
     const record = ui.slots[slot];
-    if (record && record.language && record.language !== ui.language) {
+    if (!ui.languageLocked && record && record.language && record.language !== ui.language) {
       ui.language = record.language;
       if (window.DormLanguage && window.DormLanguage.setActive) {
         window.DormLanguage.setActive(record.language);
@@ -368,7 +368,7 @@
     return {
       version: 2,
       gender: state.gender,
-      language: base.language || ui.language,
+      language: ui.languageLocked ? ui.language : (base.language || ui.language),
       appearance: Appearance ? Appearance.normalize(ui.appearance, state.gender) : ui.appearance,
       createdAt: base.createdAt,
       savedAt: new Date().toISOString(),
@@ -403,11 +403,15 @@
     ui.navigating = true;
     ui.activeSlot = slot || ui.selectedSlot || 1;
     Store.setActiveSlot(ui.activeSlot);
-    if (record && record.language && window.DormLanguage && window.DormLanguage.setActive) {
-      window.DormLanguage.setActive(record.language);
+    const lang = ui.languageLocked ? ui.language : ((record && record.language) || ui.language);
+    if (lang && window.DormLanguage && window.DormLanguage.setActive) {
+      window.DormLanguage.setActive(lang);
     }
     try {
-      if (record) await Store.save(ui.activeSlot, record);
+      if (record) {
+        record.language = lang;
+        await Store.save(ui.activeSlot, record);
+      }
     } catch (err) {
       /* 保存失败也继续进入，action.html 会使用当前存档位 */
     }
