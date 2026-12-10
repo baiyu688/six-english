@@ -121,25 +121,76 @@
   /* ---------- 家具绘制 ---------- */
   function drawWardrobe(ctx, f) {
     const { x, y, w, h } = f;
-    groundShadow(ctx, x, y, w, h, 0.18);
-    fillRR(ctx, x, y, w, h, 10, '#b98f66', '#a17950', 2);
-    fillRR(ctx, x + 8, y + 8, w - 16, h - 16, 8, '#d9bd99');
-    ctx.strokeStyle = '#c4a57e';
-    ctx.lineWidth = 2;
+    groundShadow(ctx, x, y, w, h, 0.22);
+
+    // 右侧面（厚度，营造立体）
+    ctx.fillStyle = '#7d5a3a';
     ctx.beginPath();
-    ctx.moveTo(x + w / 2, y + 12);
-    ctx.lineTo(x + w / 2, y + h - 12);
-    ctx.stroke();
-    fillRR(ctx, x + 18, y + 18, w / 2 - 28, h - 36, 6, '#e4cdaa', '#cfb48c', 1.5);
-    fillRR(ctx, x + w / 2 + 10, y + 18, w / 2 - 28, h - 36, 6, '#e4cdaa', '#cfb48c', 1.5);
-    circle(ctx, x + w / 2 - 10, y + h / 2, 4, '#8a6a48');
-    circle(ctx, x + w / 2 + 10, y + h / 2, 4, '#8a6a48');
-    ctx.strokeStyle = 'rgba(150, 110, 70, .18)';
-    ctx.lineWidth = 1.5;
+    ctx.moveTo(x + w, y + 6);
+    ctx.lineTo(x + w + 9, y + 1);
+    ctx.lineTo(x + w + 9, y + h - 7);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+    ctx.fill();
+
+    // 柜体正面（稍暗，衬托柜门）
+    fillRR(ctx, x, y, w, h, 10, '#a8805a', '#8a6642', 2);
+
+    // 顶板（上表面高光边）
+    fillRR(ctx, x + 4, y - 10, w - 8, 16, 6, '#c99e73');
+    ctx.fillStyle = 'rgba(255, 248, 226, .3)';
+    ctx.fillRect(x + 11, y - 8, w - 22, 3);
+
+    // 内框
+    fillRR(ctx, x + 10, y + 10, w - 20, h - 24, 8, '#dcc39d', '#c2a077', 2);
+
+    // 两扇内凹柜门（左上暗、右下亮，模拟凹陷）
+    const pad = 16;
+    const gap = 6;
+    const doorW = (w - pad * 2 - gap) / 2;
+    const doorH = h - 34;
+    const dy = y + 16;
+    function drawDoor(dx) {
+      fillRR(ctx, dx, dy, doorW, doorH, 6, '#e8d2ac', '#c9ad82', 1.6);
+      ctx.strokeStyle = 'rgba(120, 90, 55, .32)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(dx + 4, dy + doorH - 6);
+      ctx.lineTo(dx + 4, dy + 4);
+      ctx.lineTo(dx + doorW - 4, dy + 4);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 246, 222, .55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dx + doorW - 4, dy + 6);
+      ctx.lineTo(dx + doorW - 4, dy + doorH - 4);
+      ctx.lineTo(dx + 6, dy + doorH - 4);
+      ctx.stroke();
+    }
+    drawDoor(x + pad);
+    drawDoor(x + pad + doorW + gap);
+
+    // 门把手（投影 + 金属球 + 高光）
+    const handleY = y + h * 0.52;
+    const handleXs = [x + w / 2 - 9, x + w / 2 + 9];
+    for (let i = 0; i < handleXs.length; i++) {
+      const hx = handleXs[i];
+      circle(ctx, hx, handleY + 2, 5, 'rgba(60,40,20,.32)');
+      circle(ctx, hx, handleY, 5, '#b9915f');
+      circle(ctx, hx - 1.5, handleY - 1.5, 2, 'rgba(255,240,205,.82)');
+    }
+
+    // 底部踢脚内阴影
+    ctx.fillStyle = 'rgba(70, 48, 28, .28)';
+    ctx.fillRect(x + 12, y + h - 12, w - 24, 6);
+
+    // 木纹
+    ctx.strokeStyle = 'rgba(150, 110, 70, .16)';
+    ctx.lineWidth = 1.4;
     for (let i = 0; i < 5; i++) {
       ctx.beginPath();
-      ctx.moveTo(x + 26 + i * 12, y + 16);
-      ctx.quadraticCurveTo(x + 36 + i * 12, y + h / 2, x + 26 + i * 12, y + h - 16);
+      ctx.moveTo(x + 30 + i * 14, y + 20);
+      ctx.quadraticCurveTo(x + 40 + i * 14, y + h / 2, x + 30 + i * 14, y + h - 20);
       ctx.stroke();
     }
   }

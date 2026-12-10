@@ -103,30 +103,22 @@
     fpT: 0
   };
 
-  /* 衣柜挂衣小游戏：两排挂钩，低排站着可挂，高排需要跳起 */
-  const W_HOOKS = [
-    { x: 520, y: 648, high: false },
-    { x: 640, y: 648, high: false },
-    { x: 820, y: 568, high: true },
-    { x: 940, y: 568, high: true }
-  ];
-  const W_CLOTHES = [
-    { x: 470, color: '#8fa99a', hookIndex: -1 },
-    { x: 590, color: '#c97b5a', hookIndex: -1 },
-    { x: 730, color: '#7d99b5', hookIndex: -1 },
-    { x: 860, color: '#c9b458', hookIndex: -1 }
-  ];
+  /* 衣柜拼词小游戏：衣服上带字母，按顺序点击拼出衣柜顶显示的单词 */
+  const W_COLORS = ['#8fa99a', '#c97b5a', '#7d99b5', '#c9b458', '#a17bb0', '#6fae8f', '#d98c9a', '#7f8ad4'];
   const wardrobe = {
-    x: 720,
-    feetY: FLOOR_Y,
-    vy: 0,
-    onGround: true,
-    walk: 0,
-    facing: 1,
-    holding: -1,
-    hung: 0,
-    keys: { left: false, right: false },
-    jump: false
+    x: 720, feetY: FLOOR_Y, vy: 0, onGround: true, walk: 0, facing: 1,
+    keys: { left: false, right: false }, jump: false,
+    words: [],
+    index: 0,
+    target: '',
+    letters: [],
+    placed: [],
+    selected: -1,
+    solved: false,
+    wrong: false,
+    feedback: '',
+    finished: false,
+    t: 0
   };
 
   /* 睡觉特写：人物躺床上，横版视角播放时间流逝动画 */
@@ -1397,137 +1389,291 @@
     enterCloseupChrome();
   }
 
-  /* ---------- 衣柜挂衣小游戏 ---------- */
+  /* ---------- 衣柜拼词小游戏：点亮衣服→点衣架挂上拼词 ---------- */
+  const W_CLOTH_W = 52;
+  const W_CLOTH_H = 96;
+  const W_HOOK_Y = 330;
+  const W_FLOOR_Y = FLOOR_Y + 80;
+
   function resetWardrobe() {
-    wardrobe.x = 720;
-    wardrobe.feetY = FLOOR_Y;
-    wardrobe.vy = 0;
-    wardrobe.onGround = true;
-    wardrobe.walk = 0;
-    wardrobe.facing = -1;
-    wardrobe.holding = -1;
-    wardrobe.hung = 0;
-    wardrobe.keys.left = false;
-    wardrobe.keys.right = false;
-    wardrobe.jump = false;
-    W_CLOTHES.forEach(function (c) { c.hookIndex = -1; });
+    wardrobe.words = pickWardrobeWords(3);
+    wardrobe.index = 0;
+    wardrobe.finished = false;
+    wardrobe.solved = false;
+    wardrobe.wrong = false;
+    wardrobe.feedback = '';
+    wardrobe.t = 0;
+    wardrobe.selected = -1;
+    if (!wardrobe.words.length) {
+      wardrobe.target = '';
+      wardrobe.letters = [];
+      wardrobe.placed = [];
+    } else {
+      loadWardrobeWord();
+    }
     focusHint.hidden = false;
-    focusControls.hidden = false;
-    focusSitBtn.hidden = false;
-    focusSitBtn.textContent = '拿起 / 挂上';
+    focusControls.hidden = true;
     refreshWardrobeHint();
   }
 
   function refreshWardrobeHint() {
-    if (wardrobe.hung >= W_CLOTHES.length) {
-      focusHint.textContent = '都挂好了！衣橱整整齐齐 · 按 Esc 离开';
+    if (wardrobe.finished) {
+      focusHint.textContent = '三个单词都拼完啦！按 Esc /「收好衣服」离开';
       return;
     }
-    focusHint.textContent = wardrobe.holding >= 0
-      ? '走近挂钩按 E（或点「拿起 / 挂上」）挂上 · 高排挂钩需要跳起来够'
-      : 'A / D 移动 · 空格跳跃 · 走近地上的衣服按 E 拿起';
+    focusHint.textContent = '先点一件带字母的衣服让它亮起，再点上方对应衣架挂上 · 点已挂的衣架可取下重挂 · Esc 离开';
   }
 
-  function updateWardrobe(dt) {
-    const dir = (wardrobe.keys.right ? 1 : 0) - (wardrobe.keys.left ? 1 : 0);
-    if (dir) {
-      wardrobe.facing = dir;
-      wardrobe.walk += dt * 10;
-      wardrobe.x = clamp(wardrobe.x + dir * 260 * dt, 380, 1060);
-    } else {
-      wardrobe.walk = 0;
-    }
-
-    if (wardrobe.jump) {
-      wardrobe.jump = false;
-      if (wardrobe.onGround) {
-        wardrobe.vy = -940;
-        wardrobe.onGround = false;
-      }
-    }
-
-    if (!wardrobe.onGround) {
-      wardrobe.vy += 2300 * dt;
-      wardrobe.feetY += wardrobe.vy * dt;
-      if (wardrobe.feetY >= FLOOR_Y) {
-        wardrobe.feetY = FLOOR_Y;
-        wardrobe.vy = 0;
-        wardrobe.onGround = true;
-      }
-    }
-  }
-
-  function wardrobeAction() {
-    if (wardrobe.holding >= 0) {
-      let best = -1;
-      let bestD = 60;
-      W_HOOKS.forEach(function (hook, i) {
-        const taken = W_CLOTHES.some(function (c) { return c.hookIndex === i; });
-        if (taken) return;
-        const d = Math.abs(wardrobe.x - hook.x);
-        if (d < bestD) { bestD = d; best = i; }
-      });
-      if (best === -1) {
-        focusHint.textContent = '附近没有空挂钩，再走两步。';
-        return;
-      }
-      const hook = W_HOOKS[best];
-      if (hook.high && wardrobe.onGround) {
-        focusHint.textContent = '上排挂钩太高了——跳起来挂！';
-        return;
-      }
-      W_CLOTHES[wardrobe.holding].hookIndex = best;
-      wardrobe.holding = -1;
-      wardrobe.hung += 1;
-      refreshWardrobeHint();
-      if (wardrobe.hung >= W_CLOTHES.length) {
-        collectTasks(['wardrobe', 'hanger', 'fold']);
-        if (window.DormTalk && window.DormTalk.toast) window.DormTalk.toast('衣柜整理完毕，顺手记了 3 个词。');
-      }
-      return;
-    }
-
-    let pick = -1;
-    let pickD = 60;
-    W_CLOTHES.forEach(function (c, i) {
-      if (c.hookIndex !== -1) return;
-      const d = Math.abs(wardrobe.x - c.x);
-      if (d < pickD) { pickD = d; pick = i; }
+  function pickWardrobeWords(count) {
+    const all = (window.CET6 && window.CET6.words) ? window.CET6.words : {};
+    const pool = Object.keys(all).filter(function (k) {
+      return /^[a-z]{4,10}$/.test(k) && all[k];
     });
-    if (pick === -1) {
-      focusHint.textContent = '附近没有散落的衣服了。';
-      return;
+    const picked = [];
+    while (pool.length && picked.length < count) {
+      const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      picked.push({ word: k, zh: all[k] });
     }
-    wardrobe.holding = pick;
+    return picked;
+  }
+
+  function loadWardrobeWord() {
+    const item = wardrobe.words[wardrobe.index];
+    if (!item) { finishWardrobe(); return; }
+    wardrobe.target = String(item.word).toLowerCase();
+    wardrobe.placed = wardrobe.target.split('').map(function () { return -1; });
+    wardrobe.selected = -1;
+    wardrobe.solved = false;
+    wardrobe.wrong = false;
+    wardrobe.feedback = '';
+    wardrobe.t = 0;
+    const chars = wardrobe.target.split('');
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = chars[i]; chars[i] = chars[j]; chars[j] = tmp;
+    }
+    wardrobe.letters = chars.map(function (ch) {
+      return {
+        letter: ch,
+        color: W_COLORS[Math.floor(Math.random() * W_COLORS.length)],
+        used: false,
+        x: 720,
+        y: W_FLOOR_Y
+      };
+    });
+    layoutWardrobeLetters();
     refreshWardrobeHint();
   }
 
-  function drawHookBar(x, y, high) {
-    fillRR(x - 4, y, 8, 12, 3, '#c9a672');
-    circle(x, y, 5, '#e0c6a3');
-    if (high) {
-      ctx.strokeStyle = 'rgba(255, 212, 137, .55)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(x, y - 2, 12, 0, Math.PI * 2);
-      ctx.stroke();
+  function layoutWardrobeLetters() {
+    const n = wardrobe.letters.length;
+    if (!n) return;
+    const spacing = Math.min(150, 1300 / n);
+    wardrobe.letters.forEach(function (item, i) {
+      item.x = 720 + (i - (n - 1) / 2) * spacing;
+      item.y = W_FLOOR_Y;
+    });
+  }
+
+  function updateWardrobe(dt) {
+    if (!wardrobe.words.length || wardrobe.finished) return;
+    if (wardrobe.solved) {
+      wardrobe.t += dt;
+      if (wardrobe.t >= 1.0) {
+        wardrobe.index += 1;
+        if (wardrobe.index >= wardrobe.words.length) finishWardrobe();
+        else loadWardrobeWord();
+      }
+    }
+    // 拼错不自动清空：保留答案提示，由玩家点衣架取下重挂
+  }
+
+  function screenToVirtual(px, py) {
+    const s = Math.min(W / VW, H / VH);
+    const ox = (W - VW * s) / 2;
+    const oy = (H - VH * s) / 2;
+    return { x: (px - ox) / s, y: (py - oy) / s };
+  }
+
+  function wardrobeHookX(i) {
+    const n = wardrobe.target.length || 1;
+    const spacing = Math.min(110, 640 / n);
+    return 720 + (i - (n - 1) / 2) * spacing;
+  }
+
+  function handleWardrobeClick(event) {
+    if (wardrobe.finished || wardrobe.solved) return;
+    if (!wardrobe.target) return;
+    const rect = canvas.getBoundingClientRect();
+    const v = screenToVirtual(event.clientX - rect.left, event.clientY - rect.top);
+    const n = wardrobe.target.length;
+
+    // 上方衣架区
+    if (v.y > 300 && v.y < 480) {
+      let hit = -1;
+      let bestD = 1e9;
+      const half = Math.min(110, 640 / n) / 2;
+      for (let i = 0; i < n; i++) {
+        const d = Math.abs(v.x - wardrobeHookX(i));
+        if (d < half && d < bestD) { bestD = d; hit = i; }
+      }
+      if (hit === -1) return;
+      const ci = wardrobe.placed[hit];
+      if (ci != null && ci >= 0) {
+        // 取下：衣服恢复原来位置
+        wardrobe.letters[ci].used = false;
+        wardrobe.placed[hit] = -1;
+        wardrobe.wrong = false;
+        wardrobe.feedback = '取下了一件，重新挂吧';
+        return;
+      }
+      // 空衣架：挂上选中的衣服
+      if (wardrobe.selected < 0) {
+        wardrobe.feedback = '先点下方一件衣服，再点衣架挂上';
+        return;
+      }
+      const idx = wardrobe.selected;
+      wardrobe.letters[idx].used = true;
+      wardrobe.placed[hit] = idx;
+      wardrobe.selected = -1;
+      wardrobe.feedback = '';
+      judgeWardrobeIfFull();
+      return;
+    }
+
+    // 下方空地衣服区：点亮 / 取消点亮
+    wardrobe.letters.forEach(function (item, i) {
+      if (item.used) return;
+      if (Math.abs(v.x - item.x) <= W_CLOTH_W / 2 + 8 && Math.abs(v.y - item.y) <= W_CLOTH_H / 2 + 10) {
+        wardrobe.selected = (wardrobe.selected === i) ? -1 : i;
+      }
+    });
+  }
+
+  function judgeWardrobeIfFull() {
+    const n = wardrobe.target.length;
+    for (let i = 0; i < n; i++) {
+      if (wardrobe.placed[i] == null || wardrobe.placed[i] < 0) return;
+    }
+    judgeWardrobe();
+  }
+
+  function judgeWardrobe() {
+    const joined = wardrobe.placed.map(function (i) { return wardrobe.letters[i].letter; }).join('');
+    wardrobe.t = 0;
+    if (joined === wardrobe.target) {
+      wardrobe.solved = true;
+      wardrobe.feedback = '✓ 拼对了！';
+    } else {
+      wardrobe.wrong = true;
+      wardrobe.feedback = '✗ 拼写不对 · 答案：' + wardrobe.target + ' · 点衣架取下重挂';
     }
   }
 
-  function drawClothItem(x, y, color, tilt) {
+  function finishWardrobe() {
+    wardrobe.finished = true;
+    wardrobe.solved = false;
+    wardrobe.wrong = false;
+    wardrobe.feedback = '全部拼完！';
+    collectTasks(wardrobe.words.map(function (w) { return { word: w.word, zh: w.zh }; }));
+    if (window.DormTalk && window.DormTalk.toast) {
+      window.DormTalk.toast('三个单词都拼好啦，已记进词汇本。');
+    }
+    refreshWardrobeHint();
+  }
+
+  function wardrobeAction() {
+    if (!wardrobe.words.length || wardrobe.finished || wardrobe.solved) return;
+    wardrobe.placed = wardrobe.target.split('').map(function () { return -1; });
+    wardrobe.letters.forEach(function (it) { it.used = false; });
+    wardrobe.selected = -1;
+    wardrobe.wrong = false;
+    wardrobe.feedback = '已全部取回，重新挂吧';
+  }
+
+  /* （旧挂衣钩绘制已随挂衣玩法移除） */
+
+  function drawClothItem(x, y, color, tilt, letter, selected) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(tilt || 0);
-    fillRR(-7, -14, 14, 10, 3, '#d8c9a8');
-    ctx.strokeStyle = '#a5916c';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.quadraticCurveTo(8, -20, 12, -14);
-    ctx.stroke();
-    fillRR(-16, -6, 32, 34, 8, color);
-    fillRR(-10, 8, 20, 20, 6, 'rgba(0,0,0,.12)');
+    if (selected) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(255, 226, 140, .95)';
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = 'rgba(255, 238, 172, .85)';
+      rr(-W_CLOTH_W / 2 - 5, -W_CLOTH_H / 2 - 5, W_CLOTH_W + 10, W_CLOTH_H + 10, 13);
+      ctx.fill();
+      ctx.restore();
+    }
+    // 衣领
+    fillRR(-8, -W_CLOTH_H / 2, 16, 10, 3, '#d8c9a8');
+    // 长衣身
+    fillRR(-W_CLOTH_W / 2, -W_CLOTH_H / 2 + 8, W_CLOTH_W, W_CLOTH_H - 8, 10, color);
+    // 下摆阴影
+    fillRR(-W_CLOTH_W / 2 + 7, W_CLOTH_H / 2 - 20, W_CLOTH_W - 14, 14, 6, 'rgba(0,0,0,.16)');
     ctx.restore();
+
+    if (letter) {
+      ctx.save();
+      ctx.fillStyle = '#241d13';
+      ctx.font = '700 24px "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(letter).toUpperCase(), x, y + 6);
+      ctx.restore();
+    }
+  }
+
+  function drawWardrobeCenteredLines(text, y, maxChars, fontSize, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.font = '700 ' + fontSize + 'px "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const chars = String(text).split('');
+    const lines = [];
+    for (let i = 0; i < chars.length; i += maxChars) {
+      lines.push(chars.slice(i, i + maxChars).join(''));
+    }
+    if (!lines.length) lines.push('');
+    const step = fontSize + 6;
+    const startY = y - (lines.length - 1) * step / 2;
+    lines.forEach(function (line, i) { ctx.fillText(line, 720, startY + i * step); });
+    ctx.restore();
+  }
+
+  function drawWardrobeHooks() {
+    const n = wardrobe.target.length;
+    if (!n) return;
+    // 挂衣横杆
+    const first = wardrobeHookX(0);
+    const last = wardrobeHookX(n - 1);
+    ctx.strokeStyle = '#8a6a48';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(first - 42, W_HOOK_Y);
+    ctx.lineTo(last + 42, W_HOOK_Y);
+    ctx.stroke();
+
+    for (let i = 0; i < n; i++) {
+      const hx = wardrobeHookX(i);
+      fillRR(hx - 3, W_HOOK_Y, 6, 14, 3, '#c9a672');
+      circle(hx, W_HOOK_Y + 2, 5, '#e0c6a3');
+      const ci = wardrobe.placed[i];
+      if (ci != null && ci >= 0) {
+        const it = wardrobe.letters[ci];
+        drawClothItem(hx, W_HOOK_Y + 18 + W_CLOTH_H / 2, it.color, 0, it.letter, false);
+      } else {
+        // 空位虚线框
+        ctx.strokeStyle = 'rgba(247,236,221,.3)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        rr(hx - W_CLOTH_W / 2, W_HOOK_Y + 18, W_CLOTH_W, W_CLOTH_H, 10);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
   }
 
   function drawWardrobeScene() {
@@ -1543,54 +1689,39 @@
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, VW, FLOOR_Y);
 
-    // 衣柜柜体
-    fillRR(400, 250, 640, 420, 14, '#5a4128');
-    fillRR(416, 266, 608, 388, 10, '#6b4f31');
-    ctx.strokeStyle = 'rgba(0,0,0,.25)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(740, 266);
-    ctx.lineTo(740, 654);
-    ctx.stroke();
-
-    // 挂钩（低排 / 高排）
-    W_HOOKS.forEach(function (hook) {
-      drawHookBar(hook.x, hook.y, hook.high);
-    });
-
     const floor = ctx.createLinearGradient(0, FLOOR_Y, 0, VH);
     floor.addColorStop(0, '#2b2016');
     floor.addColorStop(1, '#17110c');
     ctx.fillStyle = floor;
     ctx.fillRect(0, FLOOR_Y, VW, VH - FLOOR_Y);
 
-    // 地上散落的衣服
-    W_CLOTHES.forEach(function (c) {
-      if (c.hookIndex !== -1) return;
-      drawClothItem(c.x, FLOOR_Y - 6, c.color, 0.18);
-    });
+    // 衣柜柜体（放大，减少四周留白）
+    fillRR(300, 230, 840, 440, 18, '#5a4128');
+    fillRR(318, 248, 804, 404, 12, '#6b4f31');
 
-    // 已挂好的衣服
-    W_CLOTHES.forEach(function (c) {
-      if (c.hookIndex === -1) return;
-      const hook = W_HOOKS[c.hookIndex];
-      drawClothItem(hook.x, hook.y + 8, c.color, 0);
-    });
-
-    drawPerson({
-      x: wardrobe.x,
-      feetY: wardrobe.feetY,
-      scale: 0.6,
-      palette: playerPalette(),
-      facing: wardrobe.facing,
-      walk: wardrobe.walk
-    });
-
-    // 手中衣服跟随人物
-    if (wardrobe.holding >= 0) {
-      const c = W_CLOTHES[wardrobe.holding];
-      drawClothItem(wardrobe.x + wardrobe.facing * 46, wardrobe.feetY - 118, c.color, 0);
+    // 顶部：进度 + 中文释义
+    if (!wardrobe.words.length) {
+      drawWardrobeCenteredLines('本轮没有可拼的单词', 450, 24, 34, 'rgba(247,236,221,.9)');
+    } else {
+      const item = wardrobe.words[Math.min(wardrobe.index, wardrobe.words.length - 1)];
+      drawWardrobeCenteredLines('第 ' + (wardrobe.index + 1) + ' / ' + wardrobe.words.length + ' 个单词', 128, 34, 24, 'rgba(247,236,221,.72)');
+      drawWardrobeCenteredLines('释义：' + item.zh, 186, 22, 34, '#fbe9c9');
     }
+
+    // 衣架 + 已挂的衣服
+    drawWardrobeHooks();
+
+    // 反馈（拼对 / 拼错答案）
+    if (wardrobe.feedback) {
+      const fc = wardrobe.solved ? '#8ff0c0' : (wardrobe.wrong ? '#ffb3a8' : 'rgba(247,236,221,.8)');
+      drawWardrobeCenteredLines(wardrobe.feedback, 712, 28, 24, fc);
+    }
+
+    // 空地上并排的衣服（未挂起，选中的亮起）
+    wardrobe.letters.forEach(function (item, i) {
+      if (item.used) return;
+      drawClothItem(item.x, item.y, item.color, 0, item.letter, wardrobe.selected === i);
+    });
 
     ctx.restore();
   }
@@ -1609,7 +1740,7 @@
     if (window.DormTalk && window.DormTalk.setPaused) window.DormTalk.setPaused(true);
     resetWardrobe();
     kicker.textContent = 'FOCUS · 衣柜';
-    title.textContent = '整理衣柜';
+    title.textContent = '衣柜拼单词';
     exitBtn.innerHTML = '收好衣服 <kbd>Esc</kbd>';
     playScene();
     revealAfterBlack();
@@ -2372,7 +2503,7 @@ ctx.restore();
     canvas.addEventListener('pointerdown', function (event) {
       if (mode === 'wardrobe') {
         event.preventDefault();
-        wardrobeAction();
+        handleWardrobeClick(event);
         return;
       }
       if (mode !== 'focus' || focus.phase !== 'closeup' || focus.sitT > 0) return;
