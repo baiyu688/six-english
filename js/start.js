@@ -76,6 +76,46 @@
     return pack ? (pack.nativeName || pack.name || pack.code) : (code || 'en');
   }
 
+  let voiceProbeAt = 0;
+
+  /* 当前选择的语言是否有可用的系统朗读语音；没有则提示不要跟读 */
+  function languageVoiceNoteText(pack) {
+    if (!pack) return '';
+    if (!('speechSynthesis' in window)) {
+      return '当前浏览器不支持语音朗读，' + (pack.nativeName || '该语言') + '的发音无法播放，请不要跟读学习。';
+    }
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) {
+      if (!voiceProbeAt) voiceProbeAt = Date.now();
+      if (Date.now() - voiceProbeAt < 1000) return '';
+      return '当前设备没有可用的语音朗读，' + (pack.nativeName || '该语言') + '的发音无法播放，请不要跟读学习。';
+    }
+    const speech = pack.speech || {};
+    const exactRe = speech.voice;
+    if (!exactRe) return '';
+    if (voices.some(function (v) { return exactRe.test(v.lang); })) return '';
+
+    const name = pack.nativeName || pack.name || '该语言';
+    const fallbackRe = speech.fallbackVoice;
+    const hasFallback = fallbackRe
+      ? voices.some(function (v) { return fallbackRe.test(v.lang); })
+      : false;
+    return hasFallback
+      ? '当前系统没有' + name + '专用语音包，朗读会使用备用发音，可能不标准，请不要跟读学习。建议安装' + name + '语音包后刷新页面。'
+      : '当前系统没有' + name + '语音包，朗读发音可能不标准，请不要跟读学习。建议安装' + name + '语音包后刷新页面。';
+  }
+
+  function updateLanguageVoiceNote() {
+    const note = document.getElementById('languageVoiceNote');
+    if (!note) return;
+    const pack = window.DormLanguage && window.DormLanguage.get
+      ? window.DormLanguage.get(ui.language)
+      : null;
+    const text = languageVoiceNoteText(pack);
+    note.textContent = text;
+    note.hidden = !text;
+  }
+
   function renderLanguageOptions() {
     if (!languageOptions) return;
     const packs = languagePacks();
@@ -106,6 +146,7 @@
     const subtitleEl = document.getElementById('startSubtitle');
     if (titleEl) titleEl.textContent = name + '生活体验';
     if (subtitleEl) subtitleEl.textContent = '推开公寓大门，用' + name + '过完这平凡又鲜活的一天。';
+    updateLanguageVoiceNote();
   }
 
   function formatTime(iso) {
@@ -554,6 +595,15 @@
     renderLanguageOptions();
     bindEvents();
     renderSave();
+
+    /* 系统语音列表可能异步加载；加载后重新检查当前语言是否有专用语音 */
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = updateLanguageVoiceNote;
+      setTimeout(updateLanguageVoiceNote, 800);
+      setTimeout(updateLanguageVoiceNote, 2200);
+    }
+
     loadSlots().then(tryAutoPlay);
   }
 

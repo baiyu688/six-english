@@ -50,6 +50,8 @@
     introZh: $('introZh'),
     introZhBtn: $('introZhBtn'),
     introEnter: $('introEnter'),
+    cineVoiceWarning: $('cineVoiceWarning'),
+    cineVoiceWarningText: $('cineVoiceWarningText'),
     voiceMonitor: $('voiceMonitor'),
     voiceStatus: $('voiceStatus'),
     voiceBars: $('voiceBars'),
@@ -142,6 +144,7 @@
     const modes = document.querySelectorAll('.wb-mode');
     if (modes[0]) modes[0].textContent = uiText('modeHideText', '遮原文猜中文');
     if (modes[1]) modes[1].textContent = uiText('modeHideMeaning', '遮中文猜原文');
+    syncVoiceWarning();
   }
 
   /* 语言包统一用 text / gloss；兼容旧英语数据的 en / zh */
@@ -160,6 +163,7 @@
   if (Language && Language.onChange) {
     Language.onChange(function () {
       STORY = currentStory();
+      syncVoiceWarning();
     });
   }
   const CJK_RE = /[\u4e00-\u9fff]/;
@@ -690,6 +694,60 @@
 
   /* ---------- 朗读 ---------- */
   const voiceWarned = {};
+  let voiceProbeAt = 0;
+
+  /* 检测当前语言是否有可用的系统语音；voices 尚未加载时返回 pending，避免误报 */
+  function detectVoiceSupport() {
+    if (!('speechSynthesis' in window)) {
+      return { available: false, exact: false, fallback: false, pending: false };
+    }
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) {
+      if (!voiceProbeAt) voiceProbeAt = Date.now();
+      if (Date.now() - voiceProbeAt > 1000) {
+        return { available: false, exact: false, fallback: false, pending: false };
+      }
+      return { available: true, exact: false, fallback: false, pending: true };
+    }
+    const speech = speechConfig();
+    const exactRe = speech.voice || /^en[-_]US/i;
+    const fallbackRe = speech.fallbackVoice || /^en/i;
+    const exact = voices.some(function (v) { return exactRe.test(v.lang); });
+    const fallback = exact || voices.some(function (v) { return fallbackRe.test(v.lang); });
+    return { available: true, exact: exact, fallback: fallback, pending: false };
+  }
+
+  /* 语音包缺失 / 只能用备用发音时，在对话面板持续提示：朗读不标准，不要跟读 */
+  function syncVoiceWarning() {
+    const box = els.cineVoiceWarning;
+    const text = els.cineVoiceWarningText;
+    if (!box || !text) return;
+
+    const status = detectVoiceSupport();
+    if (status.pending) {
+      box.hidden = true;
+      return;
+    }
+
+    const pack = languagePack();
+    const name = (pack && pack.nativeName) || '该语言';
+    let message = '';
+    if (!status.available) {
+      message = '当前设备没有可用的语音朗读，' + name + '的发音无法播放，请不要跟读学习。';
+    } else if (!status.exact) {
+      message = status.fallback
+        ? '当前系统没有' + name + '专用语音包，朗读会使用备用发音，可能不标准，请不要跟读学习。建议安装' + name + '语音包后刷新页面。'
+        : '当前系统没有' + name + '语音包，朗读发音可能不标准，请不要跟读学习。建议安装' + name + '语音包后刷新页面。';
+    }
+
+    if (message) {
+      text.textContent = message;
+      box.hidden = false;
+    } else {
+      text.textContent = '';
+      box.hidden = true;
+    }
+  }
 
   function speak(text, force) {
     if (!force && !state.chatOpen && !chatUI.active) return;
@@ -712,12 +770,13 @@
         || voices.find(function (v) { return fallbackRe.test(v.lang); });
       if (preferred) utter.voice = preferred;
 
-      /* 没有对应语言的语音时明确提示，避免误以为是粤语/日语发音 */
-      const hasExact = voices.some(function (v) { return voiceRe.test(v.lang); });
-      if (voices.length && speech.warnOnFallback && !hasExact && !voiceWarned[lang]) {
+      /* 没有对应语言的标准语音时明确提示，避免误把备用发音当成该语言来跟读 */
+      const status = detectVoiceSupport();
+      if (status.available && !status.pending && !status.exact && !voiceWarned[lang]) {
         voiceWarned[lang] = true;
+        syncVoiceWarning();
         const name = (languagePack() && languagePack().nativeName) || '该语言';
-        toast('当前浏览器没有' + name + '朗读语音，暂时使用系统默认发音。可在系统设置中安装对应语言的语音包。');
+        toast('当前没有' + name + '标准语音，朗读可能不标准，请不要刻意跟读模仿。');
       }
 
       window.speechSynthesis.speak(utter);
@@ -730,6 +789,7 @@
     if (!host || !host.messages) return;
     chatUI.active = host;
     state.chatOpen = true;
+    syncVoiceWarning();
     els.interactPrompt.hidden = true;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     game.setPaused(true);
@@ -1856,12 +1916,17 @@
       window.speechSynthesis.getVoices();
       window.speechSynthesis.onvoiceschanged = function () {
         window.speechSynthesis.getVoices();
+        syncVoiceWarning();
       };
     }
 
     setTimeout(function () {
       toast('用 WASD 逛逛合租公寓，去敲 Emma 的房门');
     }, 900);
+
+    /* 部分浏览器不会触发 voiceschanged，延时再检测一次语音包 */
+    setTimeout(syncVoiceWarning, 800);
+    setTimeout(syncVoiceWarning, 2200);
   }
 
   function buildChapterInitial() {

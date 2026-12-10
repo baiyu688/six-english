@@ -607,6 +607,20 @@ body {
   gap: 6px;
 }
 
+/* 所选语言缺少系统语音包时的提醒：朗读不标准、不要跟读 */
+.language-voice-note {
+  margin: -4px 0 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #fff4e2;
+  border: 1px solid #f0d09a;
+  color: #8a5a1f;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.language-voice-note[hidden] { display: none; }
+
 .language-pill {
   font-family: inherit;
   font-size: 10.5px;
