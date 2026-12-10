@@ -66,6 +66,7 @@
     runDust: 0,
     animTime: 0,
     gender: 'male',
+    appearance: null,
     palette: PALETTES.male
   };
 
@@ -449,10 +450,39 @@
   }
 
   /* ---------- 外部状态接口 ---------- */
+  function applyAppearance(raw) {
+    const base = PALETTES[player.gender];
+    const App = window.DormAppearance;
+    if (!App) {
+      player.appearance = null;
+      player.palette = base;
+      return;
+    }
+    const app = App.normalize(raw, player.gender);
+    const female = player.gender === 'female';
+    player.appearance = app;
+    player.palette = {
+      hoodie: female ? app.bottom : app.hoodie,
+      hoodieDark: female ? App.shade(app.bottom, -10) : App.shade(app.hoodie, -12),
+      jeans: app.bottom,
+      shoe: base.shoe,
+      skin: app.skin,
+      hair: app.hair,
+      style: app.hairStyle,
+      accessory: app.accessory,
+      skirt: female,
+      bottom: app.bottom
+    };
+  }
+
   function setGender(gender) {
     if (gender !== 'female' && gender !== 'male') return;
     player.gender = gender;
-    player.palette = PALETTES[gender];
+    applyAppearance(window.DormAppearance ? window.DormAppearance.defaults(gender) : null);
+  }
+
+  function setAppearance(appearance) {
+    applyAppearance(appearance);
   }
 
   function setPaused(value) {
@@ -475,6 +505,7 @@
   function getState() {
     return {
       gender: player.gender,
+      appearance: player.appearance,
       x: Math.round(player.x),
       y: Math.round(player.y),
       scene: 'dorm'
@@ -484,6 +515,7 @@
   function applyState(state) {
     if (!state) return;
     setGender(state.gender);
+    if (state.appearance) setAppearance(state.appearance);
 
     let x = Number(state.x);
     let y = Number(state.y);
@@ -1319,7 +1351,7 @@
 
     // 腿
     const legLift = airborne ? 8 : 0;
-    ctx.fillStyle = p.jeans;
+    ctx.fillStyle = p.skirt ? p.skin : p.jeans;
     ctx.save();
     ctx.translate(-8, -34);
     ctx.rotate(swing * 0.22);
@@ -1343,20 +1375,36 @@
     fillRR(0, 0, 18, 8, 4, p.shoe);
     ctx.restore();
 
-    // 长发后层
-    if (p.style === 'long') {
-      ctx.fillStyle = p.hair;
-      rr(-23, -94, 46, 66, 20);
-      ctx.fill();
-    }
+    // 发型后层
+    drawHairBack(p);
 
     // 身体
-    ctx.fillStyle = p.hoodie;
-    rr(-19, -68, 38, 40, 14);
-    ctx.fill();
-    ctx.fillStyle = p.hoodieDark;
-    rr(-11, -46, 22, 13, 6);
-    ctx.fill();
+    if (p.skirt) {
+      // 连衣裙上衣
+      ctx.fillStyle = p.hoodie;
+      rr(-19, -68, 38, 32, 14);
+      ctx.fill();
+      // 裙摆
+      ctx.fillStyle = p.bottom;
+      ctx.beginPath();
+      ctx.moveTo(-20, -42);
+      ctx.lineTo(20, -42);
+      ctx.lineTo(26, -19);
+      ctx.lineTo(-26, -19);
+      ctx.closePath();
+      ctx.fill();
+      // 腰带
+      ctx.fillStyle = p.hoodieDark;
+      rr(-20, -44, 40, 5, 2.5);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = p.hoodie;
+      rr(-19, -68, 38, 40, 14);
+      ctx.fill();
+      ctx.fillStyle = p.hoodieDark;
+      rr(-11, -46, 22, 13, 6);
+      ctx.fill();
+    }
 
     // 手臂
     const armSwing = airborne ? -0.6 : swing * 0.25;
@@ -1380,33 +1428,7 @@
     circle(0, -88, 16, p.skin);
 
     // 头发
-    ctx.fillStyle = p.hair;
-    if (p.style === 'long') {
-      ctx.beginPath();
-      ctx.arc(0, -89, 16.5, Math.PI * 1.02, Math.PI * 2.02);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(5, -97, 13, 7, 0.18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      rr(-20, -90, 7, 38, 3.5);
-      ctx.fill();
-      ctx.beginPath();
-      rr(13, -90, 7, 38, 3.5);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(0, -89, 16.5, Math.PI * 1.02, Math.PI * 2.02);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(6, -97, 12, 7, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(-12, -86, 4, 10, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    drawHairFront(p);
 
     // 脸
     ctx.fillStyle = '#3a322c';
@@ -1424,14 +1446,157 @@
     ctx.fill();
 
     // 卫衣抽绳
-    ctx.strokeStyle = 'rgba(255, 255, 255, .6)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-10, -64);
-    ctx.lineTo(-7, -52);
-    ctx.stroke();
+    if (!p.skirt) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, .6)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10, -64);
+      ctx.lineTo(-7, -52);
+      ctx.stroke();
+    }
+
+    // 配饰
+    drawAccessory(p);
 
     ctx.restore();
+  }
+
+  /* 侧视发型：后层（长发 / 马尾） */
+  function drawHairBack(p) {
+    const style = p.style;
+    if (style !== 'long' && style !== 'twin' && style !== 'ponytail') return;
+    ctx.fillStyle = p.hair;
+    if (style === 'long') {
+      rr(-23, -94, 46, 66, 20);
+      ctx.fill();
+    } else if (style === 'twin') {
+      rr(-24, -96, 9, 44, 4.5);
+      ctx.fill();
+      rr(15, -96, 9, 44, 4.5);
+      ctx.fill();
+    } else {
+      rr(-25, -94, 9, 46, 4.5);
+      ctx.fill();
+    }
+  }
+
+  /* 侧视发型：发盖与装饰 */
+  function drawHairFront(p) {
+    const style = p.style;
+    if (style === 'bald') return;
+    ctx.fillStyle = p.hair;
+
+    if (style === 'buzz') {
+      ctx.beginPath();
+      ctx.arc(0, -89, 16.5, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+
+    if (style === 'curly') {
+      circle(-14, -99, 6, p.hair);
+      circle(-3, -105, 7, p.hair);
+      circle(8, -103, 6, p.hair);
+      circle(14, -93, 5, p.hair);
+      circle(-15, -88, 5, p.hair);
+      ctx.beginPath();
+      ctx.arc(0, -89, 16.5, Math.PI * 1.02, Math.PI * 2.02);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+
+    if (style === 'spiky') {
+      ctx.beginPath();
+      ctx.arc(0, -89, 16.5, Math.PI * 1.02, Math.PI * 2.02);
+      ctx.closePath();
+      ctx.fill();
+      const spikes = [
+        [-14, -101, -12, -113, -5, -103],
+        [-4, -104, 0, -117, 6, -104],
+        [6, -103, 12, -114, 15, -99]
+      ];
+      spikes.forEach(function (s) {
+        ctx.beginPath();
+        ctx.moveTo(s[0], s[1]);
+        ctx.lineTo(s[2], s[3]);
+        ctx.lineTo(s[4], s[5]);
+        ctx.closePath();
+        ctx.fill();
+      });
+      return;
+    }
+
+    // 通用发盖
+    ctx.beginPath();
+    ctx.arc(0, -89, 16.5, Math.PI * 1.02, Math.PI * 2.02);
+    ctx.closePath();
+    ctx.fill();
+
+    if (style === 'long') {
+      ctx.beginPath();
+      ctx.ellipse(5, -97, 13, 7, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      rr(-20, -90, 7, 38, 3.5);
+      ctx.fill();
+      rr(13, -90, 7, 38, 3.5);
+      ctx.fill();
+    } else if (style === 'short') {
+      ctx.beginPath();
+      ctx.ellipse(6, -97, 12, 7, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-12, -86, 4, 10, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style === 'twin') {
+      ctx.beginPath();
+      ctx.ellipse(5, -97, 12, 7, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      circle(-19, -92, 3.5, '#c9674f');
+      circle(14, -92, 3.5, '#c9674f');
+    } else if (style === 'ponytail') {
+      ctx.beginPath();
+      ctx.ellipse(6, -97, 12, 7, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      circle(-19, -94, 3.5, '#c9674f');
+    } else if (style === 'bun') {
+      circle(-2, -108, 8, p.hair);
+      ctx.beginPath();
+      ctx.ellipse(5, -98, 12, 7, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  /* 侧视配饰 */
+  function drawAccessory(p) {
+    if (p.accessory === 'glasses') {
+      ctx.strokeStyle = '#2f2a26';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(7, -88, 5.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(12.2, -88);
+      ctx.lineTo(16, -88);
+      ctx.stroke();
+    } else if (p.accessory === 'headphones') {
+      ctx.strokeStyle = '#2f2a26';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, -89, 18.5, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+      fillRR(-2, -92, 6, 12, 3, '#2f2a26');
+      fillRR(-1, -90, 3, 8, 1.5, '#4c8db0');
+    } else if (p.accessory === 'hat') {
+      ctx.fillStyle = '#b05f42';
+      ctx.beginPath();
+      ctx.arc(0, -89, 16.8, Math.PI * 1.02, Math.PI * 2.0);
+      ctx.closePath();
+      ctx.fill();
+      fillRR(5, -99, 15, 4, 2, '#964a31');
+      fillRR(-14, -104, 20, 4, 2, '#c97b5a');
+    }
   }
 
   function drawParticles() {
@@ -1679,6 +1844,7 @@
     setPaused: setPaused,
     isPaused: isPaused,
     setGender: setGender,
+    setAppearance: setAppearance,
     getState: getState,
     applyState: applyState,
     get mode() { return playerMode; },

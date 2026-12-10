@@ -45,6 +45,47 @@ def utc_now():
 
 MAX_WORDS = 400
 
+HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+HAIR_STYLES = {"long", "short", "twin", "ponytail", "bun", "buzz", "curly", "bald", "spiky"}
+ACCESSORIES = {"none", "glasses", "headphones", "hat"}
+DEFAULT_APPEARANCE = {
+    "female": {"hoodie": "#8fa99a", "bottom": "#8fa99a", "hair": "#5b4436", "skin": "#f1c7a5", "hairStyle": "long", "accessory": "none"},
+    "male": {"hoodie": "#7d99b5", "bottom": "#4f6577", "hair": "#3c352d", "skin": "#f0c6a4", "hairStyle": "short", "accessory": "none"},
+}
+
+
+def sanitize_appearance(raw, gender):
+    """形象字段白名单：颜色只接受 #rrggbb，发型 / 配饰只接受枚举值。"""
+    defaults = DEFAULT_APPEARANCE["male" if gender == "male" else "female"]
+    item = raw if isinstance(raw, dict) else {}
+
+    def color(key):
+        value = str(item.get(key) or "").lower()
+        return value if HEX_RE.match(value) else defaults[key]
+
+    hair_style = item.get("hairStyle")
+    if hair_style not in HAIR_STYLES:
+        hair_style = defaults["hairStyle"]
+
+    accessory = item.get("accessory")
+    if accessory not in ACCESSORIES:
+        accessory = defaults["accessory"]
+
+    bottom = str(item.get("bottom") or "").lower()
+    if not HEX_RE.match(bottom):
+        # 女生旧存档没有 bottom：把原来的卫衣颜色迁移为裙子颜色
+        legacy = str(item.get("hoodie") or "").lower() if gender == "female" else ""
+        bottom = legacy if HEX_RE.match(legacy) else defaults["bottom"]
+
+    return {
+        "hoodie": color("hoodie"),
+        "bottom": bottom,
+        "hair": color("hair"),
+        "skin": color("skin"),
+        "hairStyle": hair_style,
+        "accessory": accessory,
+    }
+
 
 def clamp_number(value, low, high, default):
     try:
@@ -120,9 +161,15 @@ def sanitize_record(payload, previous):
 
     created_at = payload.get("createdAt") or prev.get("createdAt") or utc_now()
 
+    if "appearance" in payload:
+        appearance = sanitize_appearance(payload.get("appearance"), gender)
+    else:
+        appearance = sanitize_appearance(prev.get("appearance"), gender)
+
     return {
         "version": 2,
         "gender": gender,
+        "appearance": appearance,
         "x": round(x, 2),
         "y": round(y, 2),
         "scene": "dorm",

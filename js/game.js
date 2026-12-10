@@ -50,6 +50,7 @@
         walk: 0,
         moving: false,
         gender: 'male',
+        appearance: null,
         palette: PALETTES.male
       };
       this.emma = {
@@ -240,7 +241,37 @@
     setGender(gender) {
       if (gender !== 'female' && gender !== 'male') return;
       this.player.gender = gender;
-      this.player.palette = PALETTES[gender];
+      this.applyAppearance(window.DormAppearance ? window.DormAppearance.defaults(gender) : null);
+    }
+
+    /* 应用开始页定制的颜色 / 发型 / 配饰 */
+    applyAppearance(raw) {
+      const base = PALETTES[this.player.gender];
+      const App = window.DormAppearance;
+      if (!App) {
+        this.player.appearance = null;
+        this.player.palette = base;
+        return;
+      }
+      const app = App.normalize(raw, this.player.gender);
+      const female = this.player.gender === 'female';
+      this.player.appearance = app;
+      this.player.palette = {
+        hoodie: female ? app.bottom : app.hoodie,
+        hoodieDark: female ? App.shade(app.bottom, -10) : App.shade(app.hoodie, -12),
+        jeans: app.bottom,
+        shoe: base.shoe,
+        skin: app.skin,
+        hair: app.hair,
+        style: app.hairStyle,
+        accessory: app.accessory,
+        skirt: female,
+        bottom: app.bottom
+      };
+    }
+
+    setAppearance(appearance) {
+      this.applyAppearance(appearance);
     }
 
     emitPrompt(target) {
@@ -905,7 +936,7 @@
       // 腿
       const liftL = moving ? Math.max(0, step) * 3 : 0;
       const liftR = moving ? Math.max(0, -step) * 3 : 0;
-      ctx.fillStyle = p.jeans;
+      ctx.fillStyle = p.skirt ? p.skin : p.jeans;
       rr(ctx, -9, -30 - liftL, 8, 27, 4);
       ctx.fill();
       rr(ctx, 2, -30 - liftR, 8, 27, 4);
@@ -916,20 +947,33 @@
       rr(ctx, 1, -5 - liftR, 11, 5, 3);
       ctx.fill();
 
-      // 长发后层（女生）
-      if (p.style === 'long') {
-        ctx.fillStyle = p.hair;
-        rr(ctx, -20, -96, 40, 62, 18);
-        ctx.fill();
-      }
+      // 发型后层
+      this.drawHairBack(ctx, p);
 
       // 身体
-      ctx.fillStyle = p.hoodie;
-      rr(ctx, -17, -64, 34, 36, 13);
-      ctx.fill();
-      ctx.fillStyle = p.hoodieDark;
-      rr(ctx, -10, -44, 20, 12, 5);
-      ctx.fill();
+      if (p.skirt) {
+        ctx.fillStyle = p.hoodie;
+        rr(ctx, -17, -64, 34, 28, 13);
+        ctx.fill();
+        ctx.fillStyle = p.bottom;
+        ctx.beginPath();
+        ctx.moveTo(-18, -40);
+        ctx.lineTo(18, -40);
+        ctx.lineTo(25, -18);
+        ctx.lineTo(-25, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = p.hoodieDark;
+        rr(ctx, -18, -42, 36, 4, 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = p.hoodie;
+        rr(ctx, -17, -64, 34, 36, 13);
+        ctx.fill();
+        ctx.fillStyle = p.hoodieDark;
+        rr(ctx, -10, -44, 20, 12, 5);
+        ctx.fill();
+      }
 
       // 手臂
       ctx.fillStyle = p.hoodieDark;
@@ -958,31 +1002,7 @@
       ctx.fill();
 
       // 头发
-      ctx.fillStyle = p.hair;
-      if (back) {
-        ctx.beginPath();
-        ctx.arc(0, -80, 15, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.arc(0, -81, 15, Math.PI * 0.98, Math.PI * 2.02);
-        ctx.closePath();
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(side ? 10 : 0, -88, 11, 7, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (p.style === 'long') {
-        rr(ctx, -22, -92, 7, 40, 3.5);
-        ctx.fill();
-        rr(ctx, 15, -92, 7, 40, 3.5);
-        ctx.fill();
-      }
-      if (p.bun) {
-        ctx.beginPath();
-        ctx.arc(0, -98, 7, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      this.drawHairFront(ctx, p, back, side);
 
       // 脸部
       if (!back) {
@@ -1014,7 +1034,10 @@
         ctx.fill();
       }
 
-      if (isPlayer) {
+      // 配饰
+      this.drawAccessory(ctx, p, back, side);
+
+      if (isPlayer && !p.skirt) {
         ctx.strokeStyle = 'rgba(255, 255, 255, .5)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -1024,6 +1047,146 @@
       }
 
       ctx.restore();
+    }
+
+    drawHairBack(ctx, p) {
+      if (p.style === 'long') {
+        fillRR(ctx, -20, -96, 40, 62, 18, p.hair);
+      } else if (p.style === 'twin') {
+        fillRR(ctx, -23, -95, 8, 40, 4, p.hair);
+        fillRR(ctx, 15, -95, 8, 40, 4, p.hair);
+      } else if (p.style === 'ponytail') {
+        fillRR(ctx, -24, -95, 8, 42, 4, p.hair);
+      }
+    }
+
+    drawHairFront(ctx, p, back, side) {
+      const style = p.style;
+      if (style === 'bald') return;
+      ctx.fillStyle = p.hair;
+
+      if (style === 'buzz') {
+        ctx.beginPath();
+        ctx.arc(0, -80, 15.2, Math.PI * 1.02, Math.PI * 1.98);
+        ctx.closePath();
+        ctx.fill();
+        return;
+      }
+
+      if (style === 'curly') {
+        const bumps = [[-13, -91, 5], [-5, -98, 6], [5, -98, 6], [13, -91, 5], [-14, -82, 4], [14, -82, 4]];
+        bumps.forEach(function (b) {
+          circle(ctx, b[0], b[1], b[2]);
+          ctx.fill();
+        });
+        ctx.beginPath();
+        ctx.arc(0, -80, 15, Math.PI * 0.98, Math.PI * 2.02);
+        ctx.closePath();
+        ctx.fill();
+        return;
+      }
+
+      if (style === 'spiky') {
+        ctx.beginPath();
+        ctx.arc(0, -80, 15, Math.PI * 0.98, Math.PI * 2.02);
+        ctx.closePath();
+        ctx.fill();
+        const spikes = [
+          [-12, -92, -10, -104, -4, -94],
+          [-3, -95, 0, -107, 5, -95],
+          [5, -94, 11, -104, 13, -90]
+        ];
+        spikes.forEach(function (s) {
+          ctx.beginPath();
+          ctx.moveTo(s[0], s[1]);
+          ctx.lineTo(s[2], s[3]);
+          ctx.lineTo(s[4], s[5]);
+          ctx.closePath();
+          ctx.fill();
+        });
+        return;
+      }
+
+      if (back) {
+        circle(ctx, 0, -80, 15);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, -81, 15, Math.PI * 0.98, Math.PI * 2.02);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(side ? 10 : 0, -88, 11, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (style === 'long') {
+        fillRR(ctx, -22, -92, 7, 40, 3.5, p.hair);
+        fillRR(ctx, 15, -92, 7, 40, 3.5, p.hair);
+      } else if (style === 'twin') {
+        ctx.fillStyle = '#c9674f';
+        circle(ctx, -19, -92, 3.2);
+        ctx.fill();
+        circle(ctx, 19, -92, 3.2);
+        ctx.fill();
+      } else if (style === 'ponytail') {
+        ctx.fillStyle = '#c9674f';
+        circle(ctx, -19, -94, 3.2);
+        ctx.fill();
+      } else if (style === 'bun') {
+        circle(ctx, 0, -98, 7);
+        ctx.fill();
+      } else if (style === 'short' && !back) {
+        ctx.beginPath();
+        ctx.ellipse(-13, -80, 3.6, 8, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    drawAccessory(ctx, p, back, side) {
+      if (p.accessory === 'glasses') {
+        if (back) return;
+        ctx.strokeStyle = '#2f2a26';
+        ctx.lineWidth = 1.6;
+        if (side) {
+          ctx.beginPath();
+          ctx.arc(-6, -80, 5.4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-10.4, -80);
+          ctx.lineTo(-15, -80);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(-5, -80, 5.4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(5, -80, 5.4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-0.4, -80);
+          ctx.lineTo(0.4, -80);
+          ctx.stroke();
+        }
+      } else if (p.accessory === 'headphones') {
+        ctx.strokeStyle = '#2f2a26';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -81, 17, Math.PI * 1.02, Math.PI * 1.98);
+        ctx.stroke();
+        fillRR(ctx, -19, -83, 6, 12, 3, '#2f2a26');
+        fillRR(ctx, 13, -83, 6, 12, 3, '#2f2a26');
+        fillRR(ctx, -18, -81, 3, 8, 1.5, '#4c8db0');
+        fillRR(ctx, 14, -81, 3, 8, 1.5, '#4c8db0');
+      } else if (p.accessory === 'hat') {
+        ctx.fillStyle = '#b05f42';
+        ctx.beginPath();
+        ctx.arc(0, -81, 15.4, Math.PI * 0.98, Math.PI * 2.0);
+        ctx.closePath();
+        ctx.fill();
+        fillRR(ctx, -14, -96, 28, 5, 2.5, '#c97b5a');
+        fillRR(ctx, -4, -94, 20, 4, 2, '#964a31');
+      }
     }
 
     drawEmmaTag(ctx) {

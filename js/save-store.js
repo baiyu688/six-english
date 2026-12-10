@@ -92,11 +92,23 @@
     } catch (err) { /* noop */ }
   }
 
-  function emptyRecord(gender) {
+  function normalizeAppearance(raw, gender) {
+    if (window.DormAppearance && window.DormAppearance.normalize) {
+      return window.DormAppearance.normalize(raw, gender);
+    }
+    return {
+      hoodie: '#8fa99a', hair: '#5b4436', skin: '#f1c7a5',
+      hairStyle: 'long', accessory: 'none'
+    };
+  }
+
+  function emptyRecord(gender, appearance) {
     const now = new Date().toISOString();
+    const normalizedGender = gender === 'male' ? 'male' : 'female';
     return {
       version: 2,
-      gender: gender === 'male' ? 'male' : 'female',
+      gender: normalizedGender,
+      appearance: normalizeAppearance(appearance, normalizedGender),
       createdAt: now,
       savedAt: now,
       scene: 'dorm',
@@ -138,10 +150,12 @@
 
     const dialogue = record.dialogue && typeof record.dialogue === 'object' ? record.dialogue : {};
     const beatIndex = Math.max(0, Math.min(99, parseInt(dialogue.beatIndex, 10) || 0));
+    const gender = record.gender === 'male' ? 'male' : 'female';
 
     return {
       version: 2,
-      gender: record.gender === 'male' ? 'male' : 'female',
+      gender: gender,
+      appearance: normalizeAppearance(record.appearance, gender),
       createdAt: record.createdAt || record.savedAt || new Date().toISOString(),
       savedAt: record.savedAt || new Date().toISOString(),
       scene: record.scene || 'dorm',
@@ -238,6 +252,7 @@
           id: slotId(index),
           save: {
             gender: normalized.gender,
+            appearance: normalized.appearance,
             x: normalized.action.x,
             y: normalized.action.y,
             scene: normalized.scene,

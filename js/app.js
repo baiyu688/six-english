@@ -1233,7 +1233,7 @@
     }
     if (voiceTimedOut) {
       if (hadSound) {
-        showVoiceResult('warn', '听到了声音，但没转成文字', '点“再试一次”，或换用 Edge 浏览器试试。');
+        showVoiceResult('warn', '听到了声音，但没转成文字', '点“再试一次”，或换用电脑的 Edge 浏览器或苹果的 salari 浏览器试试。');
       } else {
         showVoiceResult('warn', '没有听到声音', '确认麦克风没有静音，靠近一点再点麦克风说一次。');
       }
@@ -1366,7 +1366,7 @@
 
   function toggleMic() {
     if (!recognition) {
-      showVoiceResult('warn', '当前环境不支持麦克风录音', '请换成 Edge 或 Chrome 打开页面，也可以直接输入文字。');
+      showVoiceResult('warn', '当前环境不支持麦克风录音', '请换成电脑的 Edge 浏览器或苹果的 salari 浏览器打开页面，也可以直接输入文字。');
       return;
     }
     if (!state.chatOpen) return;
@@ -1439,6 +1439,9 @@
 
     if (game && typeof game.setGender === 'function' && state.record.gender) {
       game.setGender(state.record.gender);
+    }
+    if (game && typeof game.setAppearance === 'function' && state.record.appearance) {
+      game.setAppearance(state.record.appearance);
     }
 
     state.collected = state.record.words || {};
@@ -1657,6 +1660,11 @@
     },
     getGender: function () {
       return game && game.player && game.player.gender ? game.player.gender : 'male';
+    },
+    getAppearance: function () {
+      if (game && game.player && game.player.appearance) return game.player.appearance;
+      if (state.record && state.record.appearance) return state.record.appearance;
+      return null;
     },
     setPaused: function (on) {
       if (game) game.setPaused(!!on);

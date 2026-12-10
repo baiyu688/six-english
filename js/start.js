@@ -10,12 +10,25 @@
   const stage = document.querySelector('.stage');
   const screen = document.getElementById('startScreen');
   const stepWelcome = document.getElementById('stepWelcome');
-  const stepGender = document.getElementById('stepGender');
+  const stepAppearance = document.getElementById('stepAppearance');
 
-
-  const backBtn = document.getElementById('backBtn');
-  const startGameBtn = document.getElementById('startGameBtn');
-  const genderCards = Array.prototype.slice.call(document.querySelectorAll('.gender-card'));
+  const Appearance = window.DormAppearance;
+  const appearanceGender = document.getElementById('appearanceGender');
+  const appearanceBackBtn = document.getElementById('appearanceBackBtn');
+  const appearanceStartBtn = document.getElementById('appearanceStartBtn');
+  const avatarPreview = document.getElementById('avatarPreview');
+  const hairOptions = document.getElementById('hairOptions');
+  const accessoryOptions = document.getElementById('accessoryOptions');
+  const rowHoodie = document.getElementById('rowHoodie');
+  const labelBottom = document.getElementById('labelBottom');
+  const colorInputs = {
+    hoodie: document.getElementById('colorHoodie'),
+    bottom: document.getElementById('colorBottom'),
+    hair: document.getElementById('colorHair'),
+    skin: document.getElementById('colorSkin')
+  };
+  const swatchRows = Array.prototype.slice.call(document.querySelectorAll('.swatches'));
+  const genderButtons = Array.prototype.slice.call(document.querySelectorAll('.gender-pill'));
   const slotCards = Array.prototype.slice.call(document.querySelectorAll('.slot-card'));
   const deleteBtns = Array.prototype.slice.call(document.querySelectorAll('.slot-del'));
   const slotActions = document.getElementById('slotActions');
@@ -39,6 +52,7 @@
     activeSlot: Store.activeSlot(),
     selectedSlot: 1,
     selectedGender: '',
+    appearance: Appearance ? Appearance.defaults('female') : null,
     lastSaved: '',
     timer: 0
   };
@@ -86,16 +100,141 @@
 
   function showStep(step) {
     stepWelcome.hidden = step !== 'welcome';
-    stepGender.hidden = step !== 'gender';
+    stepAppearance.hidden = step !== 'appearance';
+  }
+
+  function appearanceDefaults(gender) {
+    return Appearance ? Appearance.defaults(gender) : {
+      hoodie: '#8fa99a', bottom: '#8fa99a', hair: '#5b4436',
+      skin: '#f1c7a5', hairStyle: 'long', accessory: 'none'
+    };
+  }
+
+  /* 生成色板、发型、配饰按钮（只生成一次） */
+  function buildAppearanceControls() {
+    if (!Appearance) return;
+
+    swatchRows.forEach(function (row) {
+      const target = row.getAttribute('data-target');
+      if (!target) return;
+      row.innerHTML = '';
+      Appearance.COLOR_PRESETS.forEach(function (color) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'swatch';
+        btn.style.background = color;
+        btn.title = color;
+        btn.setAttribute('data-color', color);
+        btn.addEventListener('click', function () {
+          ui.appearance[target] = color;
+          syncAppearance();
+        });
+        row.appendChild(btn);
+      });
+    });
+
+    if (hairOptions) {
+      hairOptions.innerHTML = '';
+      Appearance.HAIR_STYLES.forEach(function (item) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn';
+        btn.textContent = item.label;
+        btn.setAttribute('data-hair', item.id);
+        btn.addEventListener('click', function () {
+          ui.appearance.hairStyle = item.id;
+          syncAppearance();
+        });
+        hairOptions.appendChild(btn);
+      });
+    }
+
+    if (accessoryOptions) {
+      accessoryOptions.innerHTML = '';
+      Appearance.ACCESSORIES.forEach(function (item) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn';
+        btn.textContent = item.label;
+        btn.setAttribute('data-accessory', item.id);
+        btn.addEventListener('click', function () {
+          ui.appearance.accessory = item.id;
+          syncAppearance();
+        });
+        accessoryOptions.appendChild(btn);
+      });
+    }
+
+    Object.keys(colorInputs).forEach(function (target) {
+      const input = colorInputs[target];
+      if (!input) return;
+      input.addEventListener('input', function () {
+        ui.appearance[target] = input.value;
+        syncAppearance();
+      });
+    });
+  }
+
+  /* 把当前形象同步到控件、预览画布以及横版人物 */
+  function syncAppearance() {
+    if (!Appearance) return;
+    const female = (ui.selectedGender || 'female') !== 'male';
+    ui.appearance = Appearance.normalize(ui.appearance, ui.selectedGender || 'female');
+
+    // 男生显示卫衣颜色；裙子 / 裤子共用下装颜色
+    if (rowHoodie) rowHoodie.hidden = female;
+    if (labelBottom) labelBottom.textContent = female ? '连衣裙颜色' : '裤子颜色';
+    if (colorInputs.bottom) {
+      colorInputs.bottom.setAttribute('aria-label', female ? '连衣裙颜色' : '裤子颜色');
+    }
+
+    Object.keys(colorInputs).forEach(function (target) {
+      const input = colorInputs[target];
+      if (input && input.value.toLowerCase() !== ui.appearance[target]) {
+        input.value = ui.appearance[target];
+      }
+    });
+
+    swatchRows.forEach(function (row) {
+      const target = row.getAttribute('data-target');
+      const buttons = row.querySelectorAll('.swatch');
+      for (let i = 0; i < buttons.length; i++) {
+        const color = buttons[i].getAttribute('data-color');
+        buttons[i].classList.toggle('selected', color === ui.appearance[target]);
+      }
+    });
+
+    if (hairOptions) {
+      const hairBtns = hairOptions.querySelectorAll('[data-hair]');
+      for (let i = 0; i < hairBtns.length; i++) {
+        hairBtns[i].classList.toggle('selected', hairBtns[i].getAttribute('data-hair') === ui.appearance.hairStyle);
+      }
+    }
+
+    if (accessoryOptions) {
+      const accBtns = accessoryOptions.querySelectorAll('[data-accessory]');
+      for (let i = 0; i < accBtns.length; i++) {
+        accBtns[i].classList.toggle('selected', accBtns[i].getAttribute('data-accessory') === ui.appearance.accessory);
+      }
+    }
+
+    if (ui.selectedGender && game.setAppearance) game.setAppearance(ui.appearance);
+    if (avatarPreview) {
+      Appearance.drawAvatar(avatarPreview, {
+        gender: ui.selectedGender || 'female',
+        appearance: ui.appearance
+      });
+    }
   }
 
   function selectGender(gender, preview) {
     ui.selectedGender = gender;
-    genderCards.forEach(function (card) {
-      card.classList.toggle('selected', card.getAttribute('data-gender') === gender);
+    ui.appearance = appearanceDefaults(gender);
+    genderButtons.forEach(function (btn) {
+      btn.classList.toggle('selected', btn.getAttribute('data-gender') === gender);
     });
-    startGameBtn.disabled = !gender;
     if (preview !== false) game.setGender(gender);
+    syncAppearance();
   }
 
   function selectSlot(slot) {
@@ -163,6 +302,7 @@
     return {
       version: 2,
       gender: state.gender,
+      appearance: Appearance ? Appearance.normalize(ui.appearance, state.gender) : ui.appearance,
       createdAt: base.createdAt,
       savedAt: new Date().toISOString(),
       scene: 'dorm',
@@ -204,16 +344,10 @@
     location.href = 'action.html';
   }
 
-  function showGenderStep() {
-    showStep('gender');
-
-
-    if (!ui.selectedGender) {
-      const latest = ui.slots[1] && ui.slots[2]
-        ? (ui.slots[1].savedAt >= ui.slots[2].savedAt ? ui.slots[1] : ui.slots[2])
-        : (ui.slots[1] || ui.slots[2]);
-      if (latest) selectGender(latest.gender);
-    }
+  /* 开启新游戏：跳过独立性别页，直接进入形象定制（默认女生，可切换） */
+  function openAppearanceStep() {
+    selectGender('female');
+    showStep('appearance');
   }
 
   async function removeSlot(slot) {
@@ -264,7 +398,7 @@
           const ok = window.confirm('存档位 ' + slot + ' 已有存档（' + slotMetaText(existing) + '），开启新游戏会覆盖它，继续吗？');
           if (!ok) return;
         }
-        showGenderStep();
+        openAppearanceStep();
       });
     }
 
@@ -275,26 +409,31 @@
       });
     });
 
-    backBtn.addEventListener('click', function () {
-      showStep('welcome');
-      renderSave();
-    });
-
-    genderCards.forEach(function (card) {
-      card.addEventListener('click', function () {
-        selectGender(card.getAttribute('data-gender'));
+    genderButtons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectGender(btn.getAttribute('data-gender'));
       });
     });
 
-    startGameBtn.addEventListener('click', function () {
-      if (!ui.selectedGender) return;
-      const slot = ui.selectedSlot;
-      const fresh = Store.emptyRecord(ui.selectedGender);
-      fresh.action = { x: game.spawn.x, y: game.spawn.y, scene: 'dorm' };
-      game.reset();
-      game.setGender(ui.selectedGender);
-      begin(fresh, slot);
-    });
+    if (appearanceBackBtn) {
+      appearanceBackBtn.addEventListener('click', function () {
+        showStep('welcome');
+        renderSave();
+      });
+    }
+
+    if (appearanceStartBtn) {
+      appearanceStartBtn.addEventListener('click', function () {
+        if (!ui.selectedGender) return;
+        const slot = ui.selectedSlot;
+        const fresh = Store.emptyRecord(ui.selectedGender, ui.appearance);
+        fresh.action = { x: game.spawn.x, y: game.spawn.y, scene: 'dorm' };
+        game.reset();
+        game.setGender(ui.selectedGender);
+        if (game.setAppearance) game.setAppearance(ui.appearance);
+        begin(fresh, slot);
+      });
+    }
 
     saveStatus.addEventListener('click', function () {
       if (ui.started) persist(true);
@@ -313,9 +452,8 @@
     });
 
     window.addEventListener('keydown', function (event) {
-      if (!ui.started && event.key === 'Enter' && !stepGender.hidden && !startGameBtn.disabled) {
-        startGameBtn.click();
-      }
+      if (event.key !== 'Enter') return;
+      if (!stepAppearance.hidden && appearanceStartBtn) appearanceStartBtn.click();
     });
   }
 
@@ -334,6 +472,8 @@
     stage.classList.add('starting');
     screen.hidden = false;
     showStep('welcome');
+    buildAppearanceControls();
+    selectGender('female');
     bindEvents();
     renderSave();
     loadSlots().then(tryAutoPlay);

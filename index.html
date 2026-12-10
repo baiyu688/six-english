@@ -100,60 +100,65 @@
           <p class="start-note" id="backendNote">正在读取后端存档…</p>
         </div>
 
-        <div class="start-step" id="stepGender" hidden>
+        <div class="start-step" id="stepAppearance" hidden>
           <div class="step-title">
             <span>01</span>
-            <h2>选择你的角色</h2>
+            <h2>定制你的形象</h2>
           </div>
 
-          <div class="gender-grid">
-            <button class="gender-card" type="button" data-gender="female">
-              <span class="gender-portrait">
-                <svg viewBox="0 0 120 120" aria-hidden="true">
-                  <circle cx="60" cy="60" r="55" fill="#f7ecdd"/>
-                  <path d="M26 112 q0 -38 34 -38 q34 0 34 38 z" fill="#8fa99a"/>
-                  <circle cx="60" cy="50" r="23" fill="#f1c7a5"/>
-                  <path fill-rule="evenodd" transform="scale(1,0.7)" d="M36 70 q-3 -40 24 -40 q27 0 24 40 q-6 -8 -24 -8 q-18 0 -24 8 z " fill="#5b4436"/>
-                  <path d="M41 41 q-15 4 -17 25 q-2 16 3 23 q6 -4 7 -15 q1 -13 6 -23 q3 -7 1 -10 z" fill="#5b4436"/>
-                  <path d="M79 41 q15 4 17 25 q2 16 -3 23 q-6 -4 -7 -15 q-1 -13 -6 -23 q-3 -7 -1 -10 z" fill="#5b4436"/>
-                  <circle cx="52" cy="52" r="2" fill="#3a322c"/>
-                  <circle cx="68" cy="52" r="2" fill="#3a322c"/>
-                  <path d="M55 60 q5 4 10 0" stroke="#b4695a" stroke-width="2" fill="none" stroke-linecap="round"/>
-                  <path d="M47 76 q13 10 26 0" stroke="#7b9585" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-                </svg>
-              </span>
-              <strong>女生</strong>
-              <span class="gender-desc">长发 · 鼠尾草卫衣</span>
-              <span class="gender-check">✓</span>
-            </button>
-
-            <button class="gender-card" type="button" data-gender="male">
-              <span class="gender-portrait">
-                <svg viewBox="0 0 120 120" aria-hidden="true">
-                  <circle cx="60" cy="60" r="55" fill="#eef3f5"/>
-                  <path d="M26 112 q0 -38 34 -38 q34 0 34 38 z" fill="#7d99b5"/>
-                  <circle cx="60" cy="50" r="23" fill="#f0c6a4"/>
-                  <path transform="translate(-13,0) scale(1.21)" d="M37 45 q2 -27 23 -27 q21 0 23 27 q-7 -14 -23 -14 q-16 0 -23 14z" fill="#3c352d"/>
-                  <path d="M39 44 q-2 16 4 24 q-9 -6 -9 -24z" fill="#3c352d"/>
-                  <path d="M81 44 q2 16 -4 24 q9 -6 9 -24z" fill="#3c352d"/>
-                  <circle cx="52" cy="52" r="2" fill="#3a322c"/>
-                  <circle cx="68" cy="52" r="2" fill="#3a322c"/>
-                  <path d="M55 60 q5 4 10 0" stroke="#b4695a" stroke-width="2" fill="none" stroke-linecap="round"/>
-                  <path d="M47 76 q13 10 26 0" stroke="#6a869f" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-                </svg>
-              </span>
-              <strong>男生</strong>
-              <span class="gender-desc">短发 · 蓝色卫衣</span>
-              <span class="gender-check">✓</span>
-            </button>
+          <div class="gender-switch" id="appearanceGender">
+            <button class="gender-pill" type="button" data-gender="female">女生 · 连衣裙</button>
+            <button class="gender-pill" type="button" data-gender="male">男生 · 卫衣长裤</button>
           </div>
 
+          <div class="appearance-body">
+            <div class="appearance-preview">
+              <canvas id="avatarPreview" width="220" height="270" aria-label="角色形象预览"></canvas>
+              <p class="appearance-hint">选择后实时预览</p>
+            </div>
+
+            <div class="appearance-controls">
+              <div class="color-row" id="rowHoodie">
+                <span class="color-label">卫衣颜色</span>
+                <input class="color-input" id="colorHoodie" type="color" value="#8fa99a" aria-label="卫衣颜色">
+                <div class="swatches" data-target="hoodie"></div>
+              </div>
+
+              <div class="color-row" id="rowBottom">
+                <span class="color-label" id="labelBottom">连衣裙颜色</span>
+                <input class="color-input" id="colorBottom" type="color" value="#8fa99a" aria-label="连衣裙颜色">
+                <div class="swatches" data-target="bottom"></div>
+              </div>
+
+              <div class="color-row">
+                <span class="color-label">发色</span>
+                <input class="color-input" id="colorHair" type="color" value="#5b4436" aria-label="发色">
+                <div class="swatches" data-target="hair"></div>
+              </div>
+
+              <div class="color-row">
+                <span class="color-label">肤色</span>
+                <input class="color-input" id="colorSkin" type="color" value="#f1c7a5" aria-label="肤色">
+                <div class="swatches" data-target="skin"></div>
+              </div>
+
+              <div class="option-group">
+                <span class="color-label">发型</span>
+                <div class="option-grid" id="hairOptions"></div>
+              </div>
+
+              <div class="option-group">
+                <span class="color-label">配饰</span>
+                <div class="option-grid" id="accessoryOptions"></div>
+              </div>
+            </div>
+          </div>
 
           <div class="start-actions">
-            <button class="start-link" id="backBtn" type="button">返回</button>
-            <button class="start-primary" id="startGameBtn" type="button" disabled>进入游戏</button>
+            <button class="start-link" id="appearanceBackBtn" type="button">返回</button>
+            <button class="start-primary" id="appearanceStartBtn" type="button">进入游戏</button>
           </div>
-          <p class="start-note">新游戏会写入所选存档位；已有存档将被覆盖</p>
+          <p class="start-note">形象会与当前存档一起保存</p>
         </div>
       </div>
 
@@ -161,6 +166,7 @@
     </div>
   </div>
 
+  <script src="js/appearance.js"></script>
   <script src="js/save-store.js"></script>
   <script src="js/action.js"></script>
   <script src="js/start.js"></script>
