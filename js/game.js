@@ -73,6 +73,8 @@
 
       this.emmaPath = null;
       this.emmaArrive = null;
+      this.emmaWalkMode = null;
+      this.emmaWait = 1.6 + Math.random() * 2;
       this.cam = { x: 0, y: 0 };
       this.keys = new Set();
       this.joystick = { x: 0, y: 0, active: false };
@@ -620,9 +622,11 @@
       this.player.moving = false;
     }
 
-    /* ---------- 室友走动：供互动脚本让 Emma 走到指定点 ---------- */
+    /* ---------- 室友走动：命令式（被叫去某处）+ 卧室自由闲逛 ---------- */
     walkEmmaTo(tx, ty, onArrive) {
       this.emmaArrive = typeof onArrive === 'function' ? onArrive : null;
+      this.emmaWalkMode = 'command';
+      this.emmaWait = 0;
       const path = W.findPath(this.emma.x, this.emma.y, tx, ty);
       if (path && path.length) {
         this.emmaPath = path;
@@ -631,46 +635,94 @@
         this.emma.x = tx;
         this.emma.y = ty;
         this.emmaPath = null;
+        this.emmaWalkMode = null;
         const cb = this.emmaArrive;
         this.emmaArrive = null;
         if (cb) cb();
       }
     }
 
+    onEmmaArrive() {
+      const mode = this.emmaWalkMode;
+      this.emmaWalkMode = null;
+      this.emma.moving = false;
+      if (mode === 'command') {
+        const cb = this.emmaArrive;
+        this.emmaArrive = null;
+        if (cb) cb();
+      } else {
+        // 到达后停久一点，再继续下一小段
+        this.emmaWait = 2.2 + Math.random() * 2.8;
+      }
+    }
+
+    startEmmaWander() {
+      // 在自己卧室里随机找一个可走点（避开家具/墙），寻路绕过去
+      const b = { x1: 1980, y1: 200, x2: 2860, y2: 920 };
+      let target = null;
+      for (let i = 0; i < 24; i++) {
+        const x = b.x1 + Math.random() * (b.x2 - b.x1);
+        const y = b.y1 + Math.random() * (b.y2 - b.y1);
+        if (!W.isWalkable(x, y)) continue;
+        if (W.roomAt(x, y).id !== 'roommate') continue;
+        if (Math.hypot(x - this.emma.x, y - this.emma.y) < 90) continue;
+        target = { x: x, y: y };
+        break;
+      }
+      if (!target) {
+        this.emmaWait = 1.2;
+        return;
+      }
+      const path = W.findPath(this.emma.x, this.emma.y, target.x, target.y);
+      if (path && path.length) {
+        this.emmaPath = path;
+        this.emmaWalkMode = 'wander';
+      } else {
+        this.emmaWait = 1.0;
+      }
+    }
+
     updateEmma(dt) {
-      if (!this.emmaPath || !this.emmaPath.length) {
+      if (this.mode !== 'explore' || this.paused) {
         this.emma.moving = false;
         return;
       }
-      const p = this.emmaPath[0];
-      const dx = p.x - this.emma.x;
-      const dy = p.y - this.emma.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 6) {
-        this.emmaPath.shift();
-        if (!this.emmaPath.length) {
-          this.emma.moving = false;
-          const cb = this.emmaArrive;
-          this.emmaArrive = null;
-          if (cb) cb();
+      if (this.emmaPath && this.emmaPath.length) {
+        const p = this.emmaPath[0];
+        const dx = p.x - this.emma.x;
+        const dy = p.y - this.emma.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 6) {
+          this.emmaPath.shift();
+          if (!this.emmaPath.length) this.onEmmaArrive();
+          return;
         }
+        const step = Math.min(dist, 210 * dt);
+        this.emma.x += (dx / dist) * step;
+        this.emma.y += (dy / dist) * step;
+        this.emma.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        this.emma.moving = true;
+        this.emma.walk += dt * 9.5;
         return;
       }
-      const step = Math.min(dist, 210 * dt);
-      this.emma.x += (dx / dist) * step;
-      this.emma.y += (dy / dist) * step;
-      this.emma.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-      this.emma.moving = true;
-      this.emma.walk += dt * 9.5;
+      this.emma.moving = false;
+      if (this.emmaWalkMode === 'command') return;
+      if (this.emmaWait > 0) {
+        this.emmaWait -= dt;
+        return;
+      }
+      this.startEmmaWander();
     }
 
     resetEmmaHome() {
       this.emmaPath = null;
       this.emmaArrive = null;
+      this.emmaWalkMode = null;
       this.emma.x = W.EMMA.x;
       this.emma.y = W.EMMA.y;
       this.emma.facing = 'down';
       this.emma.moving = false;
+      this.emmaWait = 1.4 + Math.random() * 2;
     }
 
     delayInteract(target) {
