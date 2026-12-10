@@ -1191,10 +1191,12 @@
       if (mode === 'wardrobe') updateWardrobe(dt);
       if (mode === 'sleep') updateSleep(dt);
       if (mode === 'plant') updatePlant(dt);
+      if (mode === 'dining') updateDining(dt);
       if (mode === 'dialog') drawDialogScene();
       else if (mode === 'wardrobe') drawWardrobeScene();
       else if (mode === 'sleep') drawSleepScene();
       else if (mode === 'plant') drawPlantScene();
+      else if (mode === 'dining') drawDiningScene();
       else drawFocusScene();
       raf = requestAnimationFrame(step);
     });
@@ -1298,7 +1300,7 @@
     } catch (err) { /* noop */ }
 
     if (was === 'dialog' && window.DormTalk) window.DormTalk.detachChat();
-    if ((was === 'focus' || was === 'wardrobe' || was === 'sleep' || was === 'plant') && window.DormTalk && window.DormTalk.setPaused) {
+    if ((was === 'focus' || was === 'wardrobe' || was === 'sleep' || was === 'plant' || was === 'dining') && window.DormTalk && window.DormTalk.setPaused) {
       window.DormTalk.setPaused(false);
     }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -2164,6 +2166,172 @@
     else if (plantSys.watering) tip = '正在浇水…叶子在慢慢舒展。';
     else tip = '叶子发黄发蔫了——走近它，按 E（或点「浇水」）给它浇水。';
     drawWardrobeCenteredLines(tip, 96, 30, 26, plantSys.done ? '#9fe6b8' : '#f6e4c6');
+
+    ctx.restore();
+  }
+
+  /* ---------- 和室友一起吃饭特写：横版两人吃饭 → 渐黑 ---------- */
+  const diningSys = { t: 0, phase: 'eat', fade: 0, finished: false };
+  let diningOnDone = null;
+  const EMMA_EAT_PALETTE = {
+    hoodie: '#c97b5a', hoodieDark: '#b86a4b', skin: '#f2c9a8',
+    hair: '#4a3a30', bun: true, style: 'bun'
+  };
+
+  function openDining(onDone) {
+    if (mode || opening) return;
+    opening = true;
+    mode = 'dining';
+    diningOnDone = typeof onDone === 'function' ? onDone : null;
+    showRoot();
+    dialogSec.hidden = true;
+    focusSec.hidden = false;
+    root.classList.add('focus-mode');
+    root.classList.remove('task-open');
+    if (window.DormTalk && window.DormTalk.setPaused) window.DormTalk.setPaused(true);
+    diningSys.t = 0;
+    diningSys.phase = 'eat';
+    diningSys.fade = 0;
+    diningSys.finished = false;
+    kicker.textContent = 'FOCUS · 餐桌';
+    title.textContent = '和 Emma 一起吃饭';
+    exitBtn.innerHTML = '结束 <kbd>Esc</kbd>';
+    focusHint.hidden = true;
+    focusControls.hidden = true;
+    playScene();
+    revealAfterBlack();
+    setTimeout(function () { opening = false; }, 520);
+  }
+
+  function updateDining(dt) {
+    diningSys.t += dt;
+    if (diningSys.phase === 'eat') {
+      if (diningSys.t >= 2.6) {
+        diningSys.phase = 'fade';
+        diningSys.t = 0;
+      }
+    } else if (diningSys.phase === 'fade') {
+      diningSys.fade = Math.min(1, diningSys.t / 1.1);
+      if (diningSys.fade >= 1 && !diningSys.finished) {
+        diningSys.finished = true;
+        const cb = diningOnDone;
+        diningOnDone = null;
+        if (cb) cb();
+        closeCinema();
+      }
+    }
+  }
+
+  function drawDiningPlate(px, py) {
+    ctx.fillStyle = '#fffdf8';
+    ctx.beginPath();
+    ctx.ellipse(px, py, 46, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e2d6c4';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#d9a05a';
+    ctx.beginPath();
+    ctx.ellipse(px, py - 2, 30, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8fae7a';
+    ctx.beginPath();
+    ctx.ellipse(px - 8, py - 6, 10, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawSeatedEater(cx, pal, phase) {
+    // 身体（下半被餐桌挡住）
+    fillRR(cx - 74, 470, 148, 200, 44, pal.hoodie);
+    fillRR(cx - 28, 476, 56, 16, 8, pal.hoodieDark);
+    // 脖子
+    ctx.fillStyle = pal.skin;
+    ctx.fillRect(cx - 13, 452, 26, 24);
+    // 头
+    circle(cx, 420, 42, pal.skin);
+    // 头发
+    ctx.fillStyle = pal.hair;
+    ctx.beginPath();
+    ctx.arc(cx, 420, 43, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.fill();
+    if (pal.bun) circle(cx, 372, 16, pal.hair);
+    if (pal.style === 'long') {
+      fillRR(cx - 46, 402, 14, 58, 6, pal.hair);
+      fillRR(cx + 32, 402, 14, 58, 6, pal.hair);
+    } else if (pal.style === 'twin') {
+      fillRR(cx - 50, 408, 12, 42, 5, pal.hair);
+      fillRR(cx + 38, 408, 12, 42, 5, pal.hair);
+    }
+    // 脸
+    circle(cx - 14, 424, 4, '#3a322c');
+    circle(cx + 14, 424, 4, '#3a322c');
+    ctx.strokeStyle = '#b4695a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, 438, 8, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+    // 拿叉子的手臂 + 进食动作
+    const lift = Math.sin(time * 4.2 + phase) * 0.5 + 0.5;
+    const sx = cx + 44;
+    const sy = 528;
+    const hx = cx + 40;
+    const hy = 512 - lift * 74;
+    ctx.strokeStyle = pal.hoodieDark;
+    ctx.lineWidth = 24;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(hx, hy);
+    ctx.stroke();
+    circle(hx, hy, 11, pal.skin);
+    ctx.strokeStyle = '#cfd6da';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(hx + 2, hy - 4);
+    ctx.lineTo(hx + 4, hy - 22);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(hx - 2, hy - 22);
+    ctx.lineTo(hx + 10, hy - 22);
+    ctx.stroke();
+  }
+
+  function drawDiningScene() {
+    ctx.fillStyle = '#17110c';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    applyRoomTransform();
+
+    const wall = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+    wall.addColorStop(0, '#2a231d');
+    wall.addColorStop(0.55, '#3a3027');
+    wall.addColorStop(1, '#4b3c2e');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, VW, FLOOR_Y);
+
+    // 先画两人（下半会被桌子挡住）
+    drawSeatedEater(430, playerPalette(), 0);
+    drawSeatedEater(1010, EMMA_EAT_PALETTE, 1.4);
+
+    // 餐桌
+    fillRR(230, 600, 980, 170, 20, '#a8805a', '#8a6642', 3);
+    fillRR(250, 614, 940, 60, 12, '#c69a6e', '#a8814f', 2);
+    fillRR(330, 760, 36, 70, 8, '#7f5c3b');
+    fillRR(1074, 760, 36, 70, 8, '#7f5c3b');
+
+    // 餐盘
+    drawDiningPlate(430, 664);
+    drawDiningPlate(1010, 664);
+
+    // 顶部提示
+    drawWardrobeCenteredLines('和 Emma 一起吃饭 · 边吃边聊', 120, 30, 26, '#f6e4c6');
+
+    // 渐黑
+    if (diningSys.fade > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,' + diningSys.fade + ')';
+      ctx.fillRect(0, 0, VW, VH);
+    }
 
     ctx.restore();
   }
@@ -3047,7 +3215,7 @@ ctx.restore();
         event.stopPropagation();
         if (mode === 'dialog') {
           closeCinema();
-        } else if (mode === 'wardrobe' || mode === 'sleep' || mode === 'plant') {
+        } else if (mode === 'wardrobe' || mode === 'sleep' || mode === 'plant' || mode === 'dining') {
           closeCinema();
         } else if (focus.phase === 'fp') {
           if (focus.task) closeTask();
@@ -3135,6 +3303,7 @@ ctx.restore();
 
   window.__wardrobeState = wardrobe;
   window.__plantState = plantSys;
+  window.__diningState = diningSys;
 
   window.Cinema = {
     openDialog: openDialog,
@@ -3142,6 +3311,7 @@ ctx.restore();
     openWardrobe: openWardrobe,
     openSleep: openSleep,
     openPlant: openPlant,
+    openDining: openDining,
     close: closeCinema,
     forceClose: closeCinema,
     isOpen: function () { return !!mode; },

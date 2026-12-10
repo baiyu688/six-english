@@ -49,7 +49,8 @@
       vocab: ['delivery', 'nutritious', 'dining'],
       options: [
         { label: '点外卖', result: '外卖 30 分钟送达——等餐的时间把 delivery 和 order 都练了一遍。' },
-        { label: '自己做 pasta', result: '厨房飘香，Emma 出来蹭饭，还夸你煮的意面 nutritious。' }
+        { label: '自己做 pasta', result: '厨房飘香，Emma 出来蹭饭，还夸你煮的意面 nutritious。' },
+        { label: '和室友一起吃', together: true, result: '' }
       ]
     },
     tv: {
@@ -224,6 +225,28 @@
       btn.textContent = opt.label;
       btn.addEventListener('click', function () {
         els.body.querySelectorAll('.activity-btn').forEach(function (b) { b.disabled = true; });
+
+        // 和室友一起吃：让 Emma 走过来 → 横版特写两个人吃饭 → 渐黑 → Emma 回房间
+        if (opt.together) {
+          collect(act.vocab);
+          const game = ctx && ctx.game;
+          if (!(window.Cinema && window.Cinema.openDining)) {
+            showResult('两个人一起吃了顿热闹的晚饭——顺手记住了 delivery 和 dining。', true);
+            return;
+          }
+          closeActivity();
+          if (game && game.walkEmmaTo) {
+            if (ctx && ctx.toast) ctx.toast('Emma 正从房间走过来…');
+            game.walkEmmaTo(1440, 1600, function () {
+              window.Cinema.openDining(function () {
+                if (game.resetEmmaHome) game.resetEmmaHome();
+              });
+            });
+          } else {
+            window.Cinema.openDining(null);
+          }
+          return;
+        }
 
         // 睡觉：关弹框 → 进横版睡觉特写（时间流逝动画）
         if (opt.sleep) {

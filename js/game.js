@@ -71,6 +71,8 @@
         }
       };
 
+      this.emmaPath = null;
+      this.emmaArrive = null;
       this.cam = { x: 0, y: 0 };
       this.keys = new Set();
       this.joystick = { x: 0, y: 0, active: false };
@@ -389,6 +391,7 @@
       }
 
       this.updateDoors(dt);
+      this.updateEmma(dt);
 
       if (this.mode === 'dialog') {
         const dx = this.emma.x - this.player.x;
@@ -617,6 +620,59 @@
       this.player.moving = false;
     }
 
+    /* ---------- 室友走动：供互动脚本让 Emma 走到指定点 ---------- */
+    walkEmmaTo(tx, ty, onArrive) {
+      this.emmaArrive = typeof onArrive === 'function' ? onArrive : null;
+      const path = W.findPath(this.emma.x, this.emma.y, tx, ty);
+      if (path && path.length) {
+        this.emmaPath = path;
+      } else {
+        // 找不到路径就落到目标附近，保证流程还能继续
+        this.emma.x = tx;
+        this.emma.y = ty;
+        this.emmaPath = null;
+        const cb = this.emmaArrive;
+        this.emmaArrive = null;
+        if (cb) cb();
+      }
+    }
+
+    updateEmma(dt) {
+      if (!this.emmaPath || !this.emmaPath.length) {
+        this.emma.moving = false;
+        return;
+      }
+      const p = this.emmaPath[0];
+      const dx = p.x - this.emma.x;
+      const dy = p.y - this.emma.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 6) {
+        this.emmaPath.shift();
+        if (!this.emmaPath.length) {
+          this.emma.moving = false;
+          const cb = this.emmaArrive;
+          this.emmaArrive = null;
+          if (cb) cb();
+        }
+        return;
+      }
+      const step = Math.min(dist, 210 * dt);
+      this.emma.x += (dx / dist) * step;
+      this.emma.y += (dy / dist) * step;
+      this.emma.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+      this.emma.moving = true;
+      this.emma.walk += dt * 9.5;
+    }
+
+    resetEmmaHome() {
+      this.emmaPath = null;
+      this.emmaArrive = null;
+      this.emma.x = W.EMMA.x;
+      this.emma.y = W.EMMA.y;
+      this.emma.facing = 'down';
+      this.emma.moving = false;
+    }
+
     delayInteract(target) {
       setTimeout(() => {
         if (this.mode !== 'explore' || this.paused) return;
@@ -667,7 +723,8 @@
           x: p.x,
           y: p.y,
           radius: p.r,
-          rect: furnitureFor(p.id),
+          reach: p.reach,
+          rect: furnitureFor(p.furnitureId || p.id),
           prop: p
         });
       });
@@ -685,7 +742,7 @@
     }
 
     targetReach(t) {
-      if (t && t.type === 'prop') return t.rect ? 54 : t.radius;
+      if (t && t.type === 'prop') return (t.reach || (t.rect ? 54 : t.radius));
       return t.radius;
     }
 
@@ -739,7 +796,7 @@
       }
       for (let i = 0; i < W.PROPS.length; i++) {
         const p = W.PROPS[i];
-        const f = furnitureFor(p.id);
+        const f = furnitureFor(p.furnitureId || p.id);
         if (f) {
           if (wx >= f.x - 8 && wx <= f.x + f.w + 8 && wy >= f.y - 8 && wy <= f.y + f.h + 8) {
             return this.getTargetById(p.id);

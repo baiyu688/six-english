@@ -1468,7 +1468,7 @@
     { id: 'counter', label: '查看厨房台面', x: 400, y: 1062, r: 110, inspect: '台面上还留着昨晚的 pasta，水槽里泡着一只杯子。' },
     { id: 'sofa', label: '查看沙发', x: 1465, y: 200, r: 130, inspect: '客厅的沙发 sofa 很软，周末可以窝在这里看一整天剧。' },
     { id: 'tv', label: '查看电视', x: 1470, y: 745, r: 110, inspect: '电视还停在上次的频道，遥控器就放在茶几上。' },
-    { id: 'dining', label: '查看餐桌', x: 1490, y: 1405, r: 115, inspect: '餐桌上摊着外卖菜单，晚上可以约 Emma 一起点餐。' },
+    { id: 'dining', label: '查看餐桌', x: 1490, y: 1405, r: 115, reach: 74, furnitureId: 'dining-table', inspect: '餐桌上摊着外卖菜单，晚上可以约 Emma 一起点餐。' },
     { id: 'bathtub', label: '查看浴缸', x: 2080, y: 1120, r: 125, inspect: '浴缸 bathtub 擦得很干净，热水要等一会儿才来。' },
     { id: 'washer', label: '查看洗衣机', x: 1960, y: 1760, r: 100, inspect: '洗衣机里还转着上一桶衣服，得记得一会儿来晾。' }
   ];
