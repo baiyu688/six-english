@@ -587,6 +587,51 @@ body {
 }
 
 /* 选择存档位提示 + 选中态 + 动作按钮排 */
+.language-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.language-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #6f5f4c;
+  white-space: nowrap;
+}
+
+.language-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.language-pill {
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #e6d8c3;
+  background: #fffdf8;
+  color: #6f5f4c;
+  cursor: pointer;
+  transition: .18s;
+}
+
+.language-pill:hover {
+  border-color: #d3bfa2;
+  background: #fff;
+}
+
+.language-pill.selected {
+  border-color: #b05f42;
+  background: #fbf1ea;
+  color: #a2532f;
+  font-weight: 600;
+  box-shadow: 0 3px 8px rgba(176, 95, 66, .14);
+}
+
 .slot-required {
   margin: 0 0 12px;
   padding: 9px 12px;

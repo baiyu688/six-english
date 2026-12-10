@@ -2,7 +2,7 @@
  * window.DormStore
  * 记录结构（v2）：
  * {
- *   version: 2, gender, createdAt, savedAt,
+ *   version: 2, gender, language, createdAt, savedAt,
  *   x, y, scene,                       // 顶层兼容后端旧字段
  *   action:   { x, y, scene },         // 2D 横版
  *   dialogue: { beatIndex, started, turns }, // 对话 / 探索模式
@@ -102,12 +102,20 @@
     };
   }
 
-  function emptyRecord(gender, appearance) {
+  function normalizeLanguage(code) {
+    if (window.DormLanguage && window.DormLanguage.normalizeCode) {
+      return window.DormLanguage.normalizeCode(code);
+    }
+    return 'en';
+  }
+
+  function emptyRecord(gender, appearance, language) {
     const now = new Date().toISOString();
     const normalizedGender = gender === 'male' ? 'male' : 'female';
     return {
       version: 2,
       gender: normalizedGender,
+      language: normalizeLanguage(language),
       appearance: normalizeAppearance(appearance, normalizedGender),
       createdAt: now,
       savedAt: now,
@@ -155,6 +163,7 @@
     return {
       version: 2,
       gender: gender,
+      language: normalizeLanguage(record.language),
       appearance: normalizeAppearance(record.appearance, gender),
       createdAt: record.createdAt || record.savedAt || new Date().toISOString(),
       savedAt: record.savedAt || new Date().toISOString(),
@@ -252,6 +261,7 @@
           id: slotId(index),
           save: {
             gender: normalized.gender,
+            language: normalized.language,
             appearance: normalized.appearance,
             x: normalized.action.x,
             y: normalized.action.y,

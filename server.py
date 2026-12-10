@@ -46,6 +46,7 @@ def utc_now():
 MAX_WORDS = 400
 
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+LANGUAGE_RE = re.compile(r"^[a-z]{2,3}(-[a-z0-9]{2,8})?$")
 HAIR_STYLES = {"long", "short", "twin", "ponytail", "bun", "buzz", "curly", "bald", "spiky"}
 ACCESSORIES = {"none", "glasses", "headphones", "hat"}
 DEFAULT_APPEARANCE = {
@@ -128,6 +129,10 @@ def sanitize_record(payload, previous):
     if gender not in ("male", "female"):
         raise ValueError("invalid gender")
 
+    language = str(payload.get("language") or prev.get("language") or "en").strip().lower().replace("_", "-")
+    if not LANGUAGE_RE.match(language):
+        language = "en"
+
     action = payload.get("action") if isinstance(payload.get("action"), dict) else {}
 
     raw_x = action.get("x", payload.get("x", prev.get("x", 620)))
@@ -169,6 +174,7 @@ def sanitize_record(payload, previous):
     return {
         "version": 2,
         "gender": gender,
+        "language": language,
         "appearance": appearance,
         "x": round(x, 2),
         "y": round(y, 2),

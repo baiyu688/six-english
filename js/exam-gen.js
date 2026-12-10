@@ -36,11 +36,47 @@
 
   /* ---------------- 小工具 ---------------- */
 
+  function languageExam() {
+    var pack = window.DormLanguage && window.DormLanguage.active
+      ? window.DormLanguage.active()
+      : null;
+    return pack && pack.exam ? pack.exam : null;
+  }
+
+  var rulesAppliedFor = '';
+
+  /* 从当前语言包读取题库与判分规则；切换语言后自动重载对应历史。 */
+  function applyLanguageRules() {
+    var exam = languageExam();
+    var rules = exam && exam.rules;
+    if (!rules) return;
+    var key = (exam.code || '') + '|' + (rules.historyKey || '');
+    if (key === rulesAppliedFor) return;
+    rulesAppliedFor = key;
+    MIN_LEN = Number(rules.minLen) || MIN_LEN;
+    MAX_LEN = Number(rules.maxLen) || MAX_LEN;
+    TARGET_LEN = Number(rules.targetLen) || TARGET_LEN;
+    RESERVE_CLOSE = Number(rules.reserveClose) || RESERVE_CLOSE;
+    if (rules.historyKey) HISTORY_KEY = rules.historyKey;
+    if (rules.family) FAMILY = rules.family;
+    loadHistory();
+  }
+
   function bank() {
+    var exam = languageExam();
+    if (exam) {
+      if (exam.enabled === false) return [];
+      if (Array.isArray(exam.questions)) return exam.questions;
+    }
     return Array.isArray(window.CET6_EXAM_QUESTIONS) ? window.CET6_EXAM_QUESTIONS : [];
   }
 
   function templates() {
+    var exam = languageExam();
+    if (exam) {
+      if (exam.enabled === false) return [];
+      if (Array.isArray(exam.templates)) return exam.templates;
+    }
     return Array.isArray(window.CET6_EXAM_TEMPLATES) ? window.CET6_EXAM_TEMPLATES : [];
   }
 
@@ -324,6 +360,7 @@
    * 位次规则：开场句 -> 展开句 -> 收尾句；先在本主题内反复重拼，实在凑不出才借其他主题。
    */
   function assemble(opts) {
+    applyLanguageRules();
     var list = templates();
     if (!list.length) return null;
     var options = opts || {};
@@ -376,6 +413,7 @@
    * @param {{topic?:string, difficulty?:number, source?:'auto'|'bank'|'template'}} opts
    */
   function next(opts) {
+    applyLanguageRules();
     var options = opts || {};
     var weakness = topicWeights();
     var mode = options.source || 'auto';
@@ -508,6 +546,7 @@
   }
 
   function record(result) {
+    applyLanguageRules();
     if (!result || !result.id) return;
     history.push({
       id: result.id,
@@ -521,6 +560,7 @@
   }
 
   function stats() {
+    applyLanguageRules();
     var pool = bank();
     var tpls = templates();
     var byTopic = {};
@@ -538,6 +578,7 @@
   }
 
   function reset() {
+    applyLanguageRules();
     history = [];
     recentIds = [];
     saveHistory();

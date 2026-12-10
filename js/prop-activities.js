@@ -2,8 +2,14 @@
  * 由 app.js 在俯视角交互时调用 window.PropActivities.handle(propId)。
  */
 (function () {
-  const ACTIVITIES = {
-    bed: {
+  function activeWords() {
+    const pack = window.DormLanguage && window.DormLanguage.active
+      ? window.DormLanguage.active()
+      : null;
+    return (pack && pack.words) || (window.CET6 && window.CET6.words) || {};
+  }
+
+  const ACTIVITIES = {    bed: {
       title: '床铺 · 休息',
       sub: '床垫有点软，先躺下歇一会儿？',
       kind: 'choice',
@@ -106,6 +112,30 @@
     }
   };
 
+  function activePack() {
+    return window.DormLanguage && window.DormLanguage.active
+      ? window.DormLanguage.active()
+      : null;
+  }
+
+  function activeActivities() {
+    const pack = activePack();
+    return (pack && pack.activities) || {};
+  }
+
+  function activeUi() {
+    const pack = activePack();
+    return (pack && pack.ui) || {};
+  }
+
+  /* 语言包可按互动 id 覆盖文案；未覆盖时使用英语默认互动 */
+  function activityFor(id) {
+    const base = ACTIVITIES[id];
+    if (!base) return null;
+    const override = activeActivities()[id];
+    return override ? Object.assign({}, base, override) : base;
+  }
+
   const els = {};
   let ctx = null;
   let currentId = null;
@@ -128,7 +158,7 @@
 
   function collect(words) {
     const list = (words || []).filter(function (w) {
-      return w && window.CET6 && window.CET6.words[w];
+      return w && activeWords()[w];
     });
     if (!list.length) return;
     if (window.DormTalk && window.DormTalk.collect) window.DormTalk.collect(list);
@@ -136,12 +166,24 @@
   }
 
   function speak(text) {
+    if (window.DormTalk && window.DormTalk.speak) {
+      window.DormTalk.speak(String(text), true);
+      return;
+    }
     if (!('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(String(text));
-      utter.lang = 'en-US';
+      const pack = activePack();
+      const speech = (pack && pack.speech) || {};
+      utter.lang = speech.tts || 'en-US';
       utter.rate = 0.95;
+      const voices = window.speechSynthesis.getVoices();
+      const voiceRe = speech.voice || /^en[-_]US/i;
+      const fallbackRe = speech.fallbackVoice || /^en/i;
+      const voice = voices.find(function (v) { return voiceRe.test(v.lang); })
+        || voices.find(function (v) { return fallbackRe.test(v.lang); });
+      if (voice) utter.voice = voice;
       window.speechSynthesis.speak(utter);
     } catch (err) { /* noop */ }
   }
@@ -164,7 +206,7 @@
       renderPlant();
       return;
     }
-    const act = ACTIVITIES[id];
+    const act = activityFor(id);
     if (!act || !els.modal) return;
     currentId = id;
     current = act;
@@ -179,6 +221,11 @@
     els.modal.hidden = false;
     if (ctx && ctx.game) ctx.game.setPaused(true);
 
+    if (act.kind === 'unsupported') {
+      els.body.innerHTML = '<p class="activity-note">' +
+        (act.unsupportedText || activeUi().unsupportedActivity || '当前语言暂未开放这个互动。') + '</p>';
+      return;
+    }
     // 渲染异常时自动收起弹框并恢复游戏，避免「点不动」卡死
     try {
       if (act.kind === 'choice') renderChoice(act);
@@ -231,7 +278,7 @@
           collect(act.vocab);
           const game = ctx && ctx.game;
           if (!(window.Cinema && window.Cinema.openDining)) {
-            showResult('两个人一起吃了顿热闹的晚饭——顺手记住了 delivery 和 dining。', true);
+            showResult(opt.result || '两个人一起吃了顿热闹的晚饭。', true);
             return;
           }
           closeActivity();
@@ -386,7 +433,7 @@
   }
 
   function renderWordCards(act) {
-    const pool = Object.keys(window.CET6 ? window.CET6.words : {});
+    const pool = Object.keys(activeWords());
     if (!pool.length) {
       showResult('词库尚未加载，稍后再来复习吧。', false);
       return;
@@ -410,7 +457,7 @@
       return;
     }
     const word = state.cards[state.cardIndex];
-    const zh = window.CET6.words[word];
+    const zh = activeWords()[word];
     const card = document.createElement('p');
     card.className = 'activity-quiz-q';
     card.textContent = (state.cardIndex + 1) + '. ' + word + ' 的意思是？';
@@ -418,8 +465,8 @@
 
     const options = [zh];
     while (options.length < 4) {
-      const w = Object.keys(window.CET6.words)[Math.floor(Math.random() * Object.keys(window.CET6.words).length)];
-      const other = window.CET6.words[w];
+      const w = Object.keys(activeWords())[Math.floor(Math.random() * Object.keys(activeWords()).length)];
+      const other = activeWords()[w];
       if (other && options.indexOf(other) === -1) options.push(other);
     }
     const shuffled = options.slice().sort(function () { return Math.random() - 0.5; });
@@ -519,12 +566,14 @@
 
   function renderPlant() {
     els.body.innerHTML = '';
+    const custom = activeActivities().plant || {};
     const note = document.createElement('p');
     note.className = 'activity-note good';
-    note.textContent = '浇好了！清清的水流进土里，叶子舒展开来——你顺手记住了 moisture 和 flourish。';
+    note.textContent = custom.doneText
+      || '浇好了！清清的水流进土里，叶子舒展开来——你顺手记住了 moisture 和 flourish。';
     els.body.appendChild(note);
     state.done = true;
-    collect(['moisture', 'flourish', 'sprinkle']);
+    collect(custom.vocab || ['moisture', 'flourish', 'sprinkle']);
   }
 
   /* ---------- 对外接口 ---------- */
@@ -540,7 +589,7 @@
       }
       return false;
     }
-    if (!ACTIVITIES[propId]) return false;
+    if (!activityFor(propId)) return false;
     openActivity(propId);
     return true;
   }

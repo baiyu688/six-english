@@ -29,6 +29,7 @@
   };
   const swatchRows = Array.prototype.slice.call(document.querySelectorAll('.swatches'));
   const genderButtons = Array.prototype.slice.call(document.querySelectorAll('.gender-pill'));
+  const languageOptions = document.getElementById('languageOptions');
   const slotCards = Array.prototype.slice.call(document.querySelectorAll('.slot-card'));
   const deleteBtns = Array.prototype.slice.call(document.querySelectorAll('.slot-del'));
   const slotActions = document.getElementById('slotActions');
@@ -52,6 +53,10 @@
     activeSlot: Store.activeSlot(),
     selectedSlot: 1,
     selectedGender: '',
+    language: (window.DormLanguage && window.DormLanguage.activeCode)
+      ? window.DormLanguage.activeCode()
+      : 'en',
+    languageLocked: false,
     appearance: Appearance ? Appearance.defaults('female') : null,
     lastSaved: '',
     timer: 0
@@ -59,6 +64,48 @@
 
   function genderLabel(gender) {
     return gender === 'female' ? '女生' : '男生';
+  }
+
+  function languagePacks() {
+    const list = window.DormLanguage && window.DormLanguage.list ? window.DormLanguage.list() : [];
+    return list.length ? list : [{ code: 'en', nativeName: '英语', name: 'English' }];
+  }
+
+  function languageLabel(code) {
+    const pack = window.DormLanguage && window.DormLanguage.get ? window.DormLanguage.get(code) : null;
+    return pack ? (pack.nativeName || pack.name || pack.code) : (code || 'en');
+  }
+
+  function renderLanguageOptions() {
+    if (!languageOptions) return;
+    const packs = languagePacks();
+    languageOptions.innerHTML = '';
+    packs.forEach(function (pack) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'language-pill' + (pack.code === ui.language ? ' selected' : '');
+      btn.textContent = pack.nativeName || pack.name || pack.code;
+      btn.setAttribute('data-language', pack.code);
+      btn.addEventListener('click', function () {
+        ui.language = pack.code;
+        ui.languageLocked = true;
+        if (window.DormLanguage && window.DormLanguage.setActive) {
+          window.DormLanguage.setActive(pack.code);
+        }
+        renderLanguageOptions();
+        renderSave();
+      });
+      languageOptions.appendChild(btn);
+    });
+
+    const current = window.DormLanguage && window.DormLanguage.get
+      ? window.DormLanguage.get(ui.language)
+      : null;
+    const name = current ? (current.nativeName || current.name || ui.language) : '英语';
+    const titleEl = document.getElementById('startLangName');
+    const subtitleEl = document.getElementById('startSubtitle');
+    if (titleEl) titleEl.textContent = name + '生活体验';
+    if (subtitleEl) subtitleEl.textContent = '推开公寓大门，用' + name + '过完这平凡又鲜活的一天。';
   }
 
   function formatTime(iso) {
@@ -81,7 +128,8 @@
   function slotMetaText(record) {
     if (!record) return '【空存档】';
     const words = Store.wordCount(record);
-    return '【' + genderLabel(record.gender) + '，宿舍，已学习 ' + words + ' 个单词】';
+    return '【' + languageLabel(record.language) + ' · ' + genderLabel(record.gender) +
+      '，宿舍，已学习 ' + words + ' 个单词】';
   }
 
   function countFound() {
@@ -246,6 +294,15 @@
       slotActions.hidden = false;
       if (continueBtn) continueBtn.hidden = !ui.slots[slot];
     }
+
+    const record = ui.slots[slot];
+    if (record && record.language && record.language !== ui.language) {
+      ui.language = record.language;
+      if (window.DormLanguage && window.DormLanguage.setActive) {
+        window.DormLanguage.setActive(record.language);
+      }
+      renderLanguageOptions();
+    }
   }
 
   /* ---------- 渲染 ---------- */
@@ -289,6 +346,15 @@
 
     ui.slots = await Store.loadAll();
     ui.loading = false;
+
+    const preferred = ui.slots[ui.activeSlot] || ui.slots[1] || ui.slots[2];
+    if (!ui.languageLocked && preferred && preferred.language) {
+      ui.language = preferred.language;
+      if (window.DormLanguage && window.DormLanguage.setActive) {
+        window.DormLanguage.setActive(ui.language);
+      }
+    }
+    renderLanguageOptions();
     renderSave();
 
     backendNote.textContent = location.protocol === 'file:'
@@ -302,6 +368,7 @@
     return {
       version: 2,
       gender: state.gender,
+      language: base.language || ui.language,
       appearance: Appearance ? Appearance.normalize(ui.appearance, state.gender) : ui.appearance,
       createdAt: base.createdAt,
       savedAt: new Date().toISOString(),
@@ -336,6 +403,9 @@
     ui.navigating = true;
     ui.activeSlot = slot || ui.selectedSlot || 1;
     Store.setActiveSlot(ui.activeSlot);
+    if (record && record.language && window.DormLanguage && window.DormLanguage.setActive) {
+      window.DormLanguage.setActive(record.language);
+    }
     try {
       if (record) await Store.save(ui.activeSlot, record);
     } catch (err) {
@@ -346,6 +416,9 @@
 
   /* 开启新游戏：跳过独立性别页，直接进入形象定制（默认女生，可切换） */
   function openAppearanceStep() {
+    if (window.DormLanguage && window.DormLanguage.setActive) {
+      window.DormLanguage.setActive(ui.language);
+    }
     selectGender('female');
     showStep('appearance');
   }
@@ -426,7 +499,7 @@
       appearanceStartBtn.addEventListener('click', function () {
         if (!ui.selectedGender) return;
         const slot = ui.selectedSlot;
-        const fresh = Store.emptyRecord(ui.selectedGender, ui.appearance);
+        const fresh = Store.emptyRecord(ui.selectedGender, ui.appearance, ui.language);
         fresh.action = { x: game.spawn.x, y: game.spawn.y, scene: 'dorm' };
         game.reset();
         game.setGender(ui.selectedGender);
@@ -474,6 +547,7 @@
     showStep('welcome');
     buildAppearanceControls();
     selectGender('female');
+    renderLanguageOptions();
     bindEvents();
     renderSave();
     loadSlots().then(tryAutoPlay);

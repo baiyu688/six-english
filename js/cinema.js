@@ -9,6 +9,14 @@
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   };
 
+  /* 当前语言包的词表；没有语言包时回退英语 */
+  function activeWords() {
+    const pack = window.DormLanguage && window.DormLanguage.active
+      ? window.DormLanguage.active()
+      : null;
+    return (pack && pack.words) || (window.CET6 && window.CET6.words) || {};
+  }
+
   const root = $('cinema');
   if (!root) return;
 
@@ -1321,7 +1329,7 @@
       const list = window.DormTalk.getUntriggered(12);
       if (list && list.length) return list[Math.floor(Math.random() * list.length)];
     }
-    const all = window.CET6 ? window.CET6.words : {};
+    const all = activeWords();
     const keys = Object.keys(all);
     if (!keys.length) return null;
     const key = keys[Math.floor(Math.random() * keys.length)];
@@ -1570,7 +1578,7 @@
   }
 
   function pickWardrobeWords(count) {
-    const all = (window.CET6 && window.CET6.words) ? window.CET6.words : {};
+    const all = activeWords();
     const pool = Object.keys(all).filter(function (k) {
       return /^[a-z]{4,10}$/.test(k) && all[k];
     });
@@ -1989,7 +1997,7 @@
   function finishPlantCollect() {
     if (plantSys.finished) return;
     plantSys.finished = true;
-    const all = (window.CET6 && window.CET6.words) ? window.CET6.words : {};
+    const all = activeWords();
     const vocab = ['moisture', 'flourish', 'sprinkle'];
     collectTasks(vocab.map(function (w) { return { word: w, zh: all[w] || '' }; }));
     if (window.PropActivities && window.PropActivities.finishPlant) window.PropActivities.finishPlant();
@@ -2404,7 +2412,7 @@
       (window.DormTalk.getUntriggered(count * 3) || []).forEach(take);
     }
     if (picked.length < count) {
-      const all = (window.CET6 && window.CET6.words) ? window.CET6.words : {};
+      const all = activeWords();
       const pool = Object.keys(all);
       while (pool.length && picked.length < count) {
         const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
@@ -2822,7 +2830,7 @@ ctx.restore();
       const list = window.DormTalk.getUntriggered(10);
       if (list && list.length) return list[Math.floor(Math.random() * list.length)];
     }
-    const all = window.CET6 ? window.CET6.words : {};
+    const all = activeWords();
     const keys = Object.keys(all);
     if (!keys.length) return { word: 'spacious', zh: '宽敞的' };
     const key = keys[Math.floor(Math.random() * keys.length)];
@@ -2830,7 +2838,7 @@ ctx.restore();
   }
 
   function wordZh(word) {
-    const all = window.CET6 ? window.CET6.words : {};
+    const all = activeWords();
     return all[word] || '六级词汇';
   }
 
@@ -2857,7 +2865,7 @@ ctx.restore();
   function startListeningTask() {
     const target = taskWord();
     openTaskPanel('听力练习 · 耳机');
-    const all = window.CET6 ? window.CET6.words : {};
+    const all = activeWords();
     const options = [target.zh];
     const keys = Object.keys(all);
     let guard = 0;
@@ -2932,6 +2940,17 @@ ctx.restore();
     }
 
     const item = window.ExamGen.next();
+    if (!item) {
+      const pack = window.DormLanguage && window.DormLanguage.active
+        ? window.DormLanguage.active()
+        : null;
+      const msg = (pack && pack.ui && pack.ui.unsupportedTranslation)
+        || '当前语言暂未提供翻译题库，先和室友练习日常对话吧。';
+      taskBody.innerHTML = '<p class="task-line">' + esc(msg) + '</p>' +
+        '<div class="task-actions"><button type="button" class="task-back" data-back>返回习题</button></div>';
+      taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+      return;
+    }
     const words = item.words || [];
     const len = item.zhLen || window.ExamGen.cjkLen(item.zh);
 
@@ -3001,6 +3020,18 @@ ctx.restore();
   }
 
   function startWritingTask() {
+    const pack = window.DormLanguage && window.DormLanguage.active
+      ? window.DormLanguage.active()
+      : null;
+    if (pack && pack.code !== 'en') {
+      openTaskPanel('写作表达 · 纸笔');
+      taskBody.innerHTML = '<p class="task-line">' +
+        esc((pack.ui && pack.ui.unsupportedWriting) || '当前语言暂未开放写作练习。') + '</p>' +
+        '<div class="task-actions"><button type="button" class="task-back" data-back>返回习题</button></div>';
+      taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+      return;
+    }
+
     const item = TASK_WRITINGS[Math.floor(Math.random() * TASK_WRITINGS.length)];
     openTaskPanel('写作表达 · 纸笔');
     taskBody.innerHTML =

@@ -62,8 +62,109 @@
     toast: $('toast')
   };
 
-  const STORY = window.DORM.story;
+  /* ---------- 语言包 ---------- */
+  const Language = window.DormLanguage;
+
+  function languagePack() {
+    return Language && Language.active ? Language.active() : null;
+  }
+
+  function currentStory() {
+    const pack = languagePack();
+    if (pack && pack.story && pack.story.length) return pack.story;
+    return (window.DORM && window.DORM.story) || [];
+  }
+
+  function currentChineseReply() {
+    const pack = languagePack();
+    return (pack && pack.chineseReply) || (window.DORM && window.DORM.chineseReply) || { en: '', zh: '' };
+  }
+
+  function speechConfig() {
+    const pack = languagePack();
+    return (pack && pack.speech) || {
+      asr: 'en-US',
+      tts: 'en-US',
+      voice: /^en[-_]US/i,
+      fallbackVoice: /^en/i,
+      voiceHints: /female|samantha|ava|jenny|aria|zira/i
+    };
+  }
+
+  function activeDict() {
+    const pack = languagePack();
+    if (pack && pack.words) return pack.words;
+    return (window.CET6 && window.CET6.words) || {};
+  }
+
+  function activeAnalyze(text, extraWords) {
+    const pack = languagePack();
+    if (pack && typeof pack.analyze === 'function') return pack.analyze(text, extraWords);
+    if (window.CET6 && window.CET6.analyze) return window.CET6.analyze(text, extraWords);
+    return { html: String(text || ''), words: [] };
+  }
+
+  function packUi() {
+    const pack = languagePack();
+    return (pack && pack.ui) || {};
+  }
+
+  function uiText(key, fallback) {
+    const ui = packUi();
+    return (ui && ui[key]) || fallback;
+  }
+
+  function inspectText(prop) {
+    const map = packUi().inspect || {};
+    return (prop && map[prop.id]) || (prop && prop.inspect) || '';
+  }
+
+  /* 把静态界面文案同步到当前语言包（词汇本、输入框、语音提示等） */
+  function applyLanguageUi() {
+    const ui = UI();
+    const input = ui && ui.input;
+    if (input) input.placeholder = uiText('inputPlaceholder', '用目标语言回一句…');
+    const title = document.getElementById('wordBookTitle');
+    if (title) title.textContent = uiText('wordBookTitle', '词汇本');
+    const hint = document.getElementById('wordBookHint');
+    if (hint) hint.textContent = uiText('wordBookHint', '点击卡片揭晓。');
+    const coach = document.getElementById('cineCoachHint');
+    if (coach) coach.textContent = uiText('coachHint', '试着用上本轮的目标词');
+    const label = document.querySelector('.word-label');
+    if (label) label.textContent = uiText('coachLabel', '本轮目标词');
+    const modes = document.querySelectorAll('.wb-mode');
+    if (modes[0]) modes[0].textContent = uiText('modeHideText', '遮原文猜中文');
+    if (modes[1]) modes[1].textContent = uiText('modeHideMeaning', '遮中文猜原文');
+  }
+
+  /* 语言包统一用 text / gloss；兼容旧英语数据的 en / zh */
+  function lineText(item) {
+    if (item == null) return '';
+    if (typeof item === 'string') return item;
+    return item.text != null ? item.text : (item.en || '');
+  }
+
+  function lineGloss(item) {
+    if (!item || typeof item === 'string') return '';
+    return item.gloss != null ? item.gloss : (item.zh || '');
+  }
+
+  let STORY = currentStory();
+  if (Language && Language.onChange) {
+    Language.onChange(function () {
+      STORY = currentStory();
+    });
+  }
   const CJK_RE = /[\u4e00-\u9fff]/;
+
+  function isNativeChinese(text) {
+    const value = String(text || '');
+    if (!CJK_RE.test(value)) return false;
+    // 日语假名、韩文谚文不算中文
+    if (/[\u3040-\u30ff]/.test(value)) return false;
+    if (/[\uac00-\ud7af]/.test(value)) return false;
+    return true;
+  }
   const Store = window.DormStore;
 
   const state = {
@@ -170,15 +271,15 @@
   function refreshCoach() {
     const beat = STORY[state.beatIndex];
     const hints = beat.hints.map(function (hint) {
-      const zh = window.CET6.words[hint] || '';
+      const zh = activeDict()[hint] || '';
       return '<b>' + hint + '</b><em>' + zh + '</em>';
     }).join('<span class="hint-sep">·</span>');
     const ui = UI();
     if (ui.coachHint) ui.coachHint.innerHTML = '试着用上 ' + hints;
     if (ui.suggestions) {
       ui.suggestions.innerHTML = beat.suggestions.map(function (item) {
-        var en = typeof item === 'string' ? item : item.en;
-        var zh = (item && item.zh) ? item.zh : '';
+        var en = lineText(item);
+        var zh = lineGloss(item);
         return '<button type="button" class="sug-chip">' +
           '<span class="sug-en">' + window.CET6.escapeHtml(en) + '</span>' +
           (zh ? '<span class="sug-zh">' + window.CET6.escapeHtml(zh) + '</span>' : '') +
@@ -280,7 +381,7 @@
 
   /* 还没触发过的六级词，供横版特写的对话与练习使用 */
   function untriggeredWords(limit) {
-    const all = window.CET6.words;
+    const all = activeDict();
     const pool = Object.keys(all).filter(function (key) { return !state.collected[key]; });
     const picked = [];
     const copy = pool.slice();
@@ -303,6 +404,10 @@
     els.wordBookSub.textContent = '单词本跟随当前存档位：与对话进度、横版位置一起写入同一个存档。';
     if (els.wordBookSaveName) els.wordBookSaveName.textContent = '存档位 ' + state.slot;
 
+    const modeButtons = document.querySelectorAll('.wb-mode');
+    if (modeButtons[0]) modeButtons[0].textContent = uiText('modeHideText', '遮原文猜中文');
+    if (modeButtons[1]) modeButtons[1].textContent = uiText('modeHideMeaning', '遮中文猜原文');
+
     Array.prototype.forEach.call(document.querySelectorAll('.wb-view'), function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-view') === state.wordView);
     });
@@ -315,8 +420,8 @@
     if (els.clearWordBook) els.clearWordBook.hidden = isAll;
 
     els.wordBookHint.textContent = isAll
-      ? '需要背诵的全部六级词汇都在这里（按字母排序）：绿色标记的词已在对话中触发过，点击喇叭听发音。'
-      : '遮英猜中：看中文想英文；遮中猜英：看英文想中文。点击卡片揭晓，点 × 删去不熟的词。';
+      ? uiText('allWordsHint', '需要背诵的全部目标词都在这里（按字母排序）：绿色标记的词已在对话中触发过，点击喇叭听发音。')
+      : uiText('wordBookHint', '遮原文猜中文；遮中猜原文。点击卡片揭晓，点 × 删去不熟的词。');
 
     if (isAll) renderAllWords(); else renderCollectedList();
   }
@@ -331,20 +436,21 @@
     });
 
     if (!list.length) {
-      els.wordBookList.innerHTML = '<p class="wordbook-empty">存档位 ' + state.slot + ' 还没有触发任何六级词，和 Emma 用英文聊聊试试吧。</p>';
+      els.wordBookList.innerHTML = '<p class="wordbook-empty">' +
+        (packUi().emptyWords || '这个存档位还没有触发任何目标词，和室友聊聊试试吧。') + '</p>';
       return;
     }
 
     const modeClass = state.wordMode === 'none' ? '' : ' ' + state.wordMode;
     els.wordBookList.innerHTML = list.map(function (item) {
       const word = window.CET6.escapeHtml(item.word);
-      const zh = window.CET6.escapeHtml(item.zh || '释义待补充');
+      const zh = window.CET6.escapeHtml(item.zh || packUi().fallbackMeaning || '释义待补充');
       return '<div class="wordbook-item' + modeClass + '" data-word="' + word + '" role="button" tabindex="0" aria-label="' + word + '，点击揭晓">' +
         '<span class="wb-pair">' +
           '<b class="wb-word">' + word + '</b>' +
           '<em class="wb-zh">' + zh + '</em>' +
-          '<span class="wb-cover wb-cover-word">英文 · 点按揭晓</span>' +
-          '<span class="wb-cover wb-cover-zh">中文 · 点按揭晓</span>' +
+          '<span class="wb-cover wb-cover-word">' + (packUi().wordCover || '原文 · 点按揭晓') + '</span>' +
+          '<span class="wb-cover wb-cover-zh">' + (packUi().wordCoverZh || '中文 · 点按揭晓') + '</span>' +
         '</span>' +
         '<i class="wb-count">×' + item.count + '</i>' +
         '<button class="wb-audio" type="button" aria-label="朗读 ' + word + '">' + AUDIO_SVG + '</button>' +
@@ -355,7 +461,7 @@
 
   /* 全部六级词汇汇总：词库按字母排序，已触发的词绿色高亮并显示次数 */
   function renderAllWords() {
-    const words = window.CET6.words;
+    const words = activeDict();
     const keys = Object.keys(words).sort(function (a, b) { return a.localeCompare(b); });
     const hit = keys.filter(function (key) { return state.collected[key]; }).length;
 
@@ -370,7 +476,7 @@
     els.allWordList.innerHTML = keys.map(function (key) {
       const entry = state.collected[key];
       const word = window.CET6.escapeHtml(key);
-      const zh = window.CET6.escapeHtml(words[key] || (entry && entry.zh) || '六级词汇');
+      const zh = window.CET6.escapeHtml(words[key] || (entry && entry.zh) || packUi().fallbackMeaning || '释义');
       return '<div class="wordbook-item all' + (entry ? ' hit' : '') + '" data-word="' + word + '">' +
         '<span class="wb-pair">' +
           '<b class="wb-word">' + word + '</b>' +
@@ -413,7 +519,7 @@
   function addMessage(role, text, extraWords, extraZh) {
     const box = UI().messages;
     if (!box) return;
-    const result = window.CET6.analyze(text, extraWords || []);
+    const result = activeAnalyze(text, extraWords || []);
     collectWords(result.words);
     const row = document.createElement('div');
     row.className = 'msg ' + role;
@@ -493,7 +599,7 @@
       if (result.words.length) {
         const meta = document.createElement('div');
         meta.className = 'msg-meta';
-        meta.textContent = '用上了 ' + result.words.length + ' 个六级词';
+        meta.textContent = uiText('usedWords', '用上了 {n} 个目标词').replace('{n}', result.words.length);
         body.appendChild(meta);
       }
 
@@ -569,27 +675,44 @@
       if (typeof item === 'string') {
         await npcSay(item);
       } else {
-        await npcSay(item.en, item.words, item.zh);
+        await npcSay(lineText(item), item.words, lineGloss(item));
       }
     }
     setBusy(false);
   }
 
   /* ---------- 朗读 ---------- */
+  const voiceWarned = {};
+
   function speak(text, force) {
     if (!force && !state.chatOpen && !chatUI.active) return;
     if ((!state.speakOn && !force) || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').trim());
-      utter.lang = 'en-US';
+      const speech = speechConfig();
+      const lang = speech.tts || 'en-US';
+      utter.lang = lang;
       utter.rate = 0.96;
       utter.pitch = 1.04;
       const voices = window.speechSynthesis.getVoices();
+      const voiceRe = speech.voice || /^en[-_]US/i;
+      const fallbackRe = speech.fallbackVoice || /^en/i;
+      const hints = speech.voiceHints || /female|samantha|ava|jenny|aria|zira/i;
       const preferred = voices.find(function (v) {
-        return /^en[-_]US/i.test(v.lang) && /female|samantha|ava|jenny|aria|zira/i.test(v.name);
-      }) || voices.find(function (v) { return /^en/i.test(v.lang); });
+        return voiceRe.test(v.lang) && hints.test(v.name);
+      }) || voices.find(function (v) { return voiceRe.test(v.lang); })
+        || voices.find(function (v) { return fallbackRe.test(v.lang); });
       if (preferred) utter.voice = preferred;
+
+      /* 没有对应语言的语音时明确提示，避免误以为是粤语/日语发音 */
+      const hasExact = voices.some(function (v) { return voiceRe.test(v.lang); });
+      if (voices.length && speech.warnOnFallback && !hasExact && !voiceWarned[lang]) {
+        voiceWarned[lang] = true;
+        const name = (languagePack() && languagePack().nativeName) || '该语言';
+        toast('当前浏览器没有' + name + '朗读语音，暂时使用系统默认发音。可在系统设置中安装对应语言的语音包。');
+      }
+
       window.speechSynthesis.speak(utter);
     } catch (err) { /* 忽略合成异常 */ }
   }
@@ -729,15 +852,14 @@
     let zh = '';
     if (matched) {
       line = matched.t;
-      zh = matched.zh || '';
+      zh = matched.gloss || matched.zh || '';
     } else {
       const fb = beat.fallback[state.fallbackCursor % beat.fallback.length];
       state.fallbackCursor += 1;
-      line = typeof fb === 'string' ? fb : fb.en;
-      zh = typeof fb === 'string' ? '' : (fb.zh || '');
+      line = lineText(fb);
+      zh = lineGloss(fb);
       if (state.turns >= 1 && beat.nudge) {
-        const nudge = typeof beat.nudge === 'string' ? beat.nudge : beat.nudge.en;
-        line = line + ' ' + nudge;
+        line = line + ' ' + lineText(beat.nudge);
       }
     }
 
@@ -766,7 +888,7 @@
         history: state.history,
         chapter: 'CH ' + beat.chapter + ' — ' + beat.title,
         hints: beat.hints.map(function (w) {
-          return w + ' (' + (window.CET6.words[w] || '') + ')';
+          return w + ' (' + (activeDict()[w] || '') + ')';
         }).join(', '),
         system: system
       });
@@ -783,14 +905,14 @@
       const last = state.history.length ? String(state.history[state.history.length - 1].content) : '';
       const fb = fallbackBeat.fallback[state.fallbackCursor % fallbackBeat.fallback.length];
       state.fallbackCursor += 1;
-      let line = typeof fb === 'string' ? fb : fb.en;
-      let zh = typeof fb === 'string' ? '' : (fb.zh || '');
+      let line = lineText(fb);
+      let zh = lineGloss(fb);
       const matched = fallbackBeat.replies.find(function (r) {
         return r.k.some(function (key) { return keywordHit(last, key); });
       });
       if (matched) {
         line = matched.t;
-        zh = matched.zh || '';
+        zh = matched.gloss || matched.zh || '';
       }
       await npcSay(line, [], zh);
     } finally {
@@ -807,9 +929,10 @@
     state.lastUserRow = addMessage('user', content);
     state.history.push({ role: 'user', content: content });
 
-    const isChinese = CJK_RE.test(content);
+    const activePack = languagePack();
+    const isChinese = !(activePack && activePack.allowCjk) && isNativeChinese(content);
     if (isChinese) {
-      await sayLines([window.DORM.chineseReply]);
+      await sayLines([currentChineseReply()]);
     }
 
     if (window.LLM && window.LLM.isReady && window.LLM.isReady()) {
@@ -825,7 +948,7 @@
 
     const beat = STORY[state.beatIndex];
     const hintWord = beat.hints[0];
-    const usedWords = window.CET6.analyze(content).words;
+    const usedWords = activeAnalyze(content).words;
     const usedHint = usedWords.some(function (w) { return w.word === hintWord; });
 
     if (shouldAdvance(content)) {
@@ -922,7 +1045,7 @@
         els.interactPrompt.hidden = true;
         return;
       }
-      toast(target.prop.inspect);
+      toast(inspectText(target.prop));
     }
   }
 
@@ -949,10 +1072,10 @@
       return;
     }
     if (els.introLine) {
-      els.introLine.textContent = "Hi! I'm Emma — your roommate next door. I'm a student here too, and I'm preparing for my CET-6. It's really nice to finally meet you.";
+      els.introLine.textContent = uiText('introText', "Hi! I'm Emma — your roommate next door.");
     }
     if (els.introZh) {
-      els.introZh.textContent = '嗨！我是 Emma——你隔壁的室友。我也是这里的学生，也在准备六级。终于见到你啦，很高兴认识你！';
+      els.introZh.textContent = uiText('introZh', '嗨！我是 Emma，你隔壁的室友。');
       els.introZh.hidden = true;
     }
     els.introModal.hidden = false;
@@ -994,7 +1117,7 @@
     if (!SR) return;
 
     recognition = new SR();
-    recognition.lang = 'en-US';
+    recognition.lang = speechConfig().asr || 'en-US';
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
@@ -1007,7 +1130,7 @@
         btn.classList.add('recording');
         btn.setAttribute('aria-label', '停止录音');
       }
-      setVoiceStatus('listening', '正在录音，请说英文…');
+      setVoiceStatus('listening', uiText('voiceListening', '正在录音…'));
     };
 
     recognition.onresult = function (event) {
@@ -1168,7 +1291,7 @@
     } else if (elapsed > 2.2 && voiceMaxLevel < VOICE_SILENT) {
       setVoiceStatus('quiet', '还没听到声音，靠近麦克风再说一次');
     } else {
-      setVoiceStatus('listening', '正在录音，请说英文…');
+      setVoiceStatus('listening', uiText('voiceListening', '正在录音…'));
     }
     voiceRaf = requestAnimationFrame(voiceLoop);
   }
@@ -1203,7 +1326,7 @@
       return ['录音被中断了', '再点一次麦克风重试。'];
     }
     if (type === 'language-not-supported') {
-      return ['当前浏览器不支持英文识别', '可以先直接输入文字。'];
+      return [uiText('voiceUnsupported', '当前浏览器不支持该语言识别'), uiText('voiceUnsupportedHint', '可以先直接输入文字。')];
     }
     return ['这次没有录成功', '再点一次麦克风试试，也可以先直接输入文字。'];
   }
@@ -1242,7 +1365,7 @@
     if (!hadSound) {
       showVoiceResult('warn', '没有听到声音', '确认麦克风没有静音，靠近一点再点麦克风说一次。');
     } else {
-      showVoiceResult('warn', '没有听清英文', '再说一次，或直接输入文字。');
+      showVoiceResult('warn', uiText('voiceNoSpeech', '没有听清'), uiText('voiceNoSpeechHint', '再说一次，或直接输入文字。'));
     }
   }
 
@@ -1345,7 +1468,7 @@
       }
       if (!voiceAnalyser) {
         voiceStartedAt = performance.now();
-        setVoiceStatus('listening', '正在录音，请说英文…');
+        setVoiceStatus('listening', uiText('voiceListening', '正在录音…'));
       }
       if (!voiceSession) {
         stopVoiceCapture();
@@ -1437,6 +1560,12 @@
     state.slot = Store.activeSlot();
     state.record = (await Store.loadSlot(state.slot)) || Store.emptyRecord('female');
 
+    if (state.record.language && window.DormLanguage && window.DormLanguage.setActive) {
+      window.DormLanguage.setActive(state.record.language);
+      STORY = currentStory();
+    }
+    applyLanguageUi();
+
     if (game && typeof game.setGender === 'function' && state.record.gender) {
       game.setGender(state.record.gender);
     }
@@ -1455,11 +1584,9 @@
     if (els.wordBookCountLabel) els.wordBookCountLabel.textContent = '存档位 ' + state.slot + ' · 已触发单词';
 
     const savedBeat = state.record.dialogue ? Number(state.record.dialogue.beatIndex) : 0;
-    if (Number.isFinite(savedBeat) && savedBeat > 0) {
-      state.beatIndex = Math.min(savedBeat, STORY.length - 1);
-      updateHUD();
-      refreshCoach();
-    }
+    state.beatIndex = Math.min(Number.isFinite(savedBeat) ? savedBeat : 0, STORY.length - 1);
+    updateHUD();
+    refreshCoach();
 
     if (els.wordBookModal && !els.wordBookModal.hidden) renderWordBook();
   }

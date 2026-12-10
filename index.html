@@ -59,12 +59,17 @@
       <div class="start-card" role="dialog" aria-modal="true" aria-labelledby="startTitle">
         <div class="start-head">
           <span class="start-eyebrow"><i></i>ENGLISH LIFE · DORM TALK</span>
-          <h1 id="startTitle">欢迎来到<em>英语生活体验</em></h1>
-          <p>推开公寓大门，用英语过完这平凡又鲜活的一天。</p>
+          <h1 id="startTitle">欢迎来到<em id="startLangName">英语生活体验</em></h1>
+          <p id="startSubtitle">推开公寓大门，用英语过完这平凡又鲜活的一天。</p>
         </div>
 
         <div class="start-step" id="stepWelcome">
-          <p class="slot-required">请先选择存档位 1 或 2</p>
+          <div class="language-block">
+            <span class="language-label">学习语言</span>
+            <div class="language-options" id="languageOptions"></div>
+          </div>
+
+          <p class="slot-required">请选择学习语言与存档位 1 或 2</p>
 
           <div class="save-slots">
             <div class="slot-item">
@@ -166,6 +171,10 @@
     </div>
   </div>
 
+  <script src="js/language.js"></script>
+  <script src="js/content/en.js"></script>
+  <script src="js/content/yue.js"></script>
+  <script src="js/content/ja.js"></script>
   <script src="js/appearance.js"></script>
   <script src="js/save-store.js"></script>
   <script src="js/action.js"></script>
