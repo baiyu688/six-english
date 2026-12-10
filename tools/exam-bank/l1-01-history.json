@@ -1,0 +1,66 @@
+{
+  "topic": "历史文化",
+  "items": [
+    {
+      "id": "sim-his-001",
+      "source": "simulated",
+      "topic": "历史文化",
+      "difficulty": 2,
+      "zh": "故宫位于北京城中心，是中国现存规模最大、保存最完整的古代宫殿建筑群。它始建于明代，先后有二十多位皇帝在这里居住和处理政务。故宫的建筑严格遵循对称原则，主要殿宇排列在一条南北中轴线上。这些建筑大多采用木结构，屋顶覆盖黄色琉璃瓦，色彩十分鲜明。如今，故宫已成为世界上参观人数最多的博物馆之一，每年接待的游客超过一千万人次。",
+      "refEn": "The Forbidden City is located in the center of Beijing and is the largest and best-preserved complex of ancient imperial palaces in China. Construction began in the Ming Dynasty, and more than twenty emperors lived and handled state affairs here. The buildings strictly follow the principle of symmetry, with the main halls arranged along a north-south central axis. Most of these buildings are built of wood, and their roofs are covered with yellow glazed tiles, which makes the colours very striking. Today the Forbidden City has become one of the most visited museums in the world, receiving more than ten million visitors each year.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "位于北京城中心", "en": ["is located in the center of Beijing", "lies in the centre of Beijing"], "weight": 10 },
+        { "id": "sp2", "zh": "规模最大、保存最完整的", "en": ["the largest and best-preserved"], "weight": 14 },
+        { "id": "sp3", "zh": "古代宫殿建筑群", "en": ["complex of ancient imperial palaces", "ancient imperial palace complex"], "weight": 12 },
+        { "id": "sp4", "zh": "始建于明代", "en": ["Construction began in the Ming Dynasty"], "weight": 10 },
+        { "id": "sp5", "zh": "处理政务", "en": ["handled state affairs", "dealt with state affairs"], "weight": 8 },
+        { "id": "sp6", "zh": "严格遵循对称原则", "en": ["strictly follow the principle of symmetry"], "weight": 14 },
+        { "id": "sp7", "zh": "南北中轴线", "en": ["a north-south central axis"], "weight": 10 },
+        { "id": "sp8", "zh": "覆盖黄色琉璃瓦", "en": ["covered with yellow glazed tiles"], "weight": 10 },
+        { "id": "sp9", "zh": "世界上参观人数最多的博物馆之一", "en": ["one of the most visited museums in the world"], "weight": 12 }
+      ],
+      "words": ["complex", "symmetry", "striking"],
+      "notes": "考被动语态与 with 复合结构；重点是建筑术语的固定译法。"
+    },
+    {
+      "id": "sim-his-002",
+      "source": "simulated",
+      "topic": "历史文化",
+      "difficulty": 2,
+      "zh": "长城是中国古代规模最大的军事防御工程，东西绵延两万多公里。它并非在一个朝代一次建成，而是由历代王朝不断修筑、逐渐连成一体。这些城墙的修建反映了当时高超的建筑技术和严密的组织能力。长城沿线设有大量烽火台，守军通过点燃烟火迅速传递军情。如今，长城已被列入世界文化遗产名录，每年吸引数百万外国游客前来参观，成为他们了解中国历史的重要窗口。",
+      "refEn": "The Great Wall is the largest military defence project in ancient China, stretching more than twenty thousand kilometres from east to west. It was not built in a single dynasty but was continuously extended by successive dynasties until it formed one continuous line. The construction of these walls reflected the advanced building techniques and strict organisation of the time. A large number of beacon towers were set up along the wall, and soldiers used fire and smoke to pass military information quickly. Today the Great Wall has been listed as a World Cultural Heritage site and attracts millions of foreign visitors every year, serving as an important window through which they learn about Chinese history.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "规模最大的军事防御工程", "en": ["the largest military defence project"], "weight": 15 },
+        { "id": "sp2", "zh": "东西绵延两万多公里", "en": ["stretching more than twenty thousand kilometres from east to west"], "weight": 13 },
+        { "id": "sp3", "zh": "并非在一个朝代一次建成", "en": ["was not built in a single dynasty"], "weight": 13 },
+        { "id": "sp4", "zh": "由历代王朝不断修筑", "en": ["was continuously extended by successive dynasties"], "weight": 13 },
+        { "id": "sp5", "zh": "高超的建筑技术", "en": ["advanced building techniques"], "weight": 11 },
+        { "id": "sp6", "zh": "严密的组织能力", "en": ["strict organisation"], "weight": 12 },
+        { "id": "sp7", "zh": "烽火台", "en": ["beacon towers", "beacon towers were set up"], "weight": 11 },
+        { "id": "sp8", "zh": "传递军情", "en": ["pass military information"], "weight": 12 }
+      ],
+      "words": ["defence", "successive", "reflect"],
+      "notes": "考 not...but 结构与分词状语；注意「并非」的否定前置。"
+    },
+    {
+      "id": "sim-his-003",
+      "source": "simulated",
+      "topic": "历史文化",
+      "difficulty": 3,
+      "zh": "丝绸之路是古代连接中国与中亚、西亚和欧洲的贸易通道，因丝绸贸易而得名。这条通道全长七千多公里，沿途分布着众多古城和绿洲。商队从长安出发，穿越沙漠和高原，把中国的丝绸、瓷器和茶叶运往西方。与此同时，西方的香料、宝石、音乐和宗教也陆续传入中国。这条道路不仅促进了东西方的商品交换，也推动了不同文明之间的交流与相互理解，对世界历史产生了深远影响。",
+      "refEn": "The Silk Road was the trade route linking China with Central Asia, West Asia and Europe in ancient times, and it was named after the silk trade. The route extended more than seven thousand kilometres, with numerous ancient cities and oases along the route. Caravans set out from Chang'an and crossed deserts and plateaus, carrying Chinese silk, porcelain and tea to the West. Meanwhile, spices, gems, music and religions from the West also found their way into China. The road not only promoted the exchange of goods between East and West but also encouraged exchange and mutual understanding between different civilisations, and it had a profound influence on world history.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "因丝绸贸易而得名", "en": ["named after the silk trade"], "weight": 8 },
+        { "id": "sp2", "zh": "全长七千多公里", "en": ["extended more than seven thousand kilometres"], "weight": 13 },
+        { "id": "sp3", "zh": "沿途分布着众多古城和绿洲", "en": ["with numerous ancient cities and oases along the route"], "weight": 12 },
+        { "id": "sp4", "zh": "穿越沙漠和高原", "en": ["crossed deserts and plateaus"], "weight": 12 },
+        { "id": "sp5", "zh": "陆续传入中国", "en": ["found their way into China"], "weight": 10 },
+        { "id": "sp6", "zh": "促进了东西方的商品交换", "en": ["promoted the exchange of goods between East and West"], "weight": 15 },
+        { "id": "sp7", "zh": "不同文明之间的交流与相互理解", "en": ["exchange and mutual understanding between different civilisations"], "weight": 16 },
+        { "id": "sp8", "zh": "产生了深远影响", "en": ["had a profound influence"], "weight": 14 }
+      ],
+      "words": ["route", "caravan", "civilisation", "profound"],
+      "notes": "考 not only...but also 与现在分词伴随状语；专名 Chang'an 需保留。"
+    }
+  ]
+}

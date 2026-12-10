@@ -1046,6 +1046,35 @@
         ctx.stroke();
       }
 
+      if (isPlayer && window.PropActivities && window.PropActivities.hasKettle && window.PropActivities.hasKettle()) {
+        this.drawHeldKettle(ctx);
+      }
+
+      ctx.restore();
+    }
+
+    drawHeldKettle(ctx) {
+      ctx.save();
+      ctx.translate(19, -40);
+      ctx.fillStyle = '#9fc3cf';
+      rr(ctx, -6, -8, 13, 16, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#7fa3b0';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#8fb6c4';
+      ctx.beginPath();
+      ctx.moveTo(7, -2);
+      ctx.lineTo(13, -6);
+      ctx.lineTo(13, -1);
+      ctx.lineTo(7, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#6f9aa8';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, -9, 5, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
       ctx.restore();
     }
 

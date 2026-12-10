@@ -1190,9 +1190,11 @@
       if (mode === 'focus') updateFocus(dt);
       if (mode === 'wardrobe') updateWardrobe(dt);
       if (mode === 'sleep') updateSleep(dt);
+      if (mode === 'plant') updatePlant(dt);
       if (mode === 'dialog') drawDialogScene();
       else if (mode === 'wardrobe') drawWardrobeScene();
       else if (mode === 'sleep') drawSleepScene();
+      else if (mode === 'plant') drawPlantScene();
       else drawFocusScene();
       raf = requestAnimationFrame(step);
     });
@@ -1296,7 +1298,7 @@
     } catch (err) { /* noop */ }
 
     if (was === 'dialog' && window.DormTalk) window.DormTalk.detachChat();
-    if ((was === 'focus' || was === 'wardrobe' || was === 'sleep') && window.DormTalk && window.DormTalk.setPaused) {
+    if ((was === 'focus' || was === 'wardrobe' || was === 'sleep' || was === 'plant') && window.DormTalk && window.DormTalk.setPaused) {
       window.DormTalk.setPaused(false);
     }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -1383,6 +1385,9 @@
     focus.fpT = 0;
     focusHint.hidden = false;
     focusControls.hidden = false;
+    focusJumpBtn.hidden = false;
+    focusSitBtn.hidden = false;
+    focusSitBtn.textContent = '坐下';
     fpChooser.hidden = true;
     focusTask.hidden = true;
     focus.task = null;
@@ -1886,6 +1891,283 @@
     setTimeout(function () { opening = false; }, 520);
   }
 
+  /* ---------- 绿植浇水特写：横版走近、拿壶浇水、叶子舒展变绿 ---------- */
+  const plantSys = {
+    x: 360, facing: 1, walk: 0, moving: false,
+    water: 0, watering: false, done: false, finished: false, t: 0,
+    keys: { left: false, right: false }
+  };
+  const PLANT_CX = 1000;
+  const PLANT_BASE_Y = 800;
+  const PLANT_NEAR = 820;
+  const PLANT_MIN_X = 320;
+  const PLANT_MAX_X = 900;
+
+  function resetPlant() {
+    plantSys.x = 360;
+    plantSys.facing = 1;
+    plantSys.walk = 0;
+    plantSys.moving = false;
+    plantSys.water = 0;
+    plantSys.watering = false;
+    plantSys.done = false;
+    plantSys.finished = false;
+    plantSys.t = 0;
+    plantSys.keys.left = false;
+    plantSys.keys.right = false;
+  }
+
+  function openPlant() {
+    if (mode || opening) return;
+    opening = true;
+    mode = 'plant';
+
+    showRoot();
+    dialogSec.hidden = true;
+    focusSec.hidden = false;
+    root.classList.add('focus-mode');
+    root.classList.remove('task-open');
+
+    if (window.DormTalk && window.DormTalk.setPaused) window.DormTalk.setPaused(true);
+    resetPlant();
+    kicker.textContent = 'FOCUS · 绿植';
+    title.textContent = '给绿植浇水';
+    exitBtn.innerHTML = '结束 <kbd>Esc</kbd>';
+    focusHint.hidden = false;
+    focusControls.hidden = false;
+    focusJumpBtn.hidden = true;
+    focusSitBtn.hidden = false;
+    focusSitBtn.textContent = '浇水';
+    focusHint.textContent = 'A / D 走近绿植，按 E（或点「浇水」）浇水 · Esc 离开';
+    playScene();
+    revealAfterBlack();
+
+    setTimeout(function () { opening = false; }, 520);
+  }
+
+  function updatePlant(dt) {
+    const dir = (plantSys.keys.right ? 1 : 0) - (plantSys.keys.left ? 1 : 0);
+    if (dir) {
+      plantSys.facing = dir;
+      plantSys.walk += dt * 10;
+      plantSys.moving = true;
+      plantSys.x = clamp(plantSys.x + dir * 220 * dt, PLANT_MIN_X, PLANT_MAX_X);
+    } else {
+      plantSys.moving = false;
+    }
+
+    if (plantSys.watering && plantSys.water < 1) {
+      plantSys.water = Math.min(1, plantSys.water + dt * 0.4);
+      plantSys.facing = 1;
+      if (plantSys.water >= 1) {
+        plantSys.watering = false;
+        plantSys.done = true;
+        plantSys.t = 0;
+        finishPlantCollect();
+      }
+    }
+
+    if (plantSys.done) {
+      plantSys.t += dt;
+      if (plantSys.t > 1.9) closeCinema();
+    }
+  }
+
+  function startWatering() {
+    if (plantSys.done || plantSys.watering) return;
+    if (plantSys.x < PLANT_NEAR) {
+      if (focusHint) focusHint.textContent = '再走近绿植一点，按 E 浇水';
+      return;
+    }
+    plantSys.watering = true;
+    plantSys.facing = 1;
+    plantSys.moving = false;
+  }
+
+  function finishPlantCollect() {
+    if (plantSys.finished) return;
+    plantSys.finished = true;
+    const all = (window.CET6 && window.CET6.words) ? window.CET6.words : {};
+    const vocab = ['moisture', 'flourish', 'sprinkle'];
+    collectTasks(vocab.map(function (w) { return { word: w, zh: all[w] || '' }; }));
+    if (window.PropActivities && window.PropActivities.finishPlant) window.PropActivities.finishPlant();
+    if (window.DormTalk && window.DormTalk.toast) window.DormTalk.toast('绿植喝饱了水，叶子慢慢舒展开啦。');
+    if (focusHint) focusHint.textContent = '浇好了！叶子舒展开来 · 一会儿自动结束';
+  }
+
+  function handlePlantClick(event) {
+    if (plantSys.done) return;
+    const rect = canvas.getBoundingClientRect();
+    const v = screenToVirtual(event.clientX - rect.left, event.clientY - rect.top);
+    if (v.x > 840) startWatering();
+  }
+
+  function drawPottedPlant(cx, baseY) {
+    // 影子
+    ctx.fillStyle = 'rgba(0,0,0,.22)';
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - 4, 104, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 花盆
+    ctx.fillStyle = '#c0795a';
+    ctx.beginPath();
+    ctx.moveTo(cx - 96, baseY);
+    ctx.lineTo(cx - 70, baseY - 112);
+    ctx.lineTo(cx + 70, baseY - 112);
+    ctx.lineTo(cx + 96, baseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#a3603f';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // 盆口
+    ctx.fillStyle = '#d08a68';
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - 112, 76, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 土
+    ctx.fillStyle = '#5b4632';
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - 112, 62, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 叶子：未浇水发黄发蔫，浇水后舒展变绿
+    const soilX = cx;
+    const soilY = baseY - 114;
+    const droop = 1 - plantSys.water;
+    const front = lerpColor('#cbaa52', '#74ab7f', plantSys.water);
+    const back = lerpColor('#b8933f', '#5f9a6d', plantSys.water);
+    const leaves = [
+      { a: -64, l: 190 }, { a: -32, l: 220 }, { a: 0, l: 235 },
+      { a: 32, l: 220 }, { a: 64, l: 190 }, { a: -46, l: 155 }, { a: 46, l: 155 }
+    ];
+    leaves.forEach(function (leaf, i) {
+      drawPlantLeaf(soilX, soilY, leaf.a, leaf.l, droop, i % 2 ? front : back);
+    });
+  }
+
+  function drawPlantLeaf(soilX, soilY, angleDeg, len, droop, color) {
+    const a = angleDeg * Math.PI / 180;
+    const sway = Math.sin(time * 1.6 + angleDeg * 0.12) * 3 * (1 - droop);
+    const ang = a + sway * 0.01;
+    const l = len * (1 - 0.3 * droop);
+    const ex = soilX + Math.sin(ang) * l;
+    const ey = soilY - Math.cos(ang) * l + droop * l * 1.1;
+    const nx = Math.cos(ang);
+    const ny = Math.sin(ang);
+    const w = 24 * (1 - 0.1 * droop);
+    const mx = (soilX + ex) / 2;
+    const my = (soilY + ey) / 2;
+    ctx.beginPath();
+    ctx.moveTo(soilX, soilY);
+    ctx.quadraticCurveTo(mx + nx * w, my + ny * w, ex, ey);
+    ctx.quadraticCurveTo(mx - nx * w, my - ny * w, soilX, soilY);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(40, 70, 50, .22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(soilX, soilY);
+    ctx.quadraticCurveTo(mx, my, ex, ey);
+    ctx.stroke();
+  }
+
+  function drawHeldCan(cx, cy, watering) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (watering) ctx.rotate(-0.55);
+    ctx.strokeStyle = '#6f9aa8';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(-2, -18, 12, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.stroke();
+    ctx.fillStyle = '#8fb6c4';
+    ctx.beginPath();
+    ctx.moveTo(14, -12);
+    ctx.lineTo(28, -18);
+    ctx.lineTo(27, -10);
+    ctx.lineTo(14, -2);
+    ctx.closePath();
+    ctx.fill();
+    fillRR(-16, -20, 32, 38, 9, '#9fc3cf', '#7fa3b0', 2);
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.fillRect(-11, -14, 5, 24);
+    ctx.fillStyle = '#6f9aa8';
+    ctx.beginPath();
+    ctx.ellipse(0, -20, 9, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawWaterStream(fx, fy, tx, ty) {
+    ctx.fillStyle = 'rgba(150, 210, 235, .85)';
+    for (let i = 0; i < 7; i++) {
+      const p = (time * 1.5 + i * 0.14) % 1;
+      const x = fx + (tx - fx) * p;
+      const y = fy + (ty - fy) * p - Math.sin(p * Math.PI) * 46;
+      ctx.beginPath();
+      ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawPlantScene() {
+    ctx.fillStyle = '#17110c';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    applyRoomTransform();
+
+    const wall = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+    wall.addColorStop(0, '#2a231d');
+    wall.addColorStop(0.55, '#3a3027');
+    wall.addColorStop(1, '#4b3c2e');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, VW, FLOOR_Y);
+
+    const floor = ctx.createLinearGradient(0, FLOOR_Y, 0, VH);
+    floor.addColorStop(0, '#2b2016');
+    floor.addColorStop(1, '#17110c');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, FLOOR_Y, VW, VH - FLOOR_Y);
+
+    // 窗户
+    fillRR(918, 120, 344, 306, 14, '#6b4f31');
+    const sky = ctx.createLinearGradient(0, 130, 0, 418);
+    sky.addColorStop(0, '#a9cfe4');
+    sky.addColorStop(1, '#cfe6ef');
+    fillRR(932, 134, 316, 278, 8, sky);
+    ctx.strokeStyle = '#5c412a';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(1090, 134);
+    ctx.lineTo(1090, 412);
+    ctx.moveTo(932, 273);
+    ctx.lineTo(1248, 273);
+    ctx.stroke();
+
+    drawPottedPlant(PLANT_CX, PLANT_BASE_Y);
+
+    drawPerson({
+      x: plantSys.x, feetY: 790, scale: 0.8,
+      palette: playerPalette(), facing: plantSys.facing, walk: plantSys.walk
+    });
+    const handX = plantSys.x + (plantSys.facing >= 0 ? 36 : -36);
+    const handY = 790 - 58;
+    drawHeldCan(handX, handY, plantSys.watering);
+    if (plantSys.watering && plantSys.water < 1) {
+      drawWaterStream(handX + 16, handY - 8, PLANT_CX, PLANT_BASE_Y - 112);
+    }
+
+    let tip;
+    if (plantSys.done) tip = '浇好了！叶子慢慢舒展开、变绿了。';
+    else if (plantSys.watering) tip = '正在浇水…叶子在慢慢舒展。';
+    else tip = '叶子发黄发蔫了——走近它，按 E（或点「浇水」）给它浇水。';
+    drawWardrobeCenteredLines(tip, 96, 30, 26, plantSys.done ? '#9fe6b8' : '#f6e4c6');
+
+    ctx.restore();
+  }
+
   /* ---------- 睡觉特写：横版床上入睡 + 时间流逝 ---------- */
   function lerpColor(a, b, p) {
     const pa = parseInt(a.slice(1), 16);
@@ -2361,15 +2643,6 @@ ctx.restore();
   }
 
   /* ---------- 第一人称习题 ---------- */
-  const TASK_TRANSLATIONS = [
-    { zh: '我得在截止日期前提交初稿。', en: 'I have to submit my draft before the deadline.', words: ['submit', 'draft', 'deadline'] },
-    { zh: '客厅很宽敞，就是有点乱，得收拾一下。', en: 'The living room is spacious, but it is a bit cluttered, so I need to tidy it up.', words: ['spacious', 'clutter'] },
-    { zh: '我想把学习区和休息区分开，避免分心。', en: 'I want to separate my study area from my resting area to avoid distractions.', words: ['distraction'] },
-    { zh: '这个月预算有点紧，我得多做饭、少点外卖。', en: 'My budget is a bit tight this month, so I should cook more and order takeout less.', words: ['budget'] },
-    { zh: '他建议我每天复习，慢慢养成习惯。', en: 'He suggested that I revise every day and gradually build a routine.', words: ['revise', 'routine'] },
-    { zh: '为了不分心，我把手机调成了静音。', en: 'To avoid distraction, I put my phone on silent mode.', words: ['distraction'] }
-  ];
-
   const TASK_WRITINGS = [
     { zh: '用 2-3 句英文描述你理想中的学习角落。', words: ['spacious', 'concentrate', 'distraction'], sample: 'My ideal study corner is small but spacious enough for a desk and a chair. There is nothing that can distract me, so I can concentrate for hours.' },
     { zh: '用 2-3 句英文说说你最近一次高效学习是怎么做到的。', words: ['efficient', 'routine', 'focus'], sample: 'I made a simple routine and kept my phone in another room. That made my study time much more efficient.' },
@@ -2479,40 +2752,76 @@ ctx.restore();
     taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
   }
 
+  /* 段落翻译：题目由 ExamGen 现场出（L1 题库 / L2 骨架拼装），判分走采分点覆盖 */
   function startTranslationTask() {
-    const item = TASK_TRANSLATIONS[Math.floor(Math.random() * TASK_TRANSLATIONS.length)];
-    openTaskPanel('翻译练习 · 试卷');
+    openTaskPanel('翻译练习 · 段落翻译');
+
+    if (!window.ExamGen) {
+      taskBody.innerHTML = '<p class="task-line">题库未加载，请确认 js/exam-gen.js 已引入。</p>' +
+        '<div class="task-actions"><button type="button" class="task-back" data-back>返回习题</button></div>';
+      taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+      return;
+    }
+
+    const item = window.ExamGen.next();
+    const words = item.words || [];
+    const len = item.zhLen || window.ExamGen.cjkLen(item.zh);
+
     taskBody.innerHTML =
-      '<p class="task-line">把下面的中文译成英文，尽量用上给出的六级词。</p>' +
-      '<div class="paper"><p class="paper-zh">' + esc(item.zh) + '</p><div class="paper-words">' +
-      item.words.map(function (w) {
+      '<div class="exam-meta">' +
+        '<span class="exam-tag">' + (item.source === 'bank' ? 'L1 真题同构' : 'L2 骨架拼装') + '</span>' +
+        '<span class="exam-tag">' + esc(item.topic || '综合') + '</span>' +
+        '<span class="exam-len">约 ' + len + ' 字</span>' +
+      '</div>' +
+      '<p class="task-line">把下面这段中文译成英文，约 120-150 词，尽量用上给出的六级词。</p>' +
+      '<div class="paper"><p class="paper-zh">' + esc(item.zh) + '</p>' +
+      (words.length ? '<div class="paper-words">' + words.map(function (w) {
         return '<span class="paper-word"><b>' + esc(w) + '</b>' + esc(wordZh(w)) + '</span>';
-      }).join('') + '</div></div>' +
-      '<textarea class="task-textarea" rows="3" placeholder="Type your English translation here..."></textarea>' +
+      }).join('') + '</div>' : '') + '</div>' +
+      '<textarea class="task-textarea task-textarea--para" rows="6" placeholder="Type your English translation here..."></textarea>' +
+      '<div class="task-counter" data-counter>0 词 · 0 个汉字</div>' +
       '<div class="task-feedback" data-feedback hidden></div>' +
       '<div class="task-actions"><button type="button" class="task-check" data-check>提交译文</button>' +
       '<button type="button" class="task-back" data-back>返回习题</button></div>';
 
     const area = taskBody.querySelector('.task-textarea');
+    const counter = taskBody.querySelector('[data-counter]');
     const feedback = taskBody.querySelector('[data-feedback]');
     const actions = taskBody.querySelector('.task-actions');
+
+    area.addEventListener('input', function () {
+      const text = area.value;
+      const n = text.split(/\s+/).filter(Boolean).length;
+      counter.textContent = n + ' 词 · ' + window.ExamGen.cjkLen(text) + ' 个汉字';
+    });
 
     taskBody.querySelector('[data-check]').addEventListener('click', function () {
       const text = area.value.trim();
       if (!text) {
         feedback.hidden = false;
-        feedback.innerHTML = '先写一句英文再提交吧。';
+        feedback.innerHTML = '先写下译文再提交吧。';
         return;
       }
-      const used = window.CET6 ? window.CET6.analyze(text).words.map(function (w) { return w.word; }) : [];
-      const hits = item.words.filter(function (w) { return used.indexOf(w) !== -1; });
-      const misses = item.words.filter(function (w) { return used.indexOf(w) === -1; });
-      collectTasks(item.words.map(function (w) { return { word: w, zh: wordZh(w) }; }));
+      const result = window.ExamGen.grade(text, item);
+      window.ExamGen.record(result);
+      if (words.length) collectTasks(words.map(function (w) { return { word: w, zh: wordZh(w) }; }));
+
       feedback.hidden = false;
-      feedback.innerHTML = '<strong>' + (hits.length ? '不错，已经用上了六级词' : '意思到了，再试试用上目标词') + '</strong>' +
-        '<div class="hit-list">' + hits.map(function (w) { return '<span class="hit">✓ ' + esc(w) + '</span>'; }).join('') +
-        misses.map(function (w) { return '<span class="miss">' + esc(w) + '</span>'; }).join('') + '</div>' +
-        '<span class="ref-en">参考译文：' + esc(item.en) + '</span>';
+      feedback.innerHTML =
+        '<div class="score-card">' +
+          '<b class="score-num">' + result.score + '<span>/15</span></b>' +
+          '<span class="score-band">' + esc(result.bandLabel) + '</span>' +
+          '<span class="score-cov">采分点覆盖 ' + Math.round(result.coverage * 100) + '%</span>' +
+        '</div>' +
+        '<div class="hit-list">' +
+          result.hits.map(function (p) { return '<span class="hit">✓ ' + esc(p.zh) + '</span>'; }).join('') +
+          result.misses.map(function (p) { return '<span class="miss">' + esc(p.zh) + '</span>'; }).join('') +
+        '</div>' +
+        (result.notes.length ? '<ul class="note-list">' + result.notes.map(function (n) {
+          return '<li>' + esc(n) + '</li>';
+        }).join('') + '</ul>' : '') +
+        '<details class="ref-panel"><summary>看参考译文</summary><p>' + esc(item.refEn) + '</p></details>';
+
       actions.innerHTML = '<button type="button" class="task-next" data-next>再来一题</button>' +
         '<button type="button" class="task-back" data-back>返回习题</button>';
       actions.querySelector('[data-next]').addEventListener('click', startTranslationTask);
@@ -2644,6 +2953,11 @@ ctx.restore();
         handleWardrobeClick(event);
         return;
       }
+      if (mode === 'plant') {
+        event.preventDefault();
+        handlePlantClick(event);
+        return;
+      }
       if (mode !== 'focus' || focus.phase !== 'closeup' || focus.sitT > 0) return;
       if (event.button !== undefined && event.button !== 0) return;
       const rect = canvas.getBoundingClientRect();
@@ -2660,12 +2974,17 @@ ctx.restore();
         wardrobe.jump = true;
         return;
       }
+      if (mode === 'plant') return;
       if (mode === 'focus' && focus.phase === 'closeup' && focus.sitT <= 0) focus.jump = true;
     });
 
     focusSitBtn.addEventListener('click', function () {
       if (mode === 'wardrobe') {
         wardrobeAction();
+        return;
+      }
+      if (mode === 'plant') {
+        startWatering();
         return;
       }
       if (mode === 'focus' && focus.phase === 'closeup') sitOnChair();
@@ -2693,6 +3012,11 @@ ctx.restore();
           else wardrobe.keys.right = true;
           return;
         }
+        if (mode === 'plant') {
+          if (dir === 'left') plantSys.keys.left = true;
+          else plantSys.keys.right = true;
+          return;
+        }
         if (mode !== 'focus' || focus.phase !== 'closeup' || focus.sitT > 0) return;
         if (dir === 'left') focus.keys.left = true;
         else focus.keys.right = true;
@@ -2702,6 +3026,8 @@ ctx.restore();
         focus.keys.right = false;
         wardrobe.keys.left = false;
         wardrobe.keys.right = false;
+        plantSys.keys.left = false;
+        plantSys.keys.right = false;
       };
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
@@ -2721,7 +3047,7 @@ ctx.restore();
         event.stopPropagation();
         if (mode === 'dialog') {
           closeCinema();
-        } else if (mode === 'wardrobe' || mode === 'sleep') {
+        } else if (mode === 'wardrobe' || mode === 'sleep' || mode === 'plant') {
           closeCinema();
         } else if (focus.phase === 'fp') {
           if (focus.task) closeTask();
@@ -2778,25 +3104,44 @@ ctx.restore();
       }
     }, true);
 
-    window.addEventListener('keyup', function (event) {
-      if (mode !== 'focus' && mode !== 'wardrobe') return;
+    window.addEventListener('keydown', function (event) {
+      if (mode !== 'plant') return;
+      if (event.target && (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA')) return;
       const key = event.key.toLowerCase();
-      if (key === 'a' || key === 'arrowleft') focus.keys.left = false;
-      if (key === 'd' || key === 'arrowright') focus.keys.right = false;
-      if (key === 'a' || key === 'arrowleft') wardrobe.keys.left = false;
-      if (key === 'd' || key === 'arrowright') wardrobe.keys.right = false;
+      if (key === 'a' || key === 'arrowleft') {
+        plantSys.keys.left = true;
+        event.preventDefault();
+        event.stopPropagation();
+      } else if (key === 'd' || key === 'arrowright') {
+        plantSys.keys.right = true;
+        event.preventDefault();
+        event.stopPropagation();
+      } else if (key === 'e' || key === ' ' || key === 'w' || key === 'arrowup') {
+        event.preventDefault();
+        event.stopPropagation();
+        startWatering();
+      }
+    }, true);
+
+    window.addEventListener('keyup', function (event) {
+      if (mode !== 'focus' && mode !== 'wardrobe' && mode !== 'plant') return;
+      const key = event.key.toLowerCase();
+      if (key === 'a' || key === 'arrowleft') { focus.keys.left = false; wardrobe.keys.left = false; plantSys.keys.left = false; }
+      if (key === 'd' || key === 'arrowright') { focus.keys.right = false; wardrobe.keys.right = false; plantSys.keys.right = false; }
     }, true);
   }
 
   bind();
 
   window.__wardrobeState = wardrobe;
+  window.__plantState = plantSys;
 
   window.Cinema = {
     openDialog: openDialog,
     openFocus: openFocus,
     openWardrobe: openWardrobe,
     openSleep: openSleep,
+    openPlant: openPlant,
     close: closeCinema,
     forceClose: closeCinema,
     isOpen: function () { return !!mode; },

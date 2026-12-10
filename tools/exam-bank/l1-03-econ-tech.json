@@ -1,0 +1,64 @@
+{
+  "topic": "经济科技",
+  "items": [
+    {
+      "id": "sim-eco-001",
+      "source": "simulated",
+      "topic": "经济科技",
+      "difficulty": 2,
+      "zh": "在中国，移动支付已经渗透到日常生活的方方面面。无论是到菜市场买菜、乘坐地铁，还是缴纳水电费，人们只需用手机扫一下二维码就能完成付款。移动支付的普及不仅提高了交易效率，也大幅降低了现金管理的社会成本。与此同时，不少老年人对智能手机的操作并不熟悉，如何让他们同样享受到技术带来的便利，已经成为社会普遍关注的问题。",
+      "refEn": "In China mobile payment has found its way into every aspect of daily life. Whether buying vegetables at a market, taking the subway or paying utility bills, people only need to scan a QR code with their phones to complete the payment. The popularity of mobile payment has not only raised the efficiency of transactions but also greatly reduced the social cost of handling cash. At the same time, many elderly people are not familiar with smart phones, and how to let them enjoy the convenience brought by technology has become a problem of widespread public concern.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "渗透到日常生活的方方面面", "en": ["has found its way into every aspect of daily life"], "weight": 16 },
+        { "id": "sp2", "zh": "扫一下二维码", "en": ["scan a QR code"], "weight": 12 },
+        { "id": "sp3", "zh": "提高了交易效率", "en": ["raised the efficiency of transactions", "improved transaction efficiency"], "weight": 14 },
+        { "id": "sp4", "zh": "降低了现金管理的社会成本", "en": ["reduced the social cost of handling cash"], "weight": 16 },
+        { "id": "sp5", "zh": "老年人", "en": ["elderly people"], "weight": 8 },
+        { "id": "sp6", "zh": "对智能手机的操作并不熟悉", "en": ["are not familiar with smart phones"], "weight": 14 },
+        { "id": "sp7", "zh": "技术带来的便利", "en": ["the convenience brought by technology"], "weight": 12 },
+        { "id": "sp8", "zh": "社会普遍关注的问题", "en": ["a problem of widespread public concern"], "weight": 8 }
+      ],
+      "words": ["efficiency", "transaction", "convenience"],
+      "notes": "考 whether...or 让步状语与 not only...but also 并列。"
+    },
+    {
+      "id": "sim-eco-002",
+      "source": "simulated",
+      "topic": "经济科技",
+      "difficulty": 2,
+      "zh": "高速铁路是中国近年来发展最快的基础设施之一。目前，中国高铁的运营里程已经超过四万公里，稳居世界首位。高铁把许多原本相距遥远的城市连接起来，使人们可以在一天之内往返于不同的省份之间。对于年轻人来说，周末乘坐高铁去邻近城市旅游、看展览，已经成为一种十分常见的生活方式。高铁的修建也带动了沿线中小城市的发展。",
+      "refEn": "High-speed rail is one of the fastest-growing types of infrastructure in China in recent years. At present, the total length of China's high-speed rail lines has exceeded forty thousand kilometres, ranking first in the world. High-speed rail links many cities that used to be far apart, enabling people to travel between different provinces within a single day. For young people, taking a high-speed train to a nearby city for the weekend has become a very common way of life. The construction of high-speed rail has also driven the development of small and medium-sized cities along the lines.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "发展最快的基础设施之一", "en": ["one of the fastest-growing types of infrastructure"], "weight": 16 },
+        { "id": "sp2", "zh": "运营里程", "en": ["the total length of China's high-speed rail lines"], "weight": 14 },
+        { "id": "sp3", "zh": "超过四万公里", "en": ["exceeded forty thousand kilometres"], "weight": 12 },
+        { "id": "sp4", "zh": "稳居世界首位", "en": ["ranking first in the world"], "weight": 12 },
+        { "id": "sp5", "zh": "原本相距遥远的城市", "en": ["cities that used to be far apart"], "weight": 14 },
+        { "id": "sp6", "zh": "一天之内往返于不同的省份之间", "en": ["travel between different provinces within a single day"], "weight": 14 },
+        { "id": "sp7", "zh": "带动了沿线中小城市的发展", "en": ["driven the development of small and medium-sized cities along the lines"], "weight": 18 }
+      ],
+      "words": ["infrastructure", "exceed", "province"],
+      "notes": "考现在分词作结果状语（ranking / enabling）与定语从句。"
+    },
+    {
+      "id": "sim-eco-003",
+      "source": "simulated",
+      "topic": "经济科技",
+      "difficulty": 3,
+      "zh": "人工智能正在深刻改变人们的工作方式。在工厂里，机器人可以昼夜不停地完成单调重复的劳动；在办公室里，智能软件能够自动整理数据、起草文件、翻译资料。这些技术大幅提高了生产效率，也让一些传统岗位面临消失的风险。因此，如何在推广新技术的同时帮助劳动者掌握新的技能，是各国政府都必须认真面对的问题，需要社会各界共同探索答案。",
+      "refEn": "Artificial intelligence is profoundly changing the way people work. In factories, robots can perform monotonous and repetitive tasks day and night, while in offices intelligent software can automatically sort data, draft documents and translate materials. These technologies have greatly raised production efficiency, but they have also put some traditional jobs at risk of disappearing. Therefore, how to help workers master new skills while promoting new technologies is a problem that every government must take seriously and that all sectors of society need to explore together.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "深刻改变人们的工作方式", "en": ["profoundly changing the way people work"], "weight": 14 },
+        { "id": "sp2", "zh": "昼夜不停", "en": ["day and night"], "weight": 8 },
+        { "id": "sp3", "zh": "单调重复的劳动", "en": ["monotonous and repetitive tasks"], "weight": 14 },
+        { "id": "sp4", "zh": "自动整理数据", "en": ["automatically sort data"], "weight": 12 },
+        { "id": "sp5", "zh": "大幅提高了生产效率", "en": ["greatly raised production efficiency"], "weight": 14 },
+        { "id": "sp6", "zh": "面临消失的风险", "en": ["put some traditional jobs at risk of disappearing"], "weight": 16 },
+        { "id": "sp7", "zh": "推广新技术", "en": ["promoting new technologies"], "weight": 10 },
+        { "id": "sp8", "zh": "掌握新的技能", "en": ["master new skills"], "weight": 12 }
+      ],
+      "words": ["artificial", "monotonous", "repetitive", "efficiency"],
+      "notes": "考 how to... 主语从句与 while 对比；注意「面临……风险」的 at risk of 结构。"
+    }
+  ]
+}

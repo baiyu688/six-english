@@ -1,0 +1,65 @@
+{
+  "topic": "传统节俗",
+  "items": [
+    {
+      "id": "sim-fes-001",
+      "source": "simulated",
+      "topic": "传统节俗",
+      "difficulty": 2,
+      "zh": "春节是中国最重要的传统节日，通常在农历正月初一。节前，人们会打扫房屋、贴春联、准备年货，寓意辞旧迎新。除夕之夜，全家人围坐在一起吃年夜饭，菜肴的名称往往带有吉祥的含意。春节期间，长辈会给晚辈压岁钱，人们走亲访友、互相拜年。近年来，越来越多的地方恢复举办庙会和灯会，让传统习俗重新回到日常生活中，也吸引了大量外国留学生参与。",
+      "refEn": "The Spring Festival is the most important traditional festival in China and usually falls on the first day of the first lunar month. Before the festival, people clean their houses, put up spring couplets and prepare festival goods, which symbolises bidding farewell to the old year and welcoming the new. On New Year's Eve, the whole family sits around the table for a reunion dinner, and the names of the dishes often carry auspicious meanings. During the festival, elders give younger family members lucky money, and people visit relatives and friends to exchange New Year greetings. In recent years, more and more places have revived temple fairs and lantern shows, bringing traditional customs back into daily life and attracting a large number of international students as well.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "农历正月初一", "en": ["the first day of the first lunar month"], "weight": 12 },
+        { "id": "sp2", "zh": "打扫房屋、贴春联", "en": ["clean their houses, put up spring couplets"], "weight": 14 },
+        { "id": "sp3", "zh": "辞旧迎新", "en": ["bidding farewell to the old year and welcoming the new", "saying goodbye to the old year and welcoming the new"], "weight": 14 },
+        { "id": "sp4", "zh": "围坐在一起吃年夜饭", "en": ["sits around the table for a reunion dinner"], "weight": 12 },
+        { "id": "sp5", "zh": "吉祥的含意", "en": ["auspicious meanings"], "weight": 12 },
+        { "id": "sp6", "zh": "压岁钱", "en": ["lucky money"], "weight": 10 },
+        { "id": "sp7", "zh": "走亲访友", "en": ["visit relatives and friends"], "weight": 12 },
+        { "id": "sp8", "zh": "庙会和灯会", "en": ["temple fairs and lantern shows"], "weight": 14 }
+      ],
+      "words": ["couplet", "auspicious", "revive"],
+      "notes": "考 which 引导的非限制性定语从句与现在分词结果状语。"
+    },
+    {
+      "id": "sim-fes-002",
+      "source": "simulated",
+      "topic": "传统节俗",
+      "difficulty": 2,
+      "zh": "中秋节在农历八月十五，此时秋高气爽，月亮又圆又亮。在中国文化中，圆月象征着家人团聚，因此中秋又被称为团圆节。这一天，人们会一边赏月一边吃月饼，月饼是亲友之间互相馈赠的必备礼物。关于中秋的传说很多，其中嫦娥奔月的故事流传最广。海外华人也会在这一天聚会，寄托对家乡和亲人的思念，许多城市还会在公园里举办灯会和文艺演出。",
+      "refEn": "The Mid-Autumn Festival falls on the fifteenth day of the eighth lunar month, when the weather is clear and cool and the moon is round and bright. In Chinese culture the full moon symbolises family reunion, so the festival is also known as the Festival of Reunion. On this day people admire the moon while eating mooncakes, which are an essential gift exchanged between relatives and friends. There are many legends about the festival, and the story of Chang'e flying to the moon is the most widely told. Chinese people living overseas also gather on this day to express their longing for their hometowns and families, and many cities hold lantern shows and cultural performances in their parks.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "农历八月十五", "en": ["the fifteenth day of the eighth lunar month"], "weight": 12 },
+        { "id": "sp2", "zh": "秋高气爽", "en": ["the weather is clear and cool"], "weight": 11 },
+        { "id": "sp3", "zh": "圆月象征着家人团聚", "en": ["the full moon symbolises family reunion"], "weight": 16 },
+        { "id": "sp4", "zh": "团圆节", "en": ["the Festival of Reunion"], "weight": 9 },
+        { "id": "sp5", "zh": "一边赏月一边吃月饼", "en": ["admire the moon while eating mooncakes", "admire the moon"], "weight": 9 },
+        { "id": "sp6", "zh": "亲友之间互相馈赠的必备礼物", "en": ["an essential gift exchanged between relatives and friends"], "weight": 17 },
+        { "id": "sp7", "zh": "嫦娥奔月", "en": ["Chang'e flying to the moon"], "weight": 11 },
+        { "id": "sp8", "zh": "寄托对家乡和亲人的思念", "en": ["express their longing for their hometowns and families"], "weight": 15 }
+      ],
+      "words": ["symbolise", "essential", "legend", "longing"],
+      "notes": "考 when 定语从句与 while 时间状语；文化负载词需意译。"
+    },
+    {
+      "id": "sim-fes-003",
+      "source": "simulated",
+      "topic": "传统节俗",
+      "difficulty": 3,
+      "zh": "端午节在农历五月初五，是中国首个入选世界非物质文化遗产名录的传统节日。关于它的起源，最流行的说法是为了纪念爱国诗人屈原。端午这天，南方各地会举行龙舟比赛，河面上鼓声阵阵，两岸观众呐喊助威，气氛十分热烈。家家户户还要在门口悬挂艾草、给孩子佩戴香囊，以驱除疾病、祈求平安。包粽子、吃粽子则是全国各地共有的习俗，粽子的口味因地区而各不相同。",
+      "refEn": "The Dragon Boat Festival falls on the fifth day of the fifth lunar month and is the first traditional Chinese festival to be inscribed on the UNESCO list of intangible cultural heritage. As for its origin, the most popular explanation is that it commemorates the patriotic poet Qu Yuan. On this day dragon boat races are held across southern China, with drums beating on the river and spectators on both banks cheering, creating a lively atmosphere. Every household also hangs mugwort at the door and gives children sachets to ward off disease and pray for peace. Making and eating zongzi is a custom shared by the whole country, though the flavours of zongzi vary from region to region.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "农历五月初五", "en": ["the fifth day of the fifth lunar month"], "weight": 12 },
+        { "id": "sp2", "zh": "世界非物质文化遗产名录", "en": ["the UNESCO list of intangible cultural heritage"], "weight": 18 },
+        { "id": "sp3", "zh": "纪念爱国诗人屈原", "en": ["commemorates the patriotic poet Qu Yuan"], "weight": 16 },
+        { "id": "sp4", "zh": "举行龙舟比赛", "en": ["dragon boat races are held"], "weight": 12 },
+        { "id": "sp5", "zh": "呐喊助威", "en": ["spectators on both banks cheering", "cheering"], "weight": 10 },
+        { "id": "sp6", "zh": "悬挂艾草", "en": ["hangs mugwort at the door"], "weight": 12 },
+        { "id": "sp7", "zh": "驱除疾病", "en": ["ward off disease"], "weight": 10 },
+        { "id": "sp8", "zh": "因地区而各不相同", "en": ["vary from region to region"], "weight": 10 }
+      ],
+      "words": ["intangible", "heritage", "commemorate", "spectator"],
+      "notes": "考不定式作定语（the first ... to be inscribed）与 with 复合结构。"
+    }
+  ]
+}

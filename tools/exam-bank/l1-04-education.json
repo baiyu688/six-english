@@ -1,0 +1,65 @@
+{
+  "topic": "教育校园",
+  "items": [
+    {
+      "id": "sim-edu-001",
+      "source": "simulated",
+      "topic": "教育校园",
+      "difficulty": 2,
+      "zh": "近年来，在线课程在中国高校中迅速普及。学生可以借助网络平台，随时随地学习国内外名校开设的课程。这种方式打破了时间和空间的限制，让优质教育资源惠及更多人。不过，在线学习对学生的自律能力提出了更高要求，缺少课堂互动也容易使人感到孤独。因此，许多学校开始把线上课程与面授教学结合起来，以提高学生的学习效果，这一做法受到学生的普遍欢迎。",
+      "refEn": "In recent years online courses have spread rapidly in Chinese universities. With the help of online platforms, students can take courses offered by famous universities at home and abroad anytime and anywhere. This approach breaks the limits of time and space and brings high-quality educational resources to more people. However, online learning places higher demands on students' self-discipline, and the lack of classroom interaction can easily make learners feel lonely. For this reason, many schools have begun to combine online courses with face-to-face teaching so as to improve students' learning outcomes, and this practice has been well received by students.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "迅速普及", "en": ["spread rapidly"], "weight": 10 },
+        { "id": "sp2", "zh": "借助网络平台", "en": ["With the help of online platforms"], "weight": 12 },
+        { "id": "sp3", "zh": "随时随地", "en": ["anytime and anywhere"], "weight": 10 },
+        { "id": "sp4", "zh": "打破了时间和空间的限制", "en": ["breaks the limits of time and space"], "weight": 16 },
+        { "id": "sp5", "zh": "优质教育资源", "en": ["high-quality educational resources"], "weight": 14 },
+        { "id": "sp6", "zh": "对学生的自律能力提出了更高要求", "en": ["places higher demands on students' self-discipline"], "weight": 18 },
+        { "id": "sp7", "zh": "缺少课堂互动", "en": ["the lack of classroom interaction"], "weight": 12 },
+        { "id": "sp8", "zh": "把线上课程与面授教学结合起来", "en": ["combine online courses with face-to-face teaching"], "weight": 8 }
+      ],
+      "words": ["platform", "self-discipline", "interaction"],
+      "notes": "考过去分词作后置定语（courses offered by）与 so as to 目的状语。"
+    },
+    {
+      "id": "sim-edu-002",
+      "source": "simulated",
+      "topic": "教育校园",
+      "difficulty": 2,
+      "zh": "大学图书馆不再只是借阅图书的地方。如今，许多图书馆设置了小组讨论区、安静自习室和多媒体工作室，学生可以在这里合作完成作业、剪辑视频、练习演讲。图书馆还定期举办学术讲座和主题展览，帮助学生拓展视野、培养兴趣。有调查显示，经常使用图书馆的学生在学业成绩上普遍表现更好，也更容易形成独立思考的习惯，这一点值得教育工作者重视。",
+      "refEn": "A university library is no longer just a place for borrowing books. Today many libraries provide group discussion areas, quiet study rooms and multimedia studios, where students can work on assignments together, edit videos and practise presentations. Libraries also hold academic lectures and themed exhibitions regularly, helping students broaden their horizons and develop their interests. Surveys show that students who use the library frequently generally perform better in their studies and are more likely to form the habit of independent thinking, which deserves the attention of educators.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "不再只是借阅图书的地方", "en": ["no longer just a place for borrowing books"], "weight": 14 },
+        { "id": "sp2", "zh": "小组讨论区", "en": ["group discussion areas"], "weight": 10 },
+        { "id": "sp3", "zh": "安静自习室", "en": ["quiet study rooms"], "weight": 10 },
+        { "id": "sp4", "zh": "合作完成作业", "en": ["work on assignments together"], "weight": 12 },
+        { "id": "sp5", "zh": "定期举办学术讲座", "en": ["hold academic lectures"], "weight": 12 },
+        { "id": "sp6", "zh": "拓展视野", "en": ["broaden their horizons"], "weight": 12 },
+        { "id": "sp7", "zh": "在学业成绩上普遍表现更好", "en": ["generally perform better in their studies"], "weight": 16 },
+        { "id": "sp8", "zh": "独立思考的习惯", "en": ["the habit of independent thinking"], "weight": 14 }
+      ],
+      "words": ["assignment", "academic", "horizon"],
+      "notes": "考 where 定语从句与 which 指代整句的用法。"
+    },
+    {
+      "id": "sim-edu-003",
+      "source": "simulated",
+      "topic": "教育校园",
+      "difficulty": 2,
+      "zh": "越来越多的大学生利用课余时间做兼职。他们当中有人做家教，有人在餐厅或商店打工，也有人参与企业的实习项目。兼职可以让学生提前了解社会，锻炼沟通能力和时间管理能力。但如果安排不当，兼职也会占用大量学习时间，影响学业。专家建议，学生应把兼职与专业方向结合起来，每周工作时长不宜过多，也不要因为打工而忽视身体健康。",
+      "refEn": "More and more college students take part-time jobs in their spare time. Some of them work as tutors, some work in restaurants or shops, and others join internship programmes in companies. Part-time work allows students to learn about society in advance and to develop their communication and time-management skills. However, if it is not well arranged, a part-time job can take up a great deal of study time and affect academic performance. Experts suggest that students should choose jobs related to their major and should not work too many hours a week, nor ignore their health because of a part-time job.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "利用课余时间做兼职", "en": ["take part-time jobs in their spare time"], "weight": 14 },
+        { "id": "sp2", "zh": "做家教", "en": ["work as tutors"], "weight": 8 },
+        { "id": "sp3", "zh": "参与企业的实习项目", "en": ["join internship programmes in companies"], "weight": 14 },
+        { "id": "sp4", "zh": "提前了解社会", "en": ["learn about society in advance"], "weight": 12 },
+        { "id": "sp5", "zh": "时间管理能力", "en": ["time-management skills"], "weight": 12 },
+        { "id": "sp6", "zh": "占用大量学习时间", "en": ["take up a great deal of study time"], "weight": 14 },
+        { "id": "sp7", "zh": "影响学业", "en": ["affect academic performance"], "weight": 10 },
+        { "id": "sp8", "zh": "与专业方向结合起来", "en": ["choose jobs related to their major"], "weight": 16 }
+      ],
+      "words": ["tutor", "internship", "performance"],
+      "notes": "考 some...some...others 并列与 if 条件状语从句。"
+    }
+  ]
+}

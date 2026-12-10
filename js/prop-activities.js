@@ -111,6 +111,7 @@
   let current = null;
   let state = {};
   let timer = 0;
+  let hasKettle = false;
 
   function $(id) { return document.getElementById(id); }
 
@@ -468,23 +469,26 @@
 
   /* ---------- 绿植浇水（两步） ---------- */
   function handleKettle() {
-    if (state.hasKettle) {
+    if (hasKettle) {
       if (ctx && ctx.toast) ctx.toast('水壶已经拿在手里了，去给绿植浇水吧。');
       return true;
     }
-    state.hasKettle = true;
-    if (ctx && ctx.toast) ctx.toast('你拿起了浇水壶，去给窗边的绿植浇浇水吧。');
+    hasKettle = true;
+    if (ctx && ctx.toast) ctx.toast('你拿起了浇水壶，去给客厅的绿植浇浇水吧。');
     return true;
   }
 
   function handlePlant() {
     ensureEls();
-    if (!els.modal) return true;
-    if (!state.hasKettle) {
-      if (ctx && ctx.toast) ctx.toast('叶子有点卷了……先去窗台边拿浇水壶吧。');
+    if (!hasKettle) {
+      if (ctx && ctx.toast) ctx.toast('叶子有点发黄发蔫了……先去客厅茶几上拿浇水壶吧。');
       return true;
     }
-    state.hasKettle = false;
+    if (window.Cinema && window.Cinema.openPlant) {
+      window.Cinema.openPlant();
+      return true;
+    }
+    hasKettle = false;
     openActivity('plant');
     return true;
   }
@@ -505,7 +509,7 @@
     ensureEls();
     if (!els.modal) return false;
     if (propId === 'kettle') return handleKettle();
-    if (propId === 'plant') return handlePlant();
+    if (/^plant/.test(propId)) return handlePlant();
     if (propId === 'wardrobe') {
       if (window.Cinema && window.Cinema.openWardrobe) {
         window.Cinema.openWardrobe();
@@ -546,6 +550,8 @@
   window.PropActivities = {
     init: init,
     handle: handle,
+    hasKettle: function () { return !!hasKettle; },
+    finishPlant: function () { hasKettle = false; },
     isBusy: function () {
       ensureEls();
       return !!(els.modal && !els.modal.hidden);

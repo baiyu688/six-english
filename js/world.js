@@ -573,6 +573,54 @@
     ctx.restore();
   }
 
+  function drawKettle(ctx, f) {
+    // 已被人物拿起时，茶几上不再显示
+    if (window.PropActivities && window.PropActivities.hasKettle && window.PropActivities.hasKettle()) return;
+    const { x, y, w, h } = f;
+    ctx.fillStyle = 'rgba(60, 40, 25, .18)';
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y + h - 4, w * 0.4, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bx = x + 16;
+    const by = y + 12;
+    const bw = w - 42;
+    const bh = h - 20;
+
+    // 提手
+    ctx.strokeStyle = '#6f9aa8';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(bx + bw / 2 + 2, by + 3, bw * 0.3, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.stroke();
+
+    // 壶嘴
+    ctx.fillStyle = '#8fb6c4';
+    ctx.beginPath();
+    ctx.moveTo(bx + 2, by + bh * 0.42);
+    ctx.lineTo(bx - 13, by + bh * 0.28);
+    ctx.lineTo(bx - 11, by + bh * 0.46);
+    ctx.lineTo(bx + 2, by + bh * 0.64);
+    ctx.closePath();
+    ctx.fill();
+
+    // 壶身
+    fillRR(ctx, bx, by, bw, bh, 14, '#9fc3cf', '#7fa3b0', 2);
+    // 高光
+    ctx.fillStyle = 'rgba(255, 255, 255, .5)';
+    ctx.fillRect(bx + 8, by + 8, 6, bh - 16);
+    // 壶口
+    ctx.fillStyle = '#6f9aa8';
+    ctx.beginPath();
+    ctx.ellipse(bx + bw / 2, by + 4, bw * 0.28, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cdeaf2';
+    ctx.beginPath();
+    ctx.ellipse(bx + bw / 2, by + 4, bw * 0.17, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function drawCoffeeTable(ctx, f) {
     const { x, y, w, h } = f;
     groundShadow(ctx, x, y, w, h, 0.15);
@@ -792,6 +840,7 @@
     // 客厅
     { id: 'sofa', x: 1230, y: 130, w: 470, h: 140, draw: drawSofa },
     { id: 'coffee-table', x: 1320, y: 330, w: 240, h: 130, draw: drawCoffeeTable },
+    { id: 'kettle', x: 1392, y: 372, w: 80, h: 90, draw: drawKettle },
     { id: 'tv', x: 1310, y: 700, w: 320, h: 90, draw: drawTV },
     { id: 'beanbag', x: 1650, y: 860, w: 170, h: 160, draw: drawBeanbag },
     { id: 'dining-table', x: 1340, y: 1320, w: 300, h: 170, draw: drawDiningTable },
@@ -1412,7 +1461,9 @@
     { id: 'bookshelf', label: '查看书架', x: 580, y: 165, r: 105, inspect: '书架上堆着上学期的教材，期末前得好好 revise 一遍。' },
     { id: 'desk', label: '书桌 · 专注模式', x: 930, y: 175, r: 110, noAuto: true, inspect: '桌上摊着没写完的 draft，台灯还亮着，deadline 快到了。' },
     { id: 'plant', label: '查看绿植', x: 1060, y: 780, r: 90, inspect: '窗边的绿植需要一点 moisture，叶子已经有点卷了。' },
-    { id: 'kettle', label: '拿起浇水壶', x: 990, y: 735, r: 70, inspect: '浇水壶 watering can 就放在窗台边。' },
+    { id: 'plant-living', label: '查看绿植', x: 1765, y: 160, r: 90, inspect: '客厅的这盆绿植也需要一点 moisture。' },
+    { id: 'plant-emma', label: '查看绿植', x: 2850, y: 750, r: 90, inspect: 'Emma 房间的绿植叶子也有点发蔫了。' },
+    { id: 'kettle', label: '拿起浇水壶', x: 1440, y: 440, r: 75, inspect: '浇水壶 watering can 就放在客厅茶几上。' },
     { id: 'fridge', label: '查看冰箱', x: 170, y: 1225, r: 110, inspect: '冰箱里只剩一点牛奶和鸡蛋，得买些 nutritious 的食材。' },
     { id: 'counter', label: '查看厨房台面', x: 400, y: 1062, r: 110, inspect: '台面上还留着昨晚的 pasta，水槽里泡着一只杯子。' },
     { id: 'sofa', label: '查看沙发', x: 1465, y: 200, r: 130, inspect: '客厅的沙发 sofa 很软，周末可以窝在这里看一整天剧。' },

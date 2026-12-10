@@ -1,0 +1,65 @@
+{
+  "topic": "社会民生",
+  "items": [
+    {
+      "id": "sim-soc-001",
+      "source": "simulated",
+      "topic": "社会民生",
+      "difficulty": 3,
+      "zh": "随着平均寿命的延长和出生率的下降，中国正在快速进入老龄化社会。预计到本世纪中叶，六十岁以上人口将接近总人口的三分之一。老龄化给养老、医疗和社会保障体系带来了巨大压力，同时也催生了养老护理、康复器械等新兴产业。许多社区开始提供上门服务，帮助独居老人解决日常生活中的困难，这一模式目前正在全国范围内逐步推广。",
+      "refEn": "With longer average life expectancy and a falling birth rate, China is entering an ageing society rapidly. It is estimated that by the middle of this century, people over sixty will account for nearly one third of the total population. Population ageing has brought enormous pressure on pension, medical and social security systems, and at the same time it has given rise to new industries such as elderly care and rehabilitation equipment. Many communities have begun to provide door-to-door services to help elderly people who live alone with the difficulties of daily life, and this model is now being spread gradually across the country.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "平均寿命的延长", "en": ["longer average life expectancy"], "weight": 12 },
+        { "id": "sp2", "zh": "出生率的下降", "en": ["a falling birth rate"], "weight": 12 },
+        { "id": "sp3", "zh": "进入老龄化社会", "en": ["entering an ageing society"], "weight": 12 },
+        { "id": "sp4", "zh": "本世纪中叶", "en": ["the middle of this century"], "weight": 10 },
+        { "id": "sp5", "zh": "接近总人口的三分之一", "en": ["account for nearly one third of the total population"], "weight": 16 },
+        { "id": "sp6", "zh": "社会保障体系", "en": ["social security systems"], "weight": 10 },
+        { "id": "sp7", "zh": "催生了养老护理、康复器械等新兴产业", "en": ["given rise to new industries such as elderly care and rehabilitation equipment"], "weight": 16 },
+        { "id": "sp8", "zh": "提供上门服务", "en": ["provide door-to-door services"], "weight": 12 }
+      ],
+      "words": ["expectancy", "pension", "rehabilitation"],
+      "notes": "考 with 复合结构作状语与 it is estimated that 句型。"
+    },
+    {
+      "id": "sim-soc-002",
+      "source": "simulated",
+      "topic": "社会民生",
+      "difficulty": 2,
+      "zh": "垃圾分类正在成为中国城市管理的重要内容。居民需要把垃圾分为可回收物、厨余垃圾、有害垃圾和其他垃圾四类，并按时投放到指定的收集点。垃圾分类可以减少填埋和焚烧带来的污染，也有利于资源的循环利用。要让这一制度真正落地，既需要完善的设施，也需要居民长期养成习惯，并在日常生活中形成稳定的分类意识，这需要几代人的共同努力。",
+      "refEn": "Garbage sorting is becoming an important part of urban management in China. Residents are required to divide their waste into four categories — recyclables, kitchen waste, hazardous waste and other waste — and to put it into designated collection points on time. Waste sorting can reduce the pollution caused by landfill and incineration and is also good for the recycling of resources. For this system to work in practice, both well-equipped facilities and the long-term habits of residents are needed, and a stable awareness of sorting has to be formed in daily life, which calls for the joint efforts of several generations.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "城市管理的重要内容", "en": ["an important part of urban management"], "weight": 14 },
+        { "id": "sp2", "zh": "厨余垃圾", "en": ["kitchen waste"], "weight": 10 },
+        { "id": "sp3", "zh": "有害垃圾", "en": ["hazardous waste"], "weight": 10 },
+        { "id": "sp4", "zh": "指定的收集点", "en": ["designated collection points"], "weight": 12 },
+        { "id": "sp5", "zh": "填埋和焚烧带来的污染", "en": ["the pollution caused by landfill and incineration"], "weight": 16 },
+        { "id": "sp6", "zh": "资源的循环利用", "en": ["the recycling of resources"], "weight": 12 },
+        { "id": "sp7", "zh": "真正落地", "en": ["work in practice"], "weight": 12 },
+        { "id": "sp8", "zh": "长期养成习惯", "en": ["the long-term habits of residents"], "weight": 14 }
+      ],
+      "words": ["hazardous", "incineration", "facility"],
+      "notes": "考 both...and 并列与 for...to 不定式复合结构作状语。"
+    },
+    {
+      "id": "sim-soc-003",
+      "source": "simulated",
+      "topic": "社会民生",
+      "difficulty": 2,
+      "zh": "共享单车出现在中国城市街头不过几年时间，却已经成为许多人短距离出行的首选。用户扫码开锁，到达目的地后随处停放，费用低廉，使用方便。共享单车缓解了地铁站到家的“最后一公里”问题，也减少了短途汽车出行带来的尾气排放。但乱停乱放、车辆损坏等问题也随之出现，需要企业和城市管理者共同解决，并引导市民文明用车，让这种出行方式更加便利。",
+      "refEn": "Shared bicycles have appeared on the streets of Chinese cities for only a few years, yet they have become the first choice for many people making short trips. Users unlock a bike by scanning a code and leave it wherever they arrive; the fare is low and the service is convenient. Shared bikes have eased the last-mile problem between subway stations and people's homes and have also reduced exhaust emissions from short car journeys. However, problems such as random parking and damaged bicycles have emerged as well, and they need to be solved by companies and city managers together, who should also guide citizens to use the bikes in a civilised way, so that this form of travel becomes even more convenient.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "短距离出行的首选", "en": ["the first choice for many people making short trips"], "weight": 16 },
+        { "id": "sp2", "zh": "扫码开锁", "en": ["unlock a bike by scanning a code"], "weight": 12 },
+        { "id": "sp3", "zh": "费用低廉", "en": ["the fare is low"], "weight": 10 },
+        { "id": "sp4", "zh": "最后一公里", "en": ["the last-mile problem"], "weight": 12 },
+        { "id": "sp5", "zh": "尾气排放", "en": ["exhaust emissions"], "weight": 10 },
+        { "id": "sp6", "zh": "乱停乱放", "en": ["random parking"], "weight": 12 },
+        { "id": "sp7", "zh": "车辆损坏", "en": ["damaged bicycles"], "weight": 10 },
+        { "id": "sp8", "zh": "共同解决", "en": ["solved by companies and city managers together"], "weight": 18 }
+      ],
+      "words": ["emission", "exhaust", "civilised"],
+      "notes": "考 yet 转折与 however 让步；注意 by + 动名词表示方式。"
+    }
+  ]
+}

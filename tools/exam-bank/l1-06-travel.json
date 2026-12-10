@@ -1,0 +1,66 @@
+{
+  "topic": "地理旅游",
+  "items": [
+    {
+      "id": "sim-trv-001",
+      "source": "simulated",
+      "topic": "地理旅游",
+      "difficulty": 2,
+      "zh": "桂林位于广西东北部，以山青、水秀、洞奇、石美著称。漓江从城中穿过，两岸奇峰林立，倒影清晰，乘船顺流而下，如同在画中穿行。桂林的气候温暖湿润，一年四季都适合旅游，但春秋两季游客最多。当地还保留着独特的民俗文化，游客可以观看渔翁用鸬鹚捕鱼的表演。这里的山多为石灰岩构成，经过长期溶蚀，形成了许多形状各异的溶洞，其中一些已被开发为景点。",
+      "refEn": "Guilin lies in the northeast of Guangxi and is famous for its green hills, clear waters, fantastic caves and beautiful rocks. The Li River runs through the city, with strange peaks standing on both banks and their reflections clearly visible; travelling downstream by boat feels like moving through a painting. Guilin has a warm and humid climate and is suitable for tourism all year round, though spring and autumn attract the largest number of visitors. The local area also preserves a distinctive folk culture, and visitors can watch fishermen using cormorants to catch fish. Most of the hills here are made of limestone and have been eroded over a long period, forming many caves of different shapes, some of which have been developed into tourist sites.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "位于广西东北部", "en": ["lies in the northeast of Guangxi"], "weight": 10 },
+        { "id": "sp2", "zh": "山青、水秀", "en": ["green hills, clear waters"], "weight": 10 },
+        { "id": "sp3", "zh": "奇峰林立", "en": ["strange peaks standing on both banks"], "weight": 12 },
+        { "id": "sp4", "zh": "如同在画中穿行", "en": ["feels like moving through a painting"], "weight": 14 },
+        { "id": "sp5", "zh": "气候温暖湿润", "en": ["a warm and humid climate"], "weight": 10 },
+        { "id": "sp6", "zh": "一年四季都适合旅游", "en": ["suitable for tourism all year round"], "weight": 12 },
+        { "id": "sp7", "zh": "保留着独特的民俗文化", "en": ["preserves a distinctive folk culture"], "weight": 12 },
+        { "id": "sp8", "zh": "用鸬鹚捕鱼", "en": ["using cormorants to catch fish"], "weight": 8 },
+        { "id": "sp9", "zh": "经过长期溶蚀", "en": ["have been eroded over a long period"], "weight": 12 }
+      ],
+      "words": ["preserve", "distinctive", "erode"],
+      "notes": "考 with 复合结构与 some of which 定语从句。"
+    },
+    {
+      "id": "sim-trv-002",
+      "source": "simulated",
+      "topic": "地理旅游",
+      "difficulty": 2,
+      "zh": "近年来，乡村旅游受到越来越多城市居民的欢迎。人们离开喧嚣的都市，到乡村住上几天，体验采摘水果、制作豆腐等农事活动。乡村旅游为当地农民提供了新的收入来源，也促进了村庄道路、卫生等设施的改善。不过，游客过多也可能破坏乡村的宁静和自然环境，如何在发展与保护之间取得平衡，值得认真思考，也需要相关政策的积极引导和长期的探索。",
+      "refEn": "In recent years rural tourism has become increasingly popular with urban residents. People leave the noisy city and spend a few days in the countryside, picking fruit, making tofu and taking part in other farm activities. Rural tourism provides local farmers with a new source of income and has also helped improve roads, sanitation and other facilities in villages. However, too many visitors may damage the peace and natural environment of the countryside, so how to strike a balance between development and protection deserves serious thought and requires active policy guidance as well as long-term exploration.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "受到越来越多城市居民的欢迎", "en": ["become increasingly popular with urban residents"], "weight": 16 },
+        { "id": "sp2", "zh": "离开喧嚣的都市", "en": ["leave the noisy city"], "weight": 10 },
+        { "id": "sp3", "zh": "体验采摘水果", "en": ["picking fruit"], "weight": 10 },
+        { "id": "sp4", "zh": "新的收入来源", "en": ["a new source of income"], "weight": 12 },
+        { "id": "sp5", "zh": "卫生等设施的改善", "en": ["improve roads, sanitation and other facilities"], "weight": 16 },
+        { "id": "sp6", "zh": "破坏乡村的宁静和自然环境", "en": ["damage the peace and natural environment of the countryside"], "weight": 14 },
+        { "id": "sp7", "zh": "在发展与保护之间取得平衡", "en": ["strike a balance between development and protection"], "weight": 14 },
+        { "id": "sp8", "zh": "值得认真思考", "en": ["deserves serious thought"], "weight": 8 }
+      ],
+      "words": ["urban", "sanitation", "strike"],
+      "notes": "考现在分词作伴随状语与 how to... 作主语。"
+    },
+    {
+      "id": "sim-trv-003",
+      "source": "simulated",
+      "topic": "地理旅游",
+      "difficulty": 3,
+      "zh": "京杭大运河是世界上开凿最早、里程最长的人工河道，北起北京，南至杭州，全长约一千八百公里。它在历史上长期承担着运输粮食和物资的重要功能，沿线兴起了一批繁华的商业城市，也促进了南北文化的交流。如今，大运河的部分河段已经恢复通航，沿岸建起了公园和步道，成为市民散步、骑行的好去处。保护和利用好这份遗产，是当代人的责任。",
+      "refEn": "The Beijing-Hangzhou Grand Canal is the oldest and longest man-made waterway in the world, running about eighteen hundred kilometres from Beijing in the north to Hangzhou in the south. Historically it carried grain and goods for centuries, and a number of prosperous commercial cities grew up along its banks, which also promoted cultural exchange between the north and the south. Today part of the canal has been reopened to navigation, and parks and walkways have been built along its banks, making it a good place for citizens to walk and cycle. To protect and make good use of this heritage is the responsibility of our generation.",
+      "scoringPoints": [
+        { "id": "sp1", "zh": "开凿最早、里程最长的人工河道", "en": ["the oldest and longest man-made waterway"], "weight": 18 },
+        { "id": "sp2", "zh": "全长约一千八百公里", "en": ["running about eighteen hundred kilometres"], "weight": 12 },
+        { "id": "sp3", "zh": "北起北京，南至杭州", "en": ["from Beijing in the north to Hangzhou in the south"], "weight": 12 },
+        { "id": "sp4", "zh": "运输粮食和物资", "en": ["carried grain and goods"], "weight": 12 },
+        { "id": "sp5", "zh": "繁华的商业城市", "en": ["prosperous commercial cities"], "weight": 12 },
+        { "id": "sp6", "zh": "促进了南北文化的交流", "en": ["promoted cultural exchange between the north and the south"], "weight": 14 },
+        { "id": "sp7", "zh": "恢复通航", "en": ["reopened to navigation"], "weight": 10 },
+        { "id": "sp8", "zh": "保护和利用好这份遗产", "en": ["protect and make good use of this heritage"], "weight": 10 }
+      ],
+      "words": ["waterway", "prosperous", "navigation", "heritage"],
+      "notes": "考最高级并列与不定式作主语；「千年运河」类长句需拆分。"
+    }
+  ]
+}

@@ -2649,3 +2649,91 @@ a.ghost-btn {
   .focus-act { min-width: 96px; height: 50px; }
 }
 
+
+/* ---------- 段落翻译（ExamGen 动态出题） ---------- */
+.task-textarea--para { min-height: 168px; }
+
+.exam-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+
+.exam-tag {
+  font-size: 10.5px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #f2e7d3;
+  border: 1px solid #e6d6bd;
+  color: #9c5238;
+  letter-spacing: .3px;
+}
+
+.exam-len {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: #a2907a;
+}
+
+.task-counter {
+  margin-top: -6px;
+  margin-bottom: 10px;
+  font-size: 10.5px;
+  color: #a2907a;
+  text-align: right;
+}
+
+.score-card {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.score-num {
+  font-size: 26px;
+  line-height: 1;
+  color: #8a4a2f;
+  font-weight: 700;
+}
+
+.score-num span {
+  font-size: 12px;
+  font-weight: 400;
+  color: #a2907a;
+  margin-left: 2px;
+}
+
+.score-band { font-size: 12.5px; color: #6d5e4b; font-weight: 600; }
+.score-cov { margin-left: auto; font-size: 10.5px; color: #7e6f5c; }
+
+.note-list {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: #8a7a66;
+}
+
+.ref-panel {
+  margin-top: 9px;
+  border-top: 1px dashed #e2d3bd;
+  padding-top: 8px;
+}
+
+.ref-panel summary {
+  font-size: 11.5px;
+  color: #3f6b4b;
+  cursor: pointer;
+  outline: none;
+}
+
+.ref-panel p {
+  margin: 7px 0 0;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: #3f6b4b;
+}
