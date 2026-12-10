@@ -1930,6 +1930,7 @@ a.ghost-btn {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .voice-result-body strong { font-size: 12px; }
@@ -1940,6 +1941,27 @@ a.ghost-btn {
 }
 
 .voice-result-body span[hidden] { display: none; }
+
+.voice-retry {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-left: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #dcbf97;
+  background: #fffaf0;
+  color: #8a5a33;
+  font-size: 11px;
+  cursor: pointer;
+  transition: .18s;
+}
+
+.voice-retry:hover {
+  background: #fff;
+  border-color: #c9a377;
+}
+
+.voice-retry[hidden] { display: none; }
 
 @keyframes voiceResultIn {
   from { opacity: 0; transform: translateY(4px); }

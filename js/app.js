@@ -58,6 +58,7 @@
     voiceResultIcon: $('voiceResultIcon'),
     voiceResultTitle: $('voiceResultTitle'),
     voiceResultHint: $('voiceResultHint'),
+    voiceRetryBtn: $('voiceRetryBtn'),
     toast: $('toast')
   };
 
@@ -105,6 +106,10 @@
   let voiceFinished = false;
   let voiceHadError = null;
   let voiceEndFallback = 0;
+  let voiceWatchdog = 0;
+  let voiceTimedOut = false;
+  const VOICE_MAX_MS = 25000;
+  const VOICE_HINT_AFTER = 10;
   const VOICE_BAR_SHAPE = [0.35, 0.6, 0.9, 0.5, 1, 0.7, 0.45, 0.8, 0.55, 0.95, 0.65, 0.4, 0.85, 0.6, 0.45, 0.7];
   const VOICE_SILENT = 0.02;
   const VOICE_SOUND = 0.05;
@@ -1102,11 +1107,14 @@
       els.voiceResultHint.textContent = hint || '';
       els.voiceResultHint.hidden = !hint;
     }
+    if (els.voiceRetryBtn) els.voiceRetryBtn.hidden = !(kind === 'warn' && recognition);
     els.voiceResult.hidden = false;
     voiceResultTimer = setTimeout(hideVoiceResult, kind === 'ok' ? 4200 : 7000);
   }
 
   function stopVoiceCapture() {
+    clearTimeout(voiceWatchdog);
+    voiceWatchdog = 0;
     if (voiceRaf) {
       cancelAnimationFrame(voiceRaf);
       voiceRaf = 0;
@@ -1144,7 +1152,9 @@
     const clock = formatVoiceTime(elapsed);
     if (els.voiceTime && els.voiceTime.textContent !== clock) els.voiceTime.textContent = clock;
 
-    if (rms >= VOICE_SOUND) {
+    if (elapsed > VOICE_HINT_AFTER && voiceMaxLevel >= VOICE_SILENT) {
+      setVoiceStatus('sound', '说完了？再点一次麦克风结束');
+    } else if (rms >= VOICE_SOUND) {
       setVoiceStatus('sound', '听到声音了，继续说吧…');
     } else if (elapsed > 2.2 && voiceMaxLevel < VOICE_SILENT) {
       setVoiceStatus('quiet', '还没听到声音，靠近麦克风再说一次');
@@ -1203,6 +1213,14 @@
       showVoiceResult('warn', info[0], info[1]);
       return;
     }
+    if (voiceTimedOut) {
+      if (hadSound) {
+        showVoiceResult('warn', '听到了声音，但没转成文字', '点“再试一次”，或换用 Edge 浏览器试试。');
+      } else {
+        showVoiceResult('warn', '没有听到声音', '确认麦克风没有静音，靠近一点再点麦克风说一次。');
+      }
+      return;
+    }
     if (!hadSound) {
       showVoiceResult('warn', '没有听到声音', '确认麦克风没有静音，靠近一点再点麦克风说一次。');
     } else {
@@ -1215,8 +1233,11 @@
     voiceStarting = true;
     voiceFinished = false;
     voiceHadError = null;
+    voiceTimedOut = false;
     voiceMaxLevel = 0;
     clearTimeout(voiceEndFallback);
+    clearTimeout(voiceWatchdog);
+    voiceWatchdog = 0;
     hideVoiceResult();
     showVoiceMonitor();
     try {
@@ -1257,6 +1278,13 @@
       }
       try {
         recognition.start();
+        clearTimeout(voiceWatchdog);
+        voiceWatchdog = setTimeout(function () {
+          voiceWatchdog = 0;
+          if (!dictating) return;
+          voiceTimedOut = true;
+          try { recognition.stop(); } catch (err) { /* noop */ }
+        }, VOICE_MAX_MS);
       } catch (err) {
         stopVoiceCapture();
         showVoiceResult('warn', '录音没能启动', '再点一次麦克风试试，也可以先直接输入文字。');
@@ -1282,6 +1310,12 @@
       stopVoiceCapture();
       showVoiceResult('warn', '录音没能启动', '再点一次麦克风试试，也可以先直接输入文字。');
     });
+  }
+
+  function retryVoice() {
+    if (state.busy || voiceStarting || dictating) return;
+    hideVoiceResult();
+    toggleMic();
   }
 
   /* ---------- 设置 ---------- */
@@ -1383,6 +1417,10 @@
       try { localStorage.setItem('cet6-dorm-speak', state.speakOn ? 'on' : 'off'); } catch (err) { /* noop */ }
       if (!state.speakOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
     });
+
+    if (els.voiceRetryBtn) {
+      els.voiceRetryBtn.addEventListener('click', retryVoice);
+    }
 
     els.settingsBtn.addEventListener('click', openSettings);
     els.closeSettings.addEventListener('click', closeSettings);
