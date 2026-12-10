@@ -50,6 +50,14 @@
     introZh: $('introZh'),
     introZhBtn: $('introZhBtn'),
     introEnter: $('introEnter'),
+    voiceMonitor: $('voiceMonitor'),
+    voiceStatus: $('voiceStatus'),
+    voiceBars: $('voiceBars'),
+    voiceTime: $('voiceTime'),
+    voiceResult: $('voiceResult'),
+    voiceResultIcon: $('voiceResultIcon'),
+    voiceResultTitle: $('voiceResultTitle'),
+    voiceResultHint: $('voiceResultHint'),
     toast: $('toast')
   };
 
@@ -82,6 +90,24 @@
   let dictating = false;
   let sendAfterVoice = false;
   let toastTimer = 0;
+
+  /* 语音录音可视化与结果反馈 */
+  let voiceStream = null;
+  let voiceCtx = null;
+  let voiceAnalyser = null;
+  let voiceBuf = null;
+  let voiceRaf = 0;
+  let voiceStartedAt = 0;
+  let voiceMaxLevel = 0;
+  let voiceStatusText = '';
+  let voiceResultTimer = 0;
+  let voiceStarting = false;
+  let voiceFinished = false;
+  let voiceHadError = null;
+  let voiceEndFallback = 0;
+  const VOICE_BAR_SHAPE = [0.35, 0.6, 0.9, 0.5, 1, 0.7, 0.45, 0.8, 0.55, 0.95, 0.65, 0.4, 0.85, 0.6, 0.45, 0.7];
+  const VOICE_SILENT = 0.02;
+  const VOICE_SOUND = 0.05;
 
   /* 对话界面宿主：只有横版特写这一套界面 */
   const chatUI = { active: null };
@@ -116,7 +142,7 @@
     state.busy = busy;
     const ui = UI();
     if (ui.input) ui.input.disabled = busy;
-    if (ui.micBtn) ui.micBtn.disabled = busy || !recognition;
+    if (ui.micBtn) ui.micBtn.disabled = busy;
     const form = ui.form;
     const send = form ? form.querySelector('.send-btn') : null;
     if (send) send.disabled = busy;
@@ -566,8 +592,7 @@
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     game.setPaused(true);
     if (host.micBtn && !recognition) {
-      host.micBtn.disabled = true;
-      host.micBtn.title = '当前浏览器不支持语音识别，请使用 Chrome 或 Edge';
+      host.micBtn.title = '点击查看麦克风使用提示';
     }
     const freeMode = !!(window.LLM && window.LLM.isReady && window.LLM.isReady());
     if (!state.started) {
@@ -598,6 +623,9 @@
     if (dictating && recognition) {
       try { recognition.stop(); } catch (err) { /* noop */ }
     }
+    clearTimeout(voiceEndFallback);
+    stopVoiceCapture();
+    hideVoiceResult();
     game.setPaused(false);
     if (game.nearTarget) onPrompt(game.nearTarget);
   }
@@ -958,6 +986,7 @@
         btn.classList.add('recording');
         btn.setAttribute('aria-label', '停止录音');
       }
+      setVoiceStatus('listening', '正在录音，请说英文…');
     };
 
     recognition.onresult = function (event) {
@@ -975,14 +1004,12 @@
     };
 
     recognition.onerror = function (event) {
-      const map = {
-        'not-allowed': '麦克风权限被拒绝，请在浏览器设置中允许访问',
-        'service-not-allowed': '当前环境不允许使用语音识别',
-        'no-speech': '没有听到声音，请再试一次',
-        network: '语音识别服务网络异常，请检查网络',
-        'audio-capture': '未检测到麦克风设备'
-      };
-      toast(map[event.error] || ('语音识别异常：' + event.error));
+      voiceHadError = event.error || 'error';
+      setVoiceStatus('quiet', '遇到一点问题，正在结束录音…');
+      clearTimeout(voiceEndFallback);
+      voiceEndFallback = setTimeout(function () {
+        if (voiceHadError) finishVoice(false, voiceHadError);
+      }, 900);
     };
 
     recognition.onend = function () {
@@ -993,19 +1020,255 @@
         btn.setAttribute('aria-label', '语音输入');
       }
 
+      clearTimeout(voiceEndFallback);
+      if (!state.chatOpen) {
+        stopVoiceCapture();
+        return;
+      }
+
+      let sent = false;
       const input = UI().input;
       if (sendAfterVoice && input && input.value.trim() && !state.busy && state.chatOpen) {
         sendAfterVoice = false;
         const text = input.value;
         input.value = '';
         handleUser(text);
+        sent = true;
       }
+      finishVoice(sent, voiceHadError);
     };
+  }
+
+  /* ---------- 语音录音可视化与结果反馈 ---------- */
+  function formatVoiceTime(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    return Math.floor(total / 60) + ':' + ('0' + (total % 60)).slice(-2);
+  }
+
+  function ensureVoiceBars() {
+    if (!els.voiceBars || els.voiceBars.children.length) return;
+    for (let i = 0; i < VOICE_BAR_SHAPE.length; i++) {
+      els.voiceBars.appendChild(document.createElement('i'));
+    }
+  }
+
+  function setVoiceStatus(stateName, text) {
+    if (els.voiceMonitor) els.voiceMonitor.dataset.state = stateName;
+    if (els.voiceStatus && text && text !== voiceStatusText) {
+      els.voiceStatus.textContent = text;
+      voiceStatusText = text;
+    }
+  }
+
+  function paintVoiceBars(level) {
+    if (!els.voiceBars) return;
+    const bars = els.voiceBars.children;
+    const now = performance.now();
+    for (let i = 0; i < bars.length; i++) {
+      const shape = VOICE_BAR_SHAPE[i] || 0.6;
+      const wobble = 0.55 + 0.45 * Math.abs(Math.sin(now / 160 + i * 0.8));
+      const value = Math.max(0.08, Math.min(1, level * shape * wobble));
+      bars[i].style.transform = 'scaleY(' + value.toFixed(2) + ')';
+    }
+  }
+
+  function showVoiceMonitor() {
+    ensureVoiceBars();
+    voiceStatusText = '';
+    if (els.voiceMonitor) {
+      els.voiceMonitor.hidden = false;
+      els.voiceMonitor.dataset.state = 'listening';
+    }
+    if (els.voiceTime) els.voiceTime.textContent = '0:00';
+    setVoiceStatus('listening', '正在准备麦克风…');
+  }
+
+  function hideVoiceMonitor() {
+    if (els.voiceMonitor) els.voiceMonitor.hidden = true;
+  }
+
+  function hideVoiceResult() {
+    clearTimeout(voiceResultTimer);
+    if (els.voiceResult) els.voiceResult.hidden = true;
+  }
+
+  function showVoiceResult(kind, title, hint) {
+    if (!els.voiceResult) return;
+    clearTimeout(voiceResultTimer);
+    els.voiceResult.dataset.kind = kind;
+    if (els.voiceResultIcon) els.voiceResultIcon.textContent = kind === 'ok' ? '✓' : '!';
+    if (els.voiceResultTitle) els.voiceResultTitle.textContent = title;
+    if (els.voiceResultHint) {
+      els.voiceResultHint.textContent = hint || '';
+      els.voiceResultHint.hidden = !hint;
+    }
+    els.voiceResult.hidden = false;
+    voiceResultTimer = setTimeout(hideVoiceResult, kind === 'ok' ? 4200 : 7000);
+  }
+
+  function stopVoiceCapture() {
+    if (voiceRaf) {
+      cancelAnimationFrame(voiceRaf);
+      voiceRaf = 0;
+    }
+    if (voiceStream) {
+      voiceStream.getTracks().forEach(function (track) { track.stop(); });
+      voiceStream = null;
+    }
+    if (voiceCtx) {
+      try { voiceCtx.close(); } catch (err) { /* noop */ }
+      voiceCtx = null;
+    }
+    voiceAnalyser = null;
+    voiceBuf = null;
+    if (els.voiceBars) {
+      const bars = els.voiceBars.children;
+      for (let i = 0; i < bars.length; i++) bars[i].style.transform = 'scaleY(0.08)';
+    }
+    hideVoiceMonitor();
+  }
+
+  function voiceLoop() {
+    if (!voiceAnalyser || !voiceBuf) return;
+    voiceAnalyser.getByteTimeDomainData(voiceBuf);
+    let sum = 0;
+    for (let i = 0; i < voiceBuf.length; i++) {
+      const d = (voiceBuf[i] - 128) / 128;
+      sum += d * d;
+    }
+    const rms = Math.sqrt(sum / voiceBuf.length);
+    if (rms > voiceMaxLevel) voiceMaxLevel = rms;
+    paintVoiceBars(Math.min(1, rms * 8));
+
+    const elapsed = (performance.now() - voiceStartedAt) / 1000;
+    const clock = formatVoiceTime(elapsed);
+    if (els.voiceTime && els.voiceTime.textContent !== clock) els.voiceTime.textContent = clock;
+
+    if (rms >= VOICE_SOUND) {
+      setVoiceStatus('sound', '听到声音了，继续说吧…');
+    } else if (elapsed > 2.2 && voiceMaxLevel < VOICE_SILENT) {
+      setVoiceStatus('quiet', '还没听到声音，靠近麦克风再说一次');
+    } else {
+      setVoiceStatus('listening', '正在录音，请说英文…');
+    }
+    voiceRaf = requestAnimationFrame(voiceLoop);
+  }
+
+  function micFailure(type) {
+    if (type === 'NotAllowedError' || type === 'PermissionDeniedError' || type === 'SecurityError') {
+      return ['麦克风没有打开', '点浏览器地址栏的锁图标，把麦克风改成“允许”，再点麦克风重试。'];
+    }
+    if (type === 'NotFoundError' || type === 'DevicesNotFoundError') {
+      return ['没有找到麦克风', '检查麦克风是否连接好，或在系统声音设置里确认设备已启用。'];
+    }
+    if (type === 'NotReadableError' || type === 'TrackStartError') {
+      return ['麦克风正被其他程序占用', '关掉其他正在录音或开会的软件，再点麦克风重试。'];
+    }
+    return ['麦克风没能启动', '再点一次麦克风试试，也可以先直接输入文字。'];
+  }
+
+  function recognitionFailure(type) {
+    if (type === 'not-allowed' || type === 'service-not-allowed') {
+      return ['麦克风没有打开', '点浏览器地址栏的锁图标，把麦克风改成“允许”，再点麦克风重试。'];
+    }
+    if (type === 'audio-capture') {
+      return ['没有找到麦克风', '检查麦克风是否连接好，或在系统声音设置里确认设备已启用。'];
+    }
+    if (type === 'network') {
+      return ['当前环境无法完成语音输入', '可以换用 Edge 浏览器，或先直接输入文字。'];
+    }
+    if (type === 'no-speech') {
+      return ['没有听到声音', '确认麦克风没有被静音，靠近一点再说一次。'];
+    }
+    if (type === 'aborted') {
+      return ['录音被中断了', '再点一次麦克风重试。'];
+    }
+    if (type === 'language-not-supported') {
+      return ['当前浏览器不支持英文识别', '可以先直接输入文字。'];
+    }
+    return ['这次没有录成功', '再点一次麦克风试试，也可以先直接输入文字。'];
+  }
+
+  function finishVoice(sent, errorType) {
+    if (voiceFinished) return;
+    voiceFinished = true;
+    const hadSound = voiceMaxLevel >= VOICE_SILENT;
+    stopVoiceCapture();
+    if (sent) {
+      showVoiceResult('ok', '语音已发送到对话', 'Emma 正在回复你。');
+      return;
+    }
+    if (errorType) {
+      const info = recognitionFailure(errorType);
+      showVoiceResult('warn', info[0], info[1]);
+      return;
+    }
+    if (!hadSound) {
+      showVoiceResult('warn', '没有听到声音', '确认麦克风没有静音，靠近一点再点麦克风说一次。');
+    } else {
+      showVoiceResult('warn', '没有听清英文', '再说一次，或直接输入文字。');
+    }
+  }
+
+  async function startVoice() {
+    if (voiceStarting) return;
+    voiceStarting = true;
+    voiceFinished = false;
+    voiceHadError = null;
+    voiceMaxLevel = 0;
+    clearTimeout(voiceEndFallback);
+    hideVoiceResult();
+    showVoiceMonitor();
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          voiceStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true }
+          });
+        } catch (err) {
+          const info = micFailure(err && err.name);
+          stopVoiceCapture();
+          showVoiceResult('warn', info[0], info[1]);
+          return;
+        }
+        if (!state.chatOpen) {
+          stopVoiceCapture();
+          return;
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try {
+            voiceCtx = new AC();
+            if (voiceCtx.state === 'suspended') await voiceCtx.resume();
+            const source = voiceCtx.createMediaStreamSource(voiceStream);
+            voiceAnalyser = voiceCtx.createAnalyser();
+            voiceAnalyser.fftSize = 512;
+            voiceAnalyser.smoothingTimeConstant = 0.55;
+            voiceBuf = new Uint8Array(voiceAnalyser.fftSize);
+            source.connect(voiceAnalyser);
+            voiceStartedAt = performance.now();
+            voiceRaf = requestAnimationFrame(voiceLoop);
+          } catch (err) { /* 无法显示音量时仍继续录音 */ }
+        }
+      }
+      if (!voiceAnalyser) {
+        voiceStartedAt = performance.now();
+        setVoiceStatus('listening', '正在录音，请说英文…');
+      }
+      try {
+        recognition.start();
+      } catch (err) {
+        stopVoiceCapture();
+        showVoiceResult('warn', '录音没能启动', '再点一次麦克风试试，也可以先直接输入文字。');
+      }
+    } finally {
+      voiceStarting = false;
+    }
   }
 
   function toggleMic() {
     if (!recognition) {
-      toast('当前浏览器不支持语音识别，请使用 Chrome 或 Edge');
+      showVoiceResult('warn', '当前环境不支持麦克风录音', '请换成 Edge 或 Chrome 打开页面，也可以直接输入文字。');
       return;
     }
     if (!state.chatOpen) return;
@@ -1013,9 +1276,12 @@
       try { recognition.stop(); } catch (err) { /* noop */ }
       return;
     }
-    if (state.busy) return;
+    if (state.busy || voiceStarting) return;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    try { recognition.start(); } catch (err) { toast('语音识别启动失败，请稍后再试'); }
+    startVoice().catch(function () {
+      stopVoiceCapture();
+      showVoiceResult('warn', '录音没能启动', '再点一次麦克风试试，也可以先直接输入文字。');
+    });
   }
 
   /* ---------- 设置 ---------- */

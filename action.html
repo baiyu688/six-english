@@ -193,6 +193,21 @@
           <div class="cine-styles" id="cineStyles"></div>
         </div>
 
+        <div class="voice-monitor" id="voiceMonitor" hidden data-state="listening">
+          <span class="voice-dot" aria-hidden="true"></span>
+          <span class="voice-status" id="voiceStatus">正在准备麦克风…</span>
+          <div class="voice-bars" id="voiceBars" aria-hidden="true"></div>
+          <span class="voice-time" id="voiceTime">0:00</span>
+        </div>
+
+        <div class="voice-result" id="voiceResult" hidden role="status" aria-live="polite" data-kind="ok">
+          <span class="voice-result-icon" id="voiceResultIcon" aria-hidden="true">✓</span>
+          <div class="voice-result-body">
+            <strong id="voiceResultTitle"></strong>
+            <span id="voiceResultHint"></span>
+          </div>
+        </div>
+
         <form class="composer cine-composer" id="cineComposer" autocomplete="off">
           <button class="mic-btn" id="cineMicBtn" type="button" aria-label="语音输入">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

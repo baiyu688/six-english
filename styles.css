@@ -1804,6 +1804,148 @@ a.ghost-btn {
   max-height: 64px;
 }
 
+/* ---------- 语音录音反馈 ---------- */
+.voice-monitor {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 250, 240, .92);
+  border: 1px solid #eadcc6;
+  font-size: 11.5px;
+  color: #7b6b56;
+}
+
+.voice-monitor[hidden] { display: none; }
+
+.voice-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c3b29a;
+  flex: 0 0 auto;
+  transition: background .15s ease, box-shadow .15s ease;
+}
+
+.voice-monitor[data-state="listening"] .voice-dot {
+  background: #7fa287;
+  box-shadow: 0 0 0 3px rgba(127, 162, 135, .2);
+  animation: voicePulse 1.2s infinite ease-in-out;
+}
+
+.voice-monitor[data-state="sound"] .voice-dot {
+  background: #c97b5a;
+  box-shadow: 0 0 0 4px rgba(201, 123, 90, .22);
+}
+
+.voice-monitor[data-state="quiet"] .voice-dot {
+  background: #d8a15c;
+  box-shadow: 0 0 0 3px rgba(216, 161, 92, .22);
+}
+
+@keyframes voicePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(.72); opacity: .55; }
+}
+
+.voice-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-bars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+.voice-bars i {
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #d98a6c, #b05f42);
+  transform: scaleY(.08);
+  transform-origin: center;
+  transition: transform .08s linear;
+}
+
+.voice-time {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  color: #a2907a;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-result {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 16px 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  animation: voiceResultIn .22s ease both;
+}
+
+.voice-result[hidden] { display: none; }
+
+.voice-result[data-kind="ok"] {
+  background: #eef5ee;
+  border: 1px solid #d8e7d8;
+  color: #4f6b53;
+}
+
+.voice-result[data-kind="warn"] {
+  background: #fdf3e2;
+  border: 1px solid #ecd6b4;
+  color: #8a6a4f;
+}
+
+.voice-result-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.voice-result[data-kind="ok"] .voice-result-icon { background: #7fa287; }
+.voice-result[data-kind="warn"] .voice-result-icon { background: #d8a15c; }
+
+.voice-result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voice-result-body strong { font-size: 12px; }
+.voice-result-body span {
+  font-size: 11px;
+  line-height: 1.45;
+  opacity: .86;
+}
+
+.voice-result-body span[hidden] { display: none; }
+
+@keyframes voiceResultIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* ---------- 专注模式 ---------- */
 .cine-focus {
   position: absolute;
