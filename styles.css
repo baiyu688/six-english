@@ -1593,6 +1593,100 @@ a.ghost-btn {
 
 .cinema-fade.dark { opacity: 1; }
 
+.sleep-dream {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: radial-gradient(circle at 50% 28%, rgba(28, 34, 70, .64), rgba(8, 10, 26, .86));
+}
+.sleep-dream[hidden] { display: none; }
+.sleep-dream-card {
+  width: min(440px, 100%);
+  padding: 24px 24px 20px;
+  border-radius: 22px;
+  text-align: center;
+  color: #eef1ff;
+  background: linear-gradient(180deg, #202a52 0%, #141a34 100%);
+  border: 1px solid rgba(150, 160, 230, .35);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .55);
+}
+.sleep-dream-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.sleep-dream-kicker { font-size: 11px; letter-spacing: .14em; color: #9fb0ff; }
+.sleep-dream-progress {
+  font-size: 12px;
+  color: #c9d2ff;
+  background: rgba(120, 140, 255, .18);
+  border-radius: 99px;
+  padding: 2px 10px;
+}
+.sleep-dream-lead { margin: 0 0 14px; font-size: 12px; line-height: 1.5; color: #aeb6dd; }
+.sleep-dream-word {
+  margin: 6px 0 16px;
+  font-size: 34px;
+  font-weight: 700;
+  color: #fff;
+  word-break: break-word;
+}
+.sleep-dream-form { display: flex; gap: 8px; }
+.sleep-dream-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 13px;
+  font-size: 15px;
+  color: #fff;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(150, 160, 220, .5);
+  border-radius: 12px;
+  outline: none;
+}
+.sleep-dream-form input::placeholder { color: #8b93bd; }
+.sleep-dream-form input:focus { border-color: #8ea3ff; }
+.sleep-dream-submit {
+  padding: 11px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: #7488ff;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.sleep-dream-feedback {
+  margin-top: 14px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  border-radius: 14px;
+}
+.sleep-dream-feedback.ok { background: rgba(96, 200, 150, .16); border: 1px solid rgba(96, 200, 150, .5); }
+.sleep-dream-feedback.no { background: rgba(230, 120, 120, .14); border: 1px solid rgba(230, 120, 120, .5); }
+.sleep-dream-feedback strong { display: block; margin-bottom: 4px; font-size: 14px; }
+.sleep-dream-feedback.ok strong { color: #8ff0c0; }
+.sleep-dream-feedback.no strong { color: #ffb3b3; }
+.sleep-dream-feedback span { color: #dfe4ff; }
+.sleep-dream-next {
+  margin-top: 14px;
+  padding: 11px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: #7488ff;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.sleep-dream-next[hidden] { display: none; }
+
 .cinema-bar {
   position: absolute;
   z-index: 30;

@@ -38,6 +38,13 @@
   const taskKind = $('taskKind');
   const taskBody = $('taskBody');
   const taskClose = $('taskClose');
+  const sleepDreamEl = $('sleepDream');
+  const sleepDreamProgress = $('sleepDreamProgress');
+  const sleepDreamWord = $('sleepDreamWord');
+  const sleepDreamForm = $('sleepDreamForm');
+  const sleepDreamInput = $('sleepDreamInput');
+  const sleepDreamFeedback = $('sleepDreamFeedback');
+  const sleepDreamNext = $('sleepDreamNext');
 
   const PLAYER_PALETTES = {
     female: {
@@ -134,7 +141,8 @@
     option: 'nap',       // 'nap' 小睡 20 分钟 | 'night' 睡到第二天
     t: 0,
     done: false,
-    doneT: 0
+    doneT: 0,
+    dream: { active: false, done: false, words: [], index: 0, answered: false }
   };
 
   /* ---------- 基础绘制工具 ---------- */
@@ -1182,6 +1190,7 @@
 
     closeTask(true);
     fpChooser.hidden = true;
+    hideDream();
     fadeOutThenHide();
   }
 
@@ -1623,10 +1632,25 @@
     sleep.t = 0;
     sleep.done = false;
     sleep.doneT = 0;
+    sleep.dream = { active: false, done: false, words: [], index: 0, answered: false };
+    hideDream();
+  }
+
+  function hideDream() {
+    if (sleepDreamEl) sleepDreamEl.hidden = true;
   }
 
   function updateSleep(dt) {
+    // 做梦答题期间冻结睡眠时间线
+    if (sleep.dream && sleep.dream.active) return;
     sleep.t += dt;
+    const dreamAt = sleep.option === 'night' ? 3.9 : 3.1;
+    // 月亮升起（night）或闹钟分针转完（nap）后进入梦境学单词
+    if (!sleep.dream.done && sleep.t >= dreamAt) {
+      sleep.t = dreamAt;
+      startDream();
+      return;
+    }
     const total = sleep.option === 'nap' ? SLEEP_NAP_TOTAL : SLEEP_NIGHT_TOTAL;
     if (sleep.t >= total && !sleep.done) sleep.done = true;
     if (sleep.done) {
@@ -1638,6 +1662,130 @@
         closeCinema();
       }
     }
+  }
+
+  /* ---------- 梦境学单词：从单词本随机抽词，填入中文判断对错 ---------- */
+  function dreamPickWords(count) {
+    const picked = [];
+    const seen = {};
+    function take(w) {
+      if (!w || !w.word || !w.zh) return;
+      const key = String(w.word).toLowerCase();
+      if (seen[key]) return;
+      seen[key] = 1;
+      picked.push({ word: w.word, zh: w.zh });
+    }
+    let own = [];
+    if (window.DormTalk && window.DormTalk.getCollected) own = window.DormTalk.getCollected() || [];
+    const copy = own.slice();
+    while (copy.length && picked.length < count) {
+      take(copy.splice(Math.floor(Math.random() * copy.length), 1)[0]);
+    }
+    if (picked.length < count && window.DormTalk && window.DormTalk.getUntriggered) {
+      (window.DormTalk.getUntriggered(count * 3) || []).forEach(take);
+    }
+    if (picked.length < count) {
+      const all = (window.CET6 && window.CET6.words) ? window.CET6.words : {};
+      const pool = Object.keys(all);
+      while (pool.length && picked.length < count) {
+        const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+        take({ word: k, zh: all[k] });
+      }
+    }
+    return picked.slice(0, count);
+  }
+
+  function startDream() {
+    const count = sleep.option === 'night' ? 6 : 3;
+    sleep.dream.active = true;
+    sleep.dream.done = false;
+    sleep.dream.index = 0;
+    sleep.dream.answered = false;
+    sleep.dream.words = dreamPickWords(count);
+    if (!sleep.dream.words.length) { finishDream(); return; }
+    if (sleepDreamEl) sleepDreamEl.hidden = false;
+    renderDreamQuestion();
+  }
+
+  function renderDreamQuestion() {
+    if (!sleepDreamEl) return;
+    const w = sleep.dream.words[sleep.dream.index];
+    if (!w) { finishDream(); return; }
+    sleep.dream.answered = false;
+    if (sleepDreamProgress) sleepDreamProgress.textContent = (sleep.dream.index + 1) + ' / ' + sleep.dream.words.length;
+    if (sleepDreamWord) sleepDreamWord.textContent = w.word;
+    if (sleepDreamFeedback) {
+      sleepDreamFeedback.hidden = true;
+      sleepDreamFeedback.className = 'sleep-dream-feedback';
+      sleepDreamFeedback.innerHTML = '';
+    }
+    if (sleepDreamForm) sleepDreamForm.hidden = false;
+    if (sleepDreamNext) sleepDreamNext.hidden = true;
+    if (sleepDreamInput) {
+      sleepDreamInput.value = '';
+      sleepDreamInput.disabled = false;
+      try { sleepDreamInput.focus({ preventScroll: true }); } catch (err) { sleepDreamInput.focus(); }
+    }
+  }
+
+  function isDreamCorrect(input, zh) {
+    const norm = function (s) {
+      return String(s || '').toLowerCase().replace(/[\s]+/g, '').replace(/[，。；、,.;:：!！?？（）()【】\[\]"'“”‘’\/]/g, '');
+    };
+    const a = norm(input);
+    const z = norm(zh);
+    if (!a || !z) return false;
+    if (z.indexOf(a) !== -1 || a.indexOf(z) !== -1) return true;
+    const parts = String(zh).split(/[；;，,、\/]/);
+    for (let i = 0; i < parts.length; i++) {
+      const p = norm(parts[i]);
+      if (p && (p.indexOf(a) !== -1 || a.indexOf(p) !== -1)) return true;
+    }
+    return false;
+  }
+
+  function submitDreamAnswer() {
+    if (!sleep.dream.active || sleep.dream.answered) return;
+    const w = sleep.dream.words[sleep.dream.index];
+    if (!w || !sleepDreamInput) return;
+    const value = (sleepDreamInput.value || '').trim();
+    if (!value) {
+      if (sleepDreamFeedback) {
+        sleepDreamFeedback.hidden = false;
+        sleepDreamFeedback.className = 'sleep-dream-feedback no';
+        sleepDreamFeedback.innerHTML = '<strong>先写点什么吧</strong><span>输入这个词的中文意思再确定。</span>';
+      }
+      return;
+    }
+    sleep.dream.answered = true;
+    const ok = isDreamCorrect(value, w.zh);
+    if (sleepDreamFeedback) {
+      sleepDreamFeedback.hidden = false;
+      sleepDreamFeedback.className = 'sleep-dream-feedback ' + (ok ? 'ok' : 'no');
+      sleepDreamFeedback.innerHTML = '<strong>' + (ok ? '✓ 答对了！' : '✗ 再记一下') + '</strong>' +
+        '<span>答案：' + esc(w.zh) + '</span>';
+    }
+    if (sleepDreamForm) sleepDreamForm.hidden = true;
+    if (sleepDreamInput) sleepDreamInput.disabled = true;
+    if (sleepDreamNext) {
+      sleepDreamNext.hidden = false;
+      sleepDreamNext.textContent = (sleep.dream.index + 1 >= sleep.dream.words.length) ? '梦醒' : '下一个';
+      try { sleepDreamNext.focus({ preventScroll: true }); } catch (err) { sleepDreamNext.focus(); }
+    }
+  }
+
+  function nextDreamQuestion() {
+    if (!sleep.dream.active || !sleep.dream.answered) return;
+    sleep.dream.index += 1;
+    if (sleep.dream.index >= sleep.dream.words.length) { finishDream(); return; }
+    renderDreamQuestion();
+  }
+
+  function finishDream() {
+    sleep.dream.active = false;
+    sleep.dream.done = true;
+    hideDream();
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) { /* noop */ }
   }
 
   function sleepSky(p, palette) {
@@ -2164,6 +2312,18 @@ ctx.restore();
       }
       closeCinema();
     });
+
+    if (sleepDreamForm) {
+      sleepDreamForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        submitDreamAnswer();
+      });
+    }
+    if (sleepDreamNext) {
+      sleepDreamNext.addEventListener('click', function () {
+        nextDreamQuestion();
+      });
+    }
 
     micBtn.addEventListener('click', function () {
       if (window.DormTalk) window.DormTalk.toggleMic();

@@ -1194,7 +1194,7 @@
       return ['没有找到麦克风', '检查麦克风是否连接好，或在系统声音设置里确认设备已启用。'];
     }
     if (type === 'network') {
-      return ['当前环境无法完成语音输入', '可以换用 Edge 浏览器，或先直接输入文字。'];
+      return ['当前环境无法完成语音输入', '可以换用电脑的 Edge 浏览器或苹果的 salari 浏览器，或先直接输入文字。'];
     }
     if (type === 'no-speech') {
       return ['没有听到声音', '确认麦克风没有被静音，靠近一点再说一次。'];
@@ -1652,6 +1652,9 @@
     speak: speak,
     collect: collectWords,
     getUntriggered: untriggeredWords,
+    getCollected: function () {
+      return sortedCollected().map(function (entry) { return { word: entry.word, zh: entry.zh }; });
+    },
     getGender: function () {
       return game && game.player && game.player.gender ? game.player.gender : 'male';
     },
