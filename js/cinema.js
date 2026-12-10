@@ -1131,7 +1131,7 @@
       });
     }
 
-    renderStyleExamples();
+
     playScene();
     revealAfterBlack();
 
@@ -1187,16 +1187,7 @@
 
   /* ---------- 对话交互 ---------- */
   function renderStyleExamples() {
-    const target = nextTargetWord();
-    if (!target) return;
-    const examples = [
-      { label: '随口聊聊', text: 'I keep seeing "' + target.word + '" in my notes — it means "' + target.zh + '", right?', zh: '我最近在笔记里总看到"' + target.word + '"这个词——它的意思是"' + target.zh + '"，对吧？' },
-      { label: '反问一句', text: 'How would you use "' + target.word + '" in a real conversation?', zh: '你会怎么在真实对话里用"' + target.word + '"这个词？' },
-      { label: '温和建议', text: 'Let\'s try to use "' + target.word + '" naturally when we chat today.', zh: '今天聊天时，我们试着自然地用一下"' + target.word + '"。' }
-    ];
-    stylesEl.innerHTML = '<span class="styles-label">风格示例 <button type="button" class="styles-zh-toggle">中文</button></span>' + examples.map(function (e) {
-      return '<button type="button" class="style-chip" data-text="' + esc(e.text) + '"><b>' + esc(e.label) + '</b>' + esc(e.text) + '<span class="style-zh">' + esc(e.zh) + '</span></button>';
-    }).join('');
+    // 风格示例已移除；「快捷回答」由 app.js 渲染到 #cineSuggestions 并在其上方提供「中文」开关
   }
 
   function nextTargetWord() {
@@ -2201,7 +2192,8 @@ ctx.restore();
     suggestionsEl.addEventListener('click', function (event) {
       const chip = event.target.closest('.sug-chip');
       if (!chip) return;
-      inputEl.value = chip.textContent;
+      const enEl = chip.querySelector('.sug-en');
+      inputEl.value = enEl ? enEl.textContent : chip.textContent;
       try { inputEl.focus({ preventScroll: true }); } catch (err) { inputEl.focus(); }
     });
 

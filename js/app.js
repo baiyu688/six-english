@@ -107,8 +107,10 @@
   let voiceHadError = null;
   let voiceEndFallback = 0;
   let voiceWatchdog = 0;
+  let voiceStopFallback = 0;
+  let voiceSession = false;
   let voiceTimedOut = false;
-  const VOICE_MAX_MS = 25000;
+  const VOICE_MAX_MS = 30000;
   const VOICE_HINT_AFTER = 10;
   const VOICE_BAR_SHAPE = [0.35, 0.6, 0.9, 0.5, 1, 0.7, 0.45, 0.8, 0.55, 0.95, 0.65, 0.4, 0.85, 0.6, 0.45, 0.7];
   const VOICE_SILENT = 0.02;
@@ -174,8 +176,13 @@
     const ui = UI();
     if (ui.coachHint) ui.coachHint.innerHTML = '试着用上 ' + hints;
     if (ui.suggestions) {
-      ui.suggestions.innerHTML = beat.suggestions.map(function (text) {
-        return '<button type="button" class="sug-chip">' + window.CET6.escapeHtml(text) + '</button>';
+      ui.suggestions.innerHTML = beat.suggestions.map(function (item) {
+        var en = typeof item === 'string' ? item : item.en;
+        var zh = (item && item.zh) ? item.zh : '';
+        return '<button type="button" class="sug-chip">' +
+          '<span class="sug-en">' + window.CET6.escapeHtml(en) + '</span>' +
+          (zh ? '<span class="sug-zh">' + window.CET6.escapeHtml(zh) + '</span>' : '') +
+          '</button>';
       }).join('');
     }
   }
@@ -629,6 +636,15 @@
       try { recognition.stop(); } catch (err) { /* noop */ }
     }
     clearTimeout(voiceEndFallback);
+    clearTimeout(voiceStopFallback);
+    voiceStopFallback = 0;
+    voiceSession = false;
+    dictating = false;
+    const mic = uiButton('micBtn');
+    if (mic) {
+      mic.classList.remove('recording');
+      mic.setAttribute('aria-label', '语音输入');
+    }
     stopVoiceCapture();
     hideVoiceResult();
     game.setPaused(false);
@@ -1013,7 +1029,7 @@
       setVoiceStatus('quiet', '遇到一点问题，正在结束录音…');
       clearTimeout(voiceEndFallback);
       voiceEndFallback = setTimeout(function () {
-        if (voiceHadError) finishVoice(false, voiceHadError);
+        if (voiceHadError) completeVoice();
       }, 900);
     };
 
@@ -1027,20 +1043,11 @@
 
       clearTimeout(voiceEndFallback);
       if (!state.chatOpen) {
+        voiceSession = false;
         stopVoiceCapture();
         return;
       }
-
-      let sent = false;
-      const input = UI().input;
-      if (sendAfterVoice && input && input.value.trim() && !state.busy && state.chatOpen) {
-        sendAfterVoice = false;
-        const text = input.value;
-        input.value = '';
-        handleUser(text);
-        sent = true;
-      }
-      finishVoice(sent, voiceHadError);
+      completeVoice();
     };
   }
 
@@ -1115,6 +1122,8 @@
   function stopVoiceCapture() {
     clearTimeout(voiceWatchdog);
     voiceWatchdog = 0;
+    clearTimeout(voiceStopFallback);
+    voiceStopFallback = 0;
     if (voiceRaf) {
       cancelAnimationFrame(voiceRaf);
       voiceRaf = 0;
@@ -1202,7 +1211,16 @@
   function finishVoice(sent, errorType) {
     if (voiceFinished) return;
     voiceFinished = true;
+    voiceSession = false;
+    dictating = false;
     const hadSound = voiceMaxLevel >= VOICE_SILENT;
+    const btn = uiButton('micBtn');
+    if (btn) {
+      btn.classList.remove('recording');
+      btn.setAttribute('aria-label', '语音输入');
+    }
+    clearTimeout(voiceStopFallback);
+    voiceStopFallback = 0;
     stopVoiceCapture();
     if (sent) {
       showVoiceResult('ok', '语音已发送到对话', 'Emma 正在回复你。');
@@ -1228,18 +1246,65 @@
     }
   }
 
+  /* 结束本次录音：优先把已识别出的文字发出去，再统一收尾 */
+  function completeVoice() {
+    if (voiceFinished) return;
+    if (!state.chatOpen) {
+      voiceSession = false;
+      dictating = false;
+      stopVoiceCapture();
+      return;
+    }
+    let sent = false;
+    const input = UI().input;
+    if (sendAfterVoice && input && input.value.trim() && !state.busy) {
+      sendAfterVoice = false;
+      const text = input.value;
+      input.value = '';
+      handleUser(text);
+      sent = true;
+    }
+    finishVoice(sent, voiceHadError || null);
+  }
+
+  /* 停止录音但不等浏览器事件：onend 不来时也能正常收尾 */
+  function stopVoiceNow() {
+    if (!voiceSession || voiceFinished) return;
+    clearTimeout(voiceWatchdog);
+    voiceWatchdog = 0;
+    try { if (recognition) recognition.stop(); } catch (err) { /* noop */ }
+    clearTimeout(voiceStopFallback);
+    voiceStopFallback = setTimeout(function () {
+      voiceStopFallback = 0;
+      try { if (recognition) recognition.abort(); } catch (err) { /* noop */ }
+      completeVoice();
+    }, 800);
+  }
+
   async function startVoice() {
-    if (voiceStarting) return;
+    if (voiceStarting || voiceSession) return;
     voiceStarting = true;
+    voiceSession = true;
     voiceFinished = false;
     voiceHadError = null;
     voiceTimedOut = false;
     voiceMaxLevel = 0;
     clearTimeout(voiceEndFallback);
+    clearTimeout(voiceStopFallback);
     clearTimeout(voiceWatchdog);
+    voiceEndFallback = 0;
+    voiceStopFallback = 0;
     voiceWatchdog = 0;
     hideVoiceResult();
     showVoiceMonitor();
+
+    voiceWatchdog = setTimeout(function () {
+      voiceWatchdog = 0;
+      if (!voiceSession) return;
+      voiceTimedOut = true;
+      stopVoiceNow();
+    }, VOICE_MAX_MS);
+
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
@@ -1248,11 +1313,13 @@
           });
         } catch (err) {
           const info = micFailure(err && err.name);
+          voiceSession = false;
+          voiceFinished = true;
           stopVoiceCapture();
           showVoiceResult('warn', info[0], info[1]);
           return;
         }
-        if (!state.chatOpen) {
+        if (!voiceSession || !state.chatOpen) {
           stopVoiceCapture();
           return;
         }
@@ -1261,6 +1328,10 @@
           try {
             voiceCtx = new AC();
             if (voiceCtx.state === 'suspended') await voiceCtx.resume();
+            if (!voiceSession) {
+              stopVoiceCapture();
+              return;
+            }
             const source = voiceCtx.createMediaStreamSource(voiceStream);
             voiceAnalyser = voiceCtx.createAnalyser();
             voiceAnalyser.fftSize = 512;
@@ -1276,16 +1347,15 @@
         voiceStartedAt = performance.now();
         setVoiceStatus('listening', '正在录音，请说英文…');
       }
+      if (!voiceSession) {
+        stopVoiceCapture();
+        return;
+      }
       try {
         recognition.start();
-        clearTimeout(voiceWatchdog);
-        voiceWatchdog = setTimeout(function () {
-          voiceWatchdog = 0;
-          if (!dictating) return;
-          voiceTimedOut = true;
-          try { recognition.stop(); } catch (err) { /* noop */ }
-        }, VOICE_MAX_MS);
       } catch (err) {
+        voiceSession = false;
+        voiceFinished = true;
         stopVoiceCapture();
         showVoiceResult('warn', '录音没能启动', '再点一次麦克风试试，也可以先直接输入文字。');
       }
@@ -1300,8 +1370,8 @@
       return;
     }
     if (!state.chatOpen) return;
-    if (dictating) {
-      try { recognition.stop(); } catch (err) { /* noop */ }
+    if (voiceSession) {
+      stopVoiceNow();
       return;
     }
     if (state.busy || voiceStarting) return;
@@ -1313,7 +1383,7 @@
   }
 
   function retryVoice() {
-    if (state.busy || voiceStarting || dictating) return;
+    if (state.busy || voiceStarting || voiceSession) return;
     hideVoiceResult();
     toggleMic();
   }

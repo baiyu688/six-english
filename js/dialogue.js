@@ -47,9 +47,9 @@
       hints: ['spacious', 'clutter'],
       advance: ['tidy', 'clean', 'box', 'help', 'start', 'room'],
       suggestions: [
-        'Let me help you with those boxes.',
-        'The room feels spacious without the mess.',
-        'Where should we start?'
+        { en: 'Let me help you with those boxes.', zh: '让我帮你搬这些箱子吧。' },
+        { en: 'The room feels spacious without the mess.', zh: '没有这些杂物，房间显得很宽敞。' },
+        { en: 'Where should we start?', zh: '我们从哪儿开始呢？' }
       ]
     },
     {
@@ -91,9 +91,9 @@
       hints: ['eliminate', 'burden'],
       advance: ['food', 'eat', 'fridge', 'grocery', 'hungry', 'supermarket', 'cook', 'shopping'],
       suggestions: [
-        "I'll take the floor and the desk.",
-        'We can eliminate the boxes first.',
-        'Do you want to vacuum now?'
+        { en: "I'll take the floor and the desk.", zh: '我来负责地板和书桌。' },
+        { en: 'We can eliminate the boxes first.', zh: '我们可以先把箱子清掉。' },
+        { en: 'Do you want to vacuum now?', zh: '你想现在就吸尘吗？' }
       ]
     },
     {
@@ -135,9 +135,9 @@
       hints: ['nutritious', 'budget'],
       advance: ['homework', 'study', 'deadline', 'essay', 'assignment', 'paper', 'due', '作业'],
       suggestions: [
-        "Let's buy something nutritious.",
-        'I only have a small budget this week.',
-        'Do we need milk and eggs?'
+        { en: "Let's buy something nutritious.", zh: '我们买点有营养的东西吧。' },
+        { en: 'I only have a small budget this week.', zh: '我这周预算不多。' },
+        { en: 'Do we need milk and eggs?', zh: '我们需要牛奶和鸡蛋吗？' }
       ]
     },
     {
@@ -179,9 +179,9 @@
       hints: ['concentrate', 'deadline'],
       advance: ['laundry', 'wash', 'clothes', 'machine', '洗衣机', '洗衣服'],
       suggestions: [
-        'I can help you with the draft.',
-        'The deadline is really stressful.',
-        "Let's go shopping after you submit it."
+        { en: 'I can help you with the draft.', zh: '我可以帮你写草稿。' },
+        { en: 'The deadline is really stressful.', zh: '截止日期真让人压力大。' },
+        { en: "Let's go shopping after you submit it.", zh: '你交了之后我们去购物吧。' }
       ]
     },
     {
@@ -224,9 +224,9 @@
       hints: ['reserve', 'procedure'],
       advance: ['course', 'class', 'seminar', 'professor', 'lecture', 'presentation', '课'],
       suggestions: [
-        'How do I reserve a machine?',
-        'Is the laundry room busy tonight?',
-        "I'll bring my clothes down at seven."
+        { en: 'How do I reserve a machine?', zh: '我该怎么预约洗衣机？' },
+        { en: 'Is the laundry room busy tonight?', zh: '今晚洗衣房忙吗？' },
+        { en: "I'll bring my clothes down at seven.", zh: '我七点把衣服拿下去。' }
       ]
     },
     {
@@ -268,9 +268,9 @@
       hints: ['evaluate', 'precise'],
       advance: ['weekend', 'trip', 'travel', 'plan', 'go out', 'hike', '出去'],
       suggestions: [
-        'My seminar is on Thursday.',
-        'I get nervous during presentations.',
-        'The professor is strict but fair.'
+        { en: 'My seminar is on Thursday.', zh: '我的研讨课在周四。' },
+        { en: 'I get nervous during presentations.', zh: '做展示时我会紧张。' },
+        { en: 'The professor is strict but fair.', zh: '教授很严格但很公正。' }
       ]
     },
     {
@@ -312,9 +312,9 @@
       hints: ['excursion', 'commute'],
       advance: ['borrow', 'charger', 'lend', '借'],
       suggestions: [
-        "I'd love to join the excursion.",
-        'How much will the trip cost?',
-        "Let's check the weather forecast."
+        { en: "I'd love to join the excursion.", zh: '我很想参加这次出游。' },
+        { en: 'How much will the trip cost?', zh: '这趟旅行要花多少钱？' },
+        { en: "Let's check the weather forecast.", zh: '我们查一下天气预报吧。' }
       ]
     },
     {
@@ -356,9 +356,9 @@
       hints: ['temporarily', 'inconvenient'],
       advance: ['commute', 'bus', 'subway', 'traffic', 'tired', 'sleep', '通勤', '晚安'],
       suggestions: [
-        'Sure, you can borrow my charger.',
-        'Just return it before dinner.',
-        'No problem, I have a spare one.'
+        { en: 'Sure, you can borrow my charger.', zh: '当然，你可以借我的充电器。' },
+        { en: 'Just return it before dinner.', zh: '晚饭前还我就行。' },
+        { en: 'No problem, I have a spare one.', zh: '没问题，我有个备用的。' }
       ]
     },
     {
@@ -400,9 +400,9 @@
       hints: ['fatigue', 'maintain'],
       advance: [],
       suggestions: [
-        'The commute really exhausts me.',
-        'I might try cycling instead.',
-        'Good night, see you tomorrow.'
+        { en: 'The commute really exhausts me.', zh: '通勤真的让我很累。' },
+        { en: 'I might try cycling instead.', zh: '我可能会改骑自行车试试。' },
+        { en: 'Good night, see you tomorrow.', zh: '晚安，明天见。' }
       ]
     }
   ];
