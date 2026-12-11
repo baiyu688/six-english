@@ -238,7 +238,7 @@
       introText: '你好呀！我是 Emma，你隔壁的室友。别客气，就当自己家——今天想聊点什么？',
       introZh: '你好呀！我是 Emma，你隔壁的室友。别客气，就当自己家——今天想聊点什么？',
       usedWords: '收集了 {n} 条知识',
-      unsupportedWriting: '这个模式暂未开放写作练习，可以先试试翻译题。',
+      unsupportedWriting: '这个模式暂未开放作文改错练习，可以先试试翻译题。',
       unsupportedTranslation: '这个模式暂未开放翻译练习。',
       unsupportedActivity: '这个互动还在筹备中，先随便逛逛吧。',
       inspect: {

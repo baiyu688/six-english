@@ -2467,6 +2467,106 @@ a.ghost-btn {
 
 .paper-word b { color: #8a4a2f; font-weight: 600; margin-right: 4px; }
 
+.essay-title {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #3a3229;
+}
+
+.essay-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 2.05;
+  color: #3a3229;
+}
+
+.essay-sent {
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 1px 2px;
+  transition: background .15s, box-shadow .15s;
+}
+
+.essay-sent:hover { background: rgba(207, 168, 124, .22); }
+
+.essay-sent.picked {
+  background: #fbefef;
+  color: #9c4a4a;
+  box-shadow: inset 0 -2px 0 #c98080;
+}
+
+.essay-sent.confirmed {
+  background: #eef6ee;
+  color: #3f6b4b;
+  box-shadow: inset 0 -2px 0 #7f9c86;
+}
+
+.essay-sent.missed {
+  background: #fdf3d8;
+  color: #8a6a2f;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #d9b96a;
+  border-bottom: 2px dashed #c99a3c;
+}
+
+.essay-sent.false-pick {
+  background: #fbefef;
+  color: #9c4a4a;
+  text-decoration: line-through;
+  box-shadow: inset 0 -2px 0 #c98080;
+}
+
+.essay-text.revealed .essay-sent { cursor: default; }
+.essay-text.revealed .essay-sent:hover { background: inherit; }
+.essay-text.revealed .essay-sent.picked:hover { background: #fbefef; }
+.essay-text.revealed .essay-sent.confirmed:hover { background: #eef6ee; }
+.essay-text.revealed .essay-sent.missed:hover { background: #fdf3d8; }
+.essay-text.revealed .essay-sent.false-pick:hover { background: #fbefef; }
+
+.essay-orig {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.9;
+  color: #9c4a4a;
+  font-weight: 600;
+}
+
+.fix-list { display: grid; gap: 10px; }
+
+.fix-row {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: #fffdf8;
+  border: 1px solid #e8dccb;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.fix-type {
+  display: inline-block;
+  font-size: 10.5px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #f6ecda;
+  border: 1px solid #ecdec8;
+  color: #8a4a2f;
+  margin-bottom: 6px;
+}
+
+.fix-orig { color: #9c4a4a; }
+.fix-user { color: #6d5e4b; margin-top: 2px; }
+.fix-correct { color: #3f6b4b; margin-top: 2px; }
+
+.fix-why {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e0d2bc;
+  color: #6d5e4b;
+}
+
+.fix-why b { color: #8a4a2f; }
+
 .task-textarea {
   width: 100%;
   min-height: 92px;

@@ -220,7 +220,7 @@
       introText: '你好！我係Emma，住喺隔籬302嘅室友。以後多多指教。',
       introZh: '你好！我是艾玛，住在隔壁302的室友。以后请多指教。',
       usedWords: '用上了 {n} 个粤语词',
-      unsupportedWriting: '呢個語言嘅作文練習仲未準備好。',
+      unsupportedWriting: '呢個語言嘅作文改錯練習仲未準備好。',
       unsupportedTranslation: '呢個語言嘅翻譯題仲未準備好。',
       unsupportedActivity: '呢個語言嘅互動仲未準備好。',
       inspect: {

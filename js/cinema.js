@@ -3101,11 +3101,77 @@ ctx.restore();
   }
 
   /* ---------- 第一人称习题 ---------- */
-  const TASK_WRITINGS = [
-    { zh: '用 2-3 句英文描述你理想中的学习角落。', words: ['spacious', 'concentrate', 'distraction'], sample: 'My ideal study corner is small but spacious enough for a desk and a chair. There is nothing that can distract me, so I can concentrate for hours.' },
-    { zh: '用 2-3 句英文说说你最近一次高效学习是怎么做到的。', words: ['efficient', 'routine', 'focus'], sample: 'I made a simple routine and kept my phone in another room. That made my study time much more efficient.' },
-    { zh: '用 2-3 句英文描述你如何收拾房间。', words: ['clutter', 'eliminate', 'chore'], sample: 'I clear the clutter on my desk first, then put everything back in its place. It is a boring chore, but I always feel better afterwards.' }
+  const TASK_ESSAYS = [
+    {
+      title: 'The Importance of Lifelong Learning',
+      words: ['necessity', 'outdated', 'competitive', 'acquire', 'embrace', 'rewarding', 'noticeable', 'admittedly'],
+      sentences: [
+        { text: 'In a world that is changing at an incredible pace, learning can no longer be limited to the classroom.' },
+        { text: 'Lifelong learning has become a necessity rather than a choice for modern people.' },
+        { text: 'First of all, knowledge become outdated much faster than it did twenty years ago.', wrong: true, type: '主谓一致（knowledge 为不可数名词）', explain: 'knowledge（知识）是不可数名词，作主语时谓语要用第三人称单数，所以 become 应改为 becomes。', fix: 'First of all, knowledge becomes outdated much faster than it did twenty years ago.' },
+        { text: 'Skills that once guaranteed a stable career may lose their value within a few years.' },
+        { text: 'Therefore, we must keep updating what we know in order to staying competitive.', wrong: true, type: '非谓语动词（in order to + 动词原形）', explain: 'in order to 表示目的，后面只能接动词原形，不能接 -ing 形式，所以 staying 应改为 stay。', fix: 'Therefore, we must keep updating what we know in order to stay competitive.' },
+        { text: 'Secondly, learning is not only a means to an end but also a source of happiness.' },
+        { text: 'Studies show that people who continue to learn after graduation tends to be more confident and optimistic.', wrong: true, type: '定语从句主谓一致（先行词是 people）', explain: '定语从句 who continue to learn 修饰的先行词 people 是复数，从句谓语要和先行词一致，所以 tends 应改为 tend。', fix: 'Studies show that people who continue to learn after graduation tend to be more confident and optimistic.' },
+        { text: 'Every new skill we acquire opens another door to a richer life.' },
+        { text: 'Admittedly, balancing work, family and study are not easy for most adults.', wrong: true, type: '动名词短语作主语（视为单数）', explain: 'balancing work, family and study 是动名词短语作主语，动名词短语视为单数，谓语要用 is 而不是 are。', fix: 'Admittedly, balancing work, family and study is not easy for most adults.' },
+        { text: 'However, even thirty minutes of reading a day can make a noticeable difference over a year.' },
+        { text: 'In conclusion, lifelong learning is the key that help us adapt to a changing world.', wrong: true, type: '定语从句主谓一致（先行词是 the key）', explain: '定语从句中 that 指代先行词 the key（单数）并在从句中作主语，谓语要用第三人称单数 helps。', fix: 'In conclusion, lifelong learning is the key that helps us adapt to a changing world.' },
+        { text: 'The sooner we embrace this habit, the more rewarding our future will be.' }
+      ]
+    },
+    {
+      title: 'The Impact of Social Media on College Students',
+      words: ['inseparable', 'instantly', 'platform', 'discipline', 'anxiety', 'temptation', 'significantly', 'endless'],
+      sentences: [
+        { text: 'Social media has become an inseparable part of campus life.' },
+        { text: 'Almost every student I know spends at least two hours a day on their phone.' },
+        { text: 'Like most things, this trend have both bright and dark sides.', wrong: true, type: '主谓一致（this trend 为单数）', explain: 'this trend 是第三人称单数主语，一般现在时的谓语要用 has，不能用 have。', fix: 'Like most things, this trend has both bright and dark sides.' },
+        { text: 'On the positive side, social media allow students to exchange ideas instantly.', wrong: true, type: '主谓一致（social media 视为单数）', explain: 'social media 作为一个整体概念常视为单数名词，作主语时谓语用 allows。', fix: 'On the positive side, social media allows students to exchange ideas instantly.' },
+        { text: 'It also helps them keep in touch with friends who study far away.' },
+        { text: 'Moreover, platforms such as blogs and forums offers a stage for young talents.', wrong: true, type: '主谓一致（先行词 platforms 为复数）', explain: '句子主语是复数名词 platforms（such as blogs and forums 只是修饰语），谓语要与主语一致，用 offer。', fix: 'Moreover, platforms such as blogs and forums offer a stage for young talents.' },
+        { text: 'On the negative side, endless notifications make it hard for students concentrate on their studies.', wrong: true, type: '不定式（make it hard for sb. to do）', explain: '固定句型 make it hard for sb. to do sth.，作真正宾语的不定式不能省略 to，所以 concentrate 前要加 to。', fix: 'On the negative side, endless notifications make it hard for students to concentrate on their studies.' },
+        { text: 'Many of them check their phones during class, which greatly reduces the quality of learning.' },
+        { text: 'Worse still, comparing oneself with others online can lead to anxiety and self-doubt.' },
+        { text: 'In my opinion, the key lies in self-discipline rather than in the technology itself.' },
+        { text: 'If we use social media as a tool instead of letting it use us, we will benefit a lot from it.' },
+        { text: 'Only in this way can we enjoy its advantages while avoiding its traps.' }
+      ]
+    },
+    {
+      title: 'How to Balance Study and Leisure',
+      words: ['coursework', 'luxury', 'necessity', 'temptation', 'refresh', 'significantly', 'entertainment', 'satisfying'],
+      sentences: [
+        { text: 'Many college students find themselves caught between heavy coursework and colorful campus activities.' },
+        { text: 'Some study around the clock and burn out, while others play too much and fail their exams.' },
+        { text: 'In my view, balance is not a luxury but a necessity for a healthy life.' },
+        { text: 'Firstly, we should make a weekly plan and stick to it.' },
+        { text: 'Setting clear goals help us resist the temptation of endless entertainment.', wrong: true, type: '动名词短语作主语（视为单数）', explain: 'Setting clear goals 是动名词短语作主语，动名词短语视为单数，谓语要用第三人称单数 helps。', fix: 'Setting clear goals helps us resist the temptation of endless entertainment.' },
+        { text: 'Secondly, it is important to take regular breaks during long study sessions.' },
+        { text: 'Research suggest that a short rest every hour can improve memory significantly.', wrong: true, type: '主谓一致（Research 为不可数名词）', explain: 'research 表示"研究"时是不可数名词，作主语视为单数，谓语要用 suggests。', fix: 'Research suggests that a short rest every hour can improve memory significantly.' },
+        { text: 'Thirdly, leisure activities should be chosen careful.', wrong: true, type: '副词修饰动词（应用 carefully）', explain: '修饰动词 should be chosen 要用副词，careful 是形容词，应改为 carefully。', fix: 'Thirdly, leisure activities should be chosen carefully.' },
+        { text: 'A walk in the park refreshes the mind far better than scrolling through short videos.' },
+        { text: 'Studying without rest is like driving a car without fuel: sooner or later, it stops moving.' },
+        { text: 'Neither too much pressure nor too much freedom are good for young people.', wrong: true, type: '就近原则（nor 后接单数 freedom）', explain: 'neither...nor... 连接主语时谓语遵循就近原则，要与最近的 too much freedom（单数）一致，用 is。', fix: 'Neither too much pressure nor too much freedom is good for young people.' },
+        { text: 'Only when we master both work and rest can we truly enjoy our college years.' }
+      ]
+    }
   ];
+
+  let essayQueue = [];
+
+  function nextEssay() {
+    if (!essayQueue.length) {
+      essayQueue = TASK_ESSAYS.map(function (_, i) { return i; });
+      for (let i = essayQueue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = essayQueue[i];
+        essayQueue[i] = essayQueue[j];
+        essayQueue[j] = t;
+      }
+    }
+    return TASK_ESSAYS[essayQueue.shift()];
+  }
 
   function taskWord() {
     if (window.DormTalk && window.DormTalk.getUntriggered) {
@@ -3306,54 +3372,153 @@ ctx.restore();
       ? window.DormLanguage.active()
       : null;
     if (pack && pack.code !== 'en') {
-      openTaskPanel('写作表达 · 纸笔');
+      openTaskPanel('作文改错 · 纸笔');
       taskBody.innerHTML = '<p class="task-line">' +
-        esc((pack.ui && pack.ui.unsupportedWriting) || '当前语言暂未开放写作练习。') + '</p>' +
+        esc((pack.ui && pack.ui.unsupportedWriting) || '当前语言暂未开放作文改错练习。') + '</p>' +
         '<div class="task-actions"><button type="button" class="task-back" data-back>返回习题</button></div>';
       taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
       return;
     }
 
-    const item = TASK_WRITINGS[Math.floor(Math.random() * TASK_WRITINGS.length)];
-    openTaskPanel('写作表达 · 纸笔');
-    taskBody.innerHTML =
-      '<p class="task-line">' + esc(item.zh) + '</p>' +
-      '<div class="paper"><p class="paper-zh">' + esc(item.zh) + '</p><div class="paper-words">' +
-      item.words.map(function (w) {
-        return '<span class="paper-word"><b>' + esc(w) + '</b>' + esc(wordZh(w)) + '</span>';
-      }).join('') + '</div></div>' +
-      '<textarea class="task-textarea" rows="4" placeholder="Write 2-3 sentences in English..."></textarea>' +
-      '<div class="task-feedback" data-feedback hidden></div>' +
-      '<div class="task-actions"><button type="button" class="task-check" data-check>提交段落</button>' +
-      '<button type="button" class="task-back" data-back>返回习题</button></div>';
+    const essay = nextEssay();
+    const wrongs = [];
+    essay.sentences.forEach(function (s, i) { if (s.wrong) wrongs.push(i); });
+    const state = { fixes: {}, step: 0 };
 
-    const area = taskBody.querySelector('.task-textarea');
-    const feedback = taskBody.querySelector('[data-feedback]');
-    const actions = taskBody.querySelector('.task-actions');
+    openTaskPanel('作文改错 · 纸笔');
+    renderFindStage();
 
-    taskBody.querySelector('[data-check]').addEventListener('click', function () {
-      const text = area.value.trim();
-      const count = text ? text.split(/\s+/).length : 0;
-      if (count < 8) {
+    function renderFindStage() {
+      taskBody.innerHTML =
+        '<p class="task-line">第一步 · 找错：下面这篇六级作文里藏着 <b>' + wrongs.length + '</b> 处语法错误。点击句子选中（变红），再点一下取消；选完点「提交」判分。</p>' +
+        '<div class="paper"><p class="essay-title">' + esc(essay.title) + '</p><p class="essay-text">' +
+        essay.sentences.map(function (s, i) {
+          return '<span class="essay-sent" data-i="' + i + '">' + esc(s.text) + '</span>';
+        }).join(' ') + '</p></div>' +
+        '<div class="task-feedback" data-progress>已选中 <b>0</b> 句。</div>' +
+        '<div class="task-actions"><button type="button" class="task-check" data-submit>提交</button>' +
+        '<button type="button" class="task-back" data-back>返回习题</button></div>';
+
+      const progress = taskBody.querySelector('[data-progress]');
+      const actions = taskBody.querySelector('.task-actions');
+      const sents = Array.prototype.slice.call(taskBody.querySelectorAll('.essay-sent'));
+      const picked = {};
+      let evaluated = false;
+
+      sents.forEach(function (el, i) {
+        el.addEventListener('click', function () {
+          if (evaluated) return;
+          if (picked[i]) {
+            delete picked[i];
+            el.classList.remove('picked');
+          } else {
+            picked[i] = true;
+            el.classList.add('picked');
+          }
+          progress.innerHTML = '已选中 <b>' + Object.keys(picked).length + '</b> 句。';
+        });
+      });
+
+      taskBody.querySelector('[data-submit]').addEventListener('click', function () {
+        if (evaluated) return;
+        evaluated = true;
+        const textWrap = taskBody.querySelector('.essay-text');
+        if (textWrap) textWrap.classList.add('revealed');
+        let correct = 0, wrongPick = 0, missed = 0;
+        sents.forEach(function (el, i) {
+          const isWrong = wrongs.indexOf(i) !== -1;
+          const isPicked = !!picked[i];
+          el.classList.remove('picked');
+          if (isWrong && isPicked) { el.classList.add('confirmed'); correct++; }
+          else if (isWrong && !isPicked) { el.classList.add('missed'); missed++; }
+          else if (!isWrong && isPicked) { el.classList.add('false-pick'); wrongPick++; }
+        });
+        let msg = '你选中了 <b>' + Object.keys(picked).length + '</b> 句：其中 <b>' + correct + '</b> 句确实是病句';
+        if (wrongPick) msg += '，<b>' + wrongPick + '</b> 句判断有误（已划掉）';
+        if (missed) msg += '，漏掉 <b>' + missed + '</b> 处病句（虚线标出）';
+        msg += '。点击「下一步」开始逐句修改。';
+        progress.innerHTML = msg;
+        actions.innerHTML = '<button type="button" class="task-next" data-next>下一步 · 修改病句</button>' +
+          '<button type="button" class="task-back" data-back>返回习题</button>';
+        actions.querySelector('[data-next]').addEventListener('click', renderFixStage);
+        actions.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+      });
+
+      taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+    }
+
+    function renderFixStage() {
+      const idx = wrongs[state.step];
+      const s = essay.sentences[idx];
+      const total = wrongs.length;
+      taskBody.innerHTML =
+        '<p class="task-line">第二步 · 改错（第 <b>' + (state.step + 1) + '</b> / ' + total + ' 句）：把下面的病句改正确。</p>' +
+        '<div class="paper"><p class="essay-orig">✗ ' + esc(s.text) + '</p></div>' +
+        '<textarea class="task-textarea" rows="3" placeholder="Type the corrected sentence here..."></textarea>' +
+        '<div class="task-feedback" data-feedback hidden></div>' +
+        '<div class="task-actions"><button type="button" class="task-check" data-check>提交修正</button>' +
+        '<button type="button" class="task-back" data-back>返回习题</button></div>';
+
+      const area = taskBody.querySelector('.task-textarea');
+      const feedback = taskBody.querySelector('[data-feedback]');
+      const actions = taskBody.querySelector('.task-actions');
+      area.focus();
+      taskBody.querySelector('[data-check]').addEventListener('click', function () {
+        const text = area.value.trim();
+        if (!text) {
+          feedback.hidden = false;
+          feedback.innerHTML = '先写下你修正后的句子，再提交。';
+          return;
+        }
+        state.fixes[idx] = text;
+        const ok = normalize(text) === normalize(s.fix);
         feedback.hidden = false;
-        feedback.innerHTML = '再多写几句吧，至少用 8 个英文单词。';
-        return;
-      }
-      const used = window.CET6 ? window.CET6.analyze(text).words.map(function (w) { return w.word; }) : [];
-      const hits = item.words.filter(function (w) { return used.indexOf(w) !== -1; });
-      collectTasks(item.words.map(function (w) { return { word: w, zh: wordZh(w) }; }));
-      feedback.hidden = false;
-      feedback.innerHTML = '<strong>' + (hits.length ? '写得很清楚，已经用上 ' + hits.length + ' 个目标词' : '句子成型了，再试着放进一个目标词') + '</strong>' +
-        '<div class="hit-list">' + hits.map(function (w) { return '<span class="hit">✓ ' + esc(w) + '</span>'; }).join('') + '</div>' +
-        '<span class="ref-en">参考表达：' + esc(item.sample) + '</span>';
-      actions.innerHTML = '<button type="button" class="task-next" data-next>再写一题</button>' +
-        '<button type="button" class="task-back" data-back>返回习题</button>';
-      actions.querySelector('[data-next]').addEventListener('click', startWritingTask);
-      actions.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
-      area.disabled = true;
-    });
+        feedback.innerHTML =
+          '<div class="fix-user">' + (ok ? '✓ 你的修正：' : '△ 你的修正：') + esc(text) + '</div>' +
+          '<div class="fix-correct">✓ 正确答案：' + esc(s.fix) + '</div>' +
+          '<div class="fix-why"><b>为什么错：</b>' + esc(s.explain) + '</div>';
+        area.disabled = true;
+        const isLast = state.step + 1 >= total;
+        actions.innerHTML = '<button type="button" class="task-next" data-next>' +
+          (isLast ? '查看全部对比' : '下一题') + '</button>' +
+          '<button type="button" class="task-back" data-back>返回习题</button>';
+        actions.querySelector('[data-next]').addEventListener('click', function () {
+          state.step += 1;
+          if (state.step < total) renderFixStage();
+          else renderAnswerStage();
+        });
+        actions.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+      });
+      taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+    }
 
-    taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+    function normalize(text) {
+      return String(text).toLowerCase().replace(/[.,!?;:"'()]/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function renderAnswerStage() {
+      collectTasks(essay.words.map(function (w) { return { word: w, zh: wordZh(w) }; }));
+      let allOk = true;
+      const rows = wrongs.map(function (idx) {
+        const s = essay.sentences[idx];
+        const user = state.fixes[idx] || '';
+        const ok = normalize(user) === normalize(s.fix);
+        if (!ok) allOk = false;
+        return '<div class="fix-row">' +
+          '<div class="fix-type">' + esc(s.type) + '</div>' +
+          '<div class="fix-orig">✗ 原句：' + esc(s.text) + '</div>' +
+          '<div class="fix-user">' + (ok ? '✓ 你的修正：' : '△ 你的修正：') + esc(user || '（未作答）') + '</div>' +
+          '<div class="fix-correct">✓ 正确答案：' + esc(s.fix) + '</div>' +
+          '</div>';
+      }).join('');
+      taskBody.innerHTML =
+        '<p class="task-line">改错完成！' + (allOk ? '全部修正正确，漂亮！' : '对照下面的原文与修改，巩固一下。') + '</p>' +
+        '<div class="fix-list">' + rows + '</div>' +
+        '<div class="task-actions"><button type="button" class="task-next" data-next>再来一篇</button>' +
+        '<button type="button" class="task-back" data-back>返回习题</button></div>';
+      taskBody.querySelector('[data-next]').addEventListener('click', startWritingTask);
+      taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
+    }
   }
 
   /* ---------- 事件绑定 ---------- */

@@ -217,7 +217,7 @@
       introText: 'こんにちは！私はエマ、隣の302に住んでいるルームメイトだよ。これからよろしくね。',
       introZh: '你好！我是艾玛，住在隔壁302的室友。今后请多关照。',
       usedWords: '用上了 {n} 个日语词',
-      unsupportedWriting: 'この言語の作文練習はまだ準備中です。',
+      unsupportedWriting: 'この言語の作文添削練習はまだ準備中です。',
       unsupportedTranslation: 'この言語の翻訳問題はまだ準備中です。',
       unsupportedActivity: 'この言語のこのインタラクションはまだ準備中です。',
       inspect: {
