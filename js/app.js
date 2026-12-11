@@ -1,6 +1,7 @@
 /* 应用层：把探索世界与六级对话、词汇、语音、大模型连接起来 */
 (function () {
   const $ = function (id) { return document.getElementById(id); };
+  const INTRO_KEY = 'dorm302-intro';
 
   const els = {
     canvas: $('worldCanvas'),
@@ -1880,6 +1881,31 @@
     refresh: refreshCoach
   };
 
+  /* 新游戏开场：首帧即黑屏（head 内脚本加 intro-boot 类）→ 中文旁白 → 渐亮 */
+  function playIntroVeil() {
+    const veil = $('introVeil');
+    if (!veil) return;
+    let intro = false;
+    try { intro = localStorage.getItem(INTRO_KEY) === '1'; } catch (err) { /* noop */ }
+    if (!intro) return;
+    try { localStorage.removeItem(INTRO_KEY); } catch (err) { /* noop */ }
+
+    const text = $('introText');
+    if (game && game.setPaused) game.setPaused(true);
+    veil.hidden = false;
+    setTimeout(function () {
+      if (text) text.classList.add('visible');
+    }, 950);
+    setTimeout(function () {
+      document.documentElement.classList.remove('intro-boot');
+      if (text) text.classList.remove('visible');
+      setTimeout(function () {
+        veil.hidden = true;
+        if (game && game.setPaused) game.setPaused(false);
+      }, 1000);
+    }, 3600);
+  }
+
   function init() {
     window.LLM.load();
     loadSpeakPreference();
@@ -1927,6 +1953,8 @@
     /* 部分浏览器不会触发 voiceschanged，延时再检测一次语音包 */
     setTimeout(syncVoiceWarning, 800);
     setTimeout(syncVoiceWarning, 2200);
+
+    playIntroVeil();
   }
 
   function buildChapterInitial() {

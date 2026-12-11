@@ -450,9 +450,10 @@
   }
 
   /* ---------- 开始游戏：写入当前存档并进入公寓 ---------- */
-  async function begin(record, slot) {
+  async function begin(record, slot, intro) {
     if (ui.navigating) return;
     ui.navigating = true;
+    if (intro) document.documentElement.classList.add('leaving');
     ui.activeSlot = slot || ui.selectedSlot || 1;
     Store.setActiveSlot(ui.activeSlot);
     const lang = ui.languageLocked ? ui.language : ((record && record.language) || ui.language);
@@ -466,6 +467,9 @@
       }
     } catch (err) {
       /* 保存失败也继续进入，action.html 会使用当前存档位 */
+    }
+    if (intro) {
+      try { localStorage.setItem('dorm302-intro', '1'); } catch (err) { /* noop */ }
     }
     location.href = 'action.html';
   }
@@ -560,7 +564,7 @@
         game.reset();
         game.setGender(ui.selectedGender);
         if (game.setAppearance) game.setAppearance(ui.appearance);
-        begin(fresh, slot);
+        begin(fresh, slot, true);
       });
     }
 

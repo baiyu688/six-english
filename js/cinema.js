@@ -1200,11 +1200,13 @@
       if (mode === 'sleep') updateSleep(dt);
       if (mode === 'plant') updatePlant(dt);
       if (mode === 'dining') updateDining(dt);
+      if (mode === 'dishes') updateDishes(dt);
       if (mode === 'dialog') drawDialogScene();
       else if (mode === 'wardrobe') { if (hangEnabled()) drawHangScene(); else drawWardrobeScene(); }
       else if (mode === 'sleep') drawSleepScene();
       else if (mode === 'plant') drawPlantScene();
       else if (mode === 'dining') drawDiningScene();
+      else if (mode === 'dishes') drawDishesScene();
       else drawFocusScene();
       raf = requestAnimationFrame(step);
     });
@@ -1308,7 +1310,7 @@
     } catch (err) { /* noop */ }
 
     if (was === 'dialog' && window.DormTalk) window.DormTalk.detachChat();
-    if ((was === 'focus' || was === 'wardrobe' || was === 'sleep' || was === 'plant' || was === 'dining') && window.DormTalk && window.DormTalk.setPaused) {
+    if ((was === 'focus' || was === 'wardrobe' || was === 'sleep' || was === 'plant' || was === 'dining' || was === 'dishes') && window.DormTalk && window.DormTalk.setPaused) {
       window.DormTalk.setPaused(false);
     }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -2456,6 +2458,355 @@
     else if (plantSys.watering) tip = '正在浇水…叶子在慢慢舒展。';
     else tip = '叶子发黄发蔫了——走近它，按 E（或点「浇水」）给它浇水。';
     drawWardrobeCenteredLines(tip, 96, 30, 26, plantSys.done ? '#9fe6b8' : '#f6e4c6');
+
+    ctx.restore();
+  }
+
+  /* ---------- 厨房洗碗横版特写：长按打圈刷盘 + 自言自语复习已学单词 ---------- */
+  const DISHES = { cx: 720, cy: 560, r: 150 };
+
+  const dishes = {
+    wash: 0,
+    scrubbing: false,
+    lastAngle: null,
+    angleAcc: 0,
+    lineStage: 1,
+    words: [],
+    finished: false,
+    finishT: 0,
+    hand: { x: DISHES.cx, y: DISHES.cy, visible: false },
+    spots: []
+  };
+
+  /* 洗碗自言自语取词：已学词优先，中文释义统一从六级词库取（避免词汇本旧数据/语言包释义不一致） */
+  function pickDishWords() {
+    const cet = (window.CET6 && window.CET6.words) || {};
+    const out = [];
+    const seen = {};
+    const tryTake = function (w) {
+      if (!w || !w.word) return;
+      const key = String(w.word).toLowerCase();
+      if (seen[key]) return;
+      const zh = cet[key] || '';
+      if (!zh) return;
+      seen[key] = 1;
+      out.push({ word: w.word, zh: zh });
+    };
+    let own = [];
+    if (window.DormTalk && window.DormTalk.getCollected) {
+      own = (window.DormTalk.getCollected() || []).slice();
+    }
+    while (own.length && out.length < 2) {
+      tryTake(own.splice(Math.floor(Math.random() * own.length), 1)[0]);
+    }
+    if (out.length < 2) {
+      const keys = Object.keys(cet);
+      while (keys.length && out.length < 2) {
+        const k = keys.splice(Math.floor(Math.random() * keys.length), 1)[0];
+        tryTake({ word: k });
+      }
+    }
+    return out.slice(0, 2);
+  }
+
+  function openDishes() {
+    if (mode || opening) return;
+    opening = true;
+    mode = 'dishes';
+
+    showRoot();
+    dialogSec.hidden = true;
+    focusSec.hidden = false;
+    root.classList.add('focus-mode');
+    root.classList.remove('task-open');
+    if (window.DormTalk && window.DormTalk.setPaused) window.DormTalk.setPaused(true);
+
+    dishes.wash = 0;
+    dishes.scrubbing = false;
+    dishes.lastAngle = null;
+    dishes.angleAcc = 0;
+    dishes.lineStage = 1;
+    dishes.words = pickDishWords();
+    dishes.finished = false;
+    dishes.finishT = 0;
+    dishes.hand = { x: DISHES.cx, y: DISHES.cy, visible: false };
+    dishes.spots = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.6;
+      const rr2 = Math.sqrt(Math.random()) * DISHES.r * 0.68;
+      dishes.spots.push({
+        x: Math.cos(a) * rr2,
+        y: Math.sin(a) * rr2 * 0.62,
+        r: 9 + Math.random() * 15,
+        cleanAt: (i + 1) / 14
+      });
+    }
+
+    kicker.textContent = 'FOCUS · 厨房';
+    title.textContent = '清洗台面';
+    exitBtn.innerHTML = '结束 <kbd>Esc</kbd>';
+    focusHint.hidden = false;
+    focusHint.textContent = '按住盘子在盘面上打圈刷洗 · Esc 结束';
+    focusControls.hidden = true;
+    playScene();
+    revealAfterBlack();
+    setTimeout(function () { opening = false; }, 520);
+  }
+
+  function updateDishes(dt) {
+    /* 自言自语进度跟随洗碗进度：wash 0→1 对应 6 个阶段，洗净时两个词全部过完 */
+    dishes.lineStage = Math.min(6, 1 + Math.floor(dishes.wash * 6));
+    if (dishes.finished) {
+      dishes.finishT += dt;
+      if (dishes.lineStage >= 6 && dishes.finishT > 1.6) closeCinema();
+    }
+  }
+
+  function beginDishScrub(event) {
+    const rect = canvas.getBoundingClientRect();
+    const v = screenToVirtual(event.clientX - rect.left, event.clientY - rect.top);
+    const dx = v.x - DISHES.cx;
+    const dy = (v.y - DISHES.cy) / 0.62;
+    if (dx * dx + dy * dy > (DISHES.r * 1.5) * (DISHES.r * 1.5)) return false;
+    event.preventDefault();
+    dishes.scrubbing = true;
+    dishes.lastAngle = null;
+    dishes.hand = { x: v.x, y: v.y, visible: true };
+    return true;
+  }
+
+  function moveDishScrub(event) {
+    if (!dishes.scrubbing) return;
+    const rect = canvas.getBoundingClientRect();
+    const v = screenToVirtual(event.clientX - rect.left, event.clientY - rect.top);
+    dishes.hand = { x: v.x, y: v.y, visible: true };
+    const dx = v.x - DISHES.cx;
+    const dy = (v.y - DISHES.cy) / 0.62;
+    if (dx * dx + dy * dy > (DISHES.r * 1.45) * (DISHES.r * 1.45)) {
+      dishes.lastAngle = null;
+      return;
+    }
+    addDishScrubAngle(Math.atan2(dy, dx));
+  }
+
+  function addDishScrubAngle(angle) {
+    if (dishes.lastAngle !== null) {
+      let diff = angle - dishes.lastAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      dishes.angleAcc += Math.abs(diff);
+      const needed = Math.PI * 2 * 3;
+      if (dishes.angleAcc >= needed) {
+        dishes.angleAcc = needed;
+        dishes.wash = 1;
+        finishDishes();
+      } else {
+        dishes.wash = Math.min(0.999, dishes.angleAcc / needed);
+      }
+    }
+    dishes.lastAngle = angle;
+  }
+
+  function endDishScrub() {
+    dishes.scrubbing = false;
+    dishes.lastAngle = null;
+  }
+
+  function finishDishes() {
+    if (dishes.finished) return;
+    dishes.finished = true;
+    dishes.finishT = 0;
+    collectTasks(['chore', 'utensil', 'rinse'].map(function (w) {
+      return { word: w, zh: wordZh(w) };
+    }));
+    if (window.DormTalk && window.DormTalk.toast) window.DormTalk.toast('盘子洗得锃亮，顺便复习了两个学过的词。');
+  }
+
+  function drawDishSpot(px, py, r, alpha, color) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(px, py, r, r * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDirtyPlate(cx, cy, r, scale, dirty) {
+    const wash = dirty ? dishes.wash : 0;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.22)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.16, r * 1.02, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = lerpColor('#c8bfae', '#f2ece2', wash);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r, r * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = lerpColor('#8f8575', '#d9d2c5', wash);
+    ctx.lineWidth = Math.max(2, r * 0.035);
+    ctx.stroke();
+
+    ctx.fillStyle = lerpColor('#b3a893', '#faf6ee', wash);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r * 0.04, r * 0.74, r * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (dirty && wash < 1) {
+      dishes.spots.forEach(function (sp) {
+        if (wash >= sp.cleanAt) return;
+        drawDishSpot(cx + sp.x * scale, cy + sp.y * scale, sp.r * scale, (1 - wash) * 0.9, '#8a754f');
+      });
+    }
+  }
+
+  function drawSoapBubbles(cx, cy, r) {
+    if (dishes.wash <= 0) return;
+    ctx.save();
+    const n = Math.round(dishes.wash * 9);
+    for (let i = 0; i < n; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const bx = cx + Math.cos(a) * r * 0.86;
+      const by = cy + Math.sin(a) * r * 0.5;
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.beginPath();
+      ctx.arc(bx, by, 10 + (i % 3) * 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.75)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawScrubHands() {
+    const hx = dishes.hand.visible ? dishes.hand.x : DISHES.cx + 40;
+    const hy = dishes.hand.visible ? dishes.hand.y : DISHES.cy - 20;
+    const pal = playerPalette();
+
+    ctx.save();
+    ctx.strokeStyle = pal.hoodie;
+    ctx.lineWidth = 30;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(hx - 200, DISHES.cy + 200);
+    ctx.lineTo(hx - 40, hy + 26);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(hx + 200, DISHES.cy + 200);
+    ctx.lineTo(hx + 40, hy + 26);
+    ctx.stroke();
+
+    ctx.fillStyle = pal.skin;
+    ctx.beginPath();
+    ctx.ellipse(hx - 30, hy + 34, 26, 34, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(hx + 34, hy + 30, 24, 32, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    fillRR(hx - 24, hy - 20, 64, 44, 12, '#e8d46a');
+    fillRR(hx - 24, hy - 20, 64, 16, 8, '#9fd08a');
+    ctx.restore();
+  }
+
+  function drawDishesLine(text, y, size, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.font = '700 ' + size + 'px "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,.9)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 2;
+    ctx.fillText(String(text), 720, y, 800);
+    ctx.restore();
+  }
+
+  function drawDishesScene() {
+    ctx.fillStyle = '#14100c';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    applyRoomTransform();
+
+    const wall = ctx.createLinearGradient(0, 0, 0, VH);
+    wall.addColorStop(0, '#3b2f25');
+    wall.addColorStop(0.6, '#4d3d2e');
+    wall.addColorStop(1, '#2a2119');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, VW, VH);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.06)';
+    ctx.lineWidth = 3;
+    for (let x = 0; x <= VW; x += 120) {
+      ctx.beginPath();
+      ctx.moveTo(x, 230);
+      ctx.lineTo(x, 430);
+      ctx.stroke();
+    }
+    for (let y = 230; y <= 430; y += 66) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(VW, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    fillRR(340, 400, 760, 270, 30, '#9aa3aa');
+    fillRR(366, 426, 708, 218, 22, '#6f787f');
+    const wet = ctx.createLinearGradient(0, 430, 0, 640);
+    wet.addColorStop(0, '#aab9c0');
+    wet.addColorStop(1, '#7d8b93');
+    fillRR(366, 426, 708, 218, 22, wet);
+
+    fillRR(40, 660, 1360, 46, 12, '#7a5334');
+    fillRR(40, 706, 1360, 60, 10, '#5e3f28');
+
+    ctx.strokeStyle = '#cdd7dc';
+    ctx.lineWidth = 16;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(1020, 420);
+    ctx.bezierCurveTo(1076, 320, 940, 300, 872, 356);
+    ctx.stroke();
+    circle(1020, 414, 13, '#e8eff2');
+    ctx.strokeStyle = 'rgba(220,240,250,.7)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(872, 356);
+    ctx.lineTo(872, 470);
+    ctx.stroke();
+
+    drawDirtyPlate(520, 520, 92, 0.9, true);
+    drawDirtyPlate(930, 512, 82, 0.85, true);
+
+    drawDirtyPlate(DISHES.cx, DISHES.cy, DISHES.r, 1, true);
+    drawSoapBubbles(DISHES.cx, DISHES.cy, DISHES.r);
+    drawScrubHands();
+
+    const words = dishes.words;
+    if (words.length && dishes.lineStage >= 1) {
+      const idx = dishes.lineStage <= 3 ? 0 : 1;
+      const w = words[idx];
+      const phase = dishes.lineStage <= 3 ? dishes.lineStage : dishes.lineStage - 3;
+      if (w) {
+        fillRR(300, 250, 840, 168, 18, 'rgba(18,14,10,.7)');
+        drawDishesLine(w.word, 292, 44, '#ffe9c6');
+        if (phase >= 2) drawDishesLine('这是什么意思来着？', 344, 26, '#f6e4c6');
+        if (phase >= 3) drawDishesLine(w.zh || '', 396, 30, '#9fe6b8');
+      }
+    }
+
+    let tip;
+    if (dishes.finished) tip = '洗好了！两个词也复习完啦。';
+    else if (dishes.wash > 0) tip = '继续打圈，盘子越来越干净…';
+    else tip = '按住盘子，沿盘面画圈刷洗。';
+    drawWardrobeCenteredLines(tip, 812, 30, 24, dishes.finished ? '#9fe6b8' : '#f6e4c6');
 
     ctx.restore();
   }
@@ -3684,6 +4035,10 @@ ctx.restore();
         handlePlantClick(event);
         return;
       }
+      if (mode === 'dishes') {
+        beginDishScrub(event);
+        return;
+      }
       if (mode !== 'focus' || focus.phase !== 'closeup' || focus.sitT > 0) return;
       if (event.button !== undefined && event.button !== 0) return;
       const rect = canvas.getBoundingClientRect();
@@ -3695,7 +4050,20 @@ ctx.restore();
       }
     });
 
+    canvas.addEventListener('pointermove', function (event) {
+      if (mode === 'dishes') moveDishScrub(event);
+    });
+
+    window.addEventListener('pointerup', function () {
+      if (mode === 'dishes') endDishScrub();
+    });
+
+    window.addEventListener('pointercancel', function () {
+      if (mode === 'dishes') endDishScrub();
+    });
+
     focusJumpBtn.addEventListener('click', function () {
+      if (mode === 'dishes') return;
       if (mode === 'wardrobe') {
         hang.jump = true;
         return;
@@ -3705,6 +4073,7 @@ ctx.restore();
     });
 
     focusSitBtn.addEventListener('click', function () {
+      if (mode === 'dishes') return;
       if (mode === 'wardrobe') {
         if (hangEnabled()) hangAction(); else wardrobeAction();
         return;
@@ -3773,7 +4142,7 @@ ctx.restore();
         event.stopPropagation();
         if (mode === 'dialog') {
           closeCinema();
-        } else if (mode === 'wardrobe' || mode === 'sleep' || mode === 'plant' || mode === 'dining') {
+        } else if (mode === 'wardrobe' || mode === 'sleep' || mode === 'plant' || mode === 'dining' || mode === 'dishes') {
           closeCinema();
         } else if (focus.phase === 'fp') {
           if (focus.task) closeTask();
@@ -3862,6 +4231,7 @@ ctx.restore();
   window.__wardrobeState = wardrobe;
   window.__plantState = plantSys;
   window.__diningState = diningSys;
+  window.__dishesState = dishes;
 
   window.Cinema = {
     openDialog: openDialog,
@@ -3870,6 +4240,7 @@ ctx.restore();
     openSleep: openSleep,
     openPlant: openPlant,
     openDining: openDining,
+    openDishes: openDishes,
     close: closeCinema,
     forceClose: closeCinema,
     isOpen: function () { return !!mode; },

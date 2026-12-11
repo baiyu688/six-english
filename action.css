@@ -1254,6 +1254,15 @@ body {
   color: #7d9f7c;
 }
 
+/* 开启新游戏点击开始的瞬间直接黑屏，避免跳转前看到形象页 */
+html.leaving body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  background: #000;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition-duration: .001ms !important;

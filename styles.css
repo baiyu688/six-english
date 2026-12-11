@@ -2966,3 +2966,38 @@ a.ghost-btn {
   line-height: 1.75;
   color: #3f6b4b;
 }
+/* ============ 新游戏开场：渐黑 → 中文旁白 → 渐亮 ============ */
+.intro-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .9s ease;
+}
+
+html.intro-boot .intro-veil {
+  opacity: 1;
+  transition: none;
+  pointer-events: auto;
+}
+
+.intro-text {
+  margin: 0;
+  padding: 0 26px;
+  font-size: clamp(16px, 4vw, 20px);
+  line-height: 2.1;
+  letter-spacing: 1.5px;
+  text-align: center;
+  color: #f6e8d2;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+
+.intro-text.visible {
+  opacity: 1;
+}

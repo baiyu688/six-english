@@ -1037,6 +1037,13 @@
       }
       return false;
     }
+    if (propId === 'counter') {
+      if (window.Cinema && window.Cinema.openDishes) {
+        window.Cinema.openDishes();
+        return true;
+      }
+      return false;
+    }
     if (!activityFor(propId)) return false;
     openActivity(propId);
     return true;
