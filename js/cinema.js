@@ -3155,22 +3155,95 @@ ctx.restore();
         { text: 'Neither too much pressure nor too much freedom are good for young people.', wrong: true, type: '就近原则（nor 后接单数 freedom）', explain: 'neither...nor... 连接主语时谓语遵循就近原则，要与最近的 too much freedom（单数）一致，用 is。', fix: 'Neither too much pressure nor too much freedom is good for young people.' },
         { text: 'Only when we master both work and rest can we truly enjoy our college years.' }
       ]
+    },
+    {
+      title: 'My First Week at College',
+      words: ['campus', 'roommate', 'canteen', 'challenge', 'valuable', 'semester', 'friendly', 'freshman'],
+      sentences: [
+        { text: 'Last week, I arrived at the campus with a heavy suitcase and a beating heart.' },
+        { text: 'The first day was exciting, and everything around me feels new and strange.', wrong: true, type: '时态混乱（过去叙述中突然用现在时）', explain: '这一段在叙述过去（was），and 后的分句却突然变成现在时 feels，前后时态不一致；应统一用过去时 felt。', fix: 'The first day was exciting, and everything around me felt new and strange.' },
+        { text: 'There are many informations on the notice board for freshmen.', wrong: true, type: '名词单复数（information 为不可数名词）', explain: 'information 是不可数名词，没有复数形式，也不能用 many 修饰；应改为 much information，谓语随之用单数 is。', fix: 'There is much information on the notice board for freshmen.' },
+        { text: 'When I got to my dorm, I meet my roommate for the first time.', wrong: true, type: '时态混乱（时间从句与主句时态不一致）', explain: 'When 从句用过去时 got，主句却用现在时 meet，前后时态不一致，主句也应用过去时 met。', fix: 'When I got to my dorm, I met my roommate for the first time.' },
+        { text: 'My roommate is a friendly girl, she always helps me with my problems.', wrong: true, type: '句子粘连（逗号拼接两个完整句）', explain: 'My roommate is a friendly girl 和 she always helps me 都是完整句，英文不能用逗号直接连接，应加上 and（或改用句号、分号）。', fix: 'My roommate is a friendly girl, and she always helps me with my problems.' },
+        { text: 'On the first week, I joined two clubs and made several friends.', wrong: true, type: '介词误用（in the first week）', explain: '表示「在……期间」要用 in the first week；on 用于具体某一天，如 on Monday。', fix: 'In the first week, I joined two clubs and made several friends.' },
+        { text: 'The number of clubs in our college are larger than I expected.', wrong: true, type: '主谓不一致（the number of 视为单数）', explain: 'the number of + 复数名词作主语时表示「……的数量」，视为单数，谓语要用 is 而不是 are。', fix: 'The number of clubs in our college is larger than I expected.' },
+        { text: 'I wanted to join the English club because I wanted to improve my spoken English, so I signed up immediately.', wrong: true, type: '连词冲突（because 与 so 同用）', explain: 'because 和 so 都表达因果，英语中不能在同一句里同时使用；这里可去掉 so，把句子拆成两句。', fix: 'I wanted to join the English club because I wanted to improve my spoken English. I signed up immediately.' },
+        { text: 'The teachers were friendly, and the canteen food was better than I had expected.' },
+        { text: 'Every challenge I met taught me something valuable.' },
+        { text: 'Looking back, I think college is a place where I can grow quickly.' },
+        { text: 'I am looking forward to the rest of the semester.' }
+      ]
+    },
+    {
+      title: 'Why Reading Matters',
+      words: ['rewarding', 'horizon', 'patient', 'progress', 'spare', 'inner', 'wisely', 'essential'],
+      sentences: [
+        { text: 'Reading is one of the most rewarding habits a college student can develop during these four years.' },
+        { text: 'A news on the radio reminded me of the power of books.', wrong: true, type: '冠词（news 不可数，不能用 a）', explain: 'news 是不可数名词，不能直接用 a 修饰，应说 a piece of news。', fix: 'A piece of news on the radio reminded me of the power of books.' },
+        { text: 'Many students do a decision to read more but soon give up.', wrong: true, type: '固定搭配（make a decision）', explain: '和 decision 搭配的动词是 make（make a decision），不能说 do a decision。', fix: 'Many students make a decision to read more but soon give up.' },
+        { text: 'A success person usually reads widely and thinks deeply.', wrong: true, type: '词性混用（success 是名词，需用形容词）', explain: '修饰名词 person 要用形容词 successful，success 是名词，不能直接修饰名词。', fix: 'A successful person usually reads widely and thinks deeply.' },
+        { text: 'If you want to be good at write, you must read every day.', wrong: true, type: '介词误用（be good at + 动名词）', explain: 'be good at 中的 at 是介词，后面要接名词或动名词，所以 write 应改为 writing。', fix: 'If you want to be good at writing, you must read every day.' },
+        { text: 'Reading has a deep affect on the way we think and the choices we make.', wrong: true, type: '词义混淆（affect 动词 / effect 名词）', explain: 'affect 是动词，意思是「影响」；effect 是名词，意思是「影响、效果」。这里作宾语要用名词 effect。', fix: 'Reading has a deep effect on the way we think and the choices we make.' },
+        { text: 'She looks happily every time she reads a good book.', wrong: true, type: '词性混用（系动词 look 接形容词）', explain: 'look 作系动词表示「看起来」时，后面接形容词 happy，不能接副词 happily。', fix: 'She looks happy every time she reads a good book.' },
+        { text: 'With daily reading, we can make progresses step by step.', wrong: true, type: '固定搭配（make progress，progress 不可数）', explain: 'progress 是不可数名词，不能加 -es；make progress 是固定搭配。', fix: 'With daily reading, we can make progress step by step.' },
+        { text: 'Reading more books can let our eyes open and see a bigger world.', wrong: true, type: '中式直译（逐字翻译不地道）', explain: '「让我们的眼界打开」逐字译成 let our eyes open 不地道，英文习惯说 broaden our horizons（开阔视野）。', fix: 'Reading more books can broaden our horizons and see a bigger world.' },
+        { text: 'The books we choose shape the person we become, so we should choose them carefully.' },
+        { text: 'Therefore, we should spare some time for reading every day rather than wasting it on short videos.' },
+        { text: 'The more we read, the richer and more colorful our inner world becomes.' }
+      ]
+    },
+    {
+      title: 'Online Shopping: Convenience and Cost',
+      words: ['convenience', 'responsible', 'package', 'wisely', 'sharply', 'economical', 'waste', 'essential'],
+      sentences: [
+        { text: 'In recent years, online shopping has changed the way we live in many ways.' },
+        { text: 'The prices of many goods have raised sharply since last year.', wrong: true, type: '词义混淆（rise 不及物 / raise 及物）', explain: 'rise 是不及物动词（价格上涨），raise 是及物动词（举起、提高某物）；这里 prices 作主语，应用 risen。', fix: 'The prices of many goods have risen sharply since last year.' },
+        { text: 'Online shopping is more economic than going to the shops in town.', wrong: true, type: '词义混淆（economic / economical）', explain: 'economic 表示「经济的、经济上的」，economical 表示「经济实惠的、节约的」；这里想说更省钱，要用 economical。', fix: 'Online shopping is more economical than going to the shops in town.' },
+        { text: 'Although it saves time, but it also brings new problems.', wrong: true, type: '连词冲突（although 与 but 同用）', explain: 'although 和 but 都表示转折，英语中不能同时出现于一个句子，去掉 but 即可。', fix: 'Although it saves time, it also brings new problems.' },
+        { text: 'Some people buy things they do not need, they just enjoy the pleasure of clicking.', wrong: true, type: '句子粘连（逗号拼接两个完整句）', explain: '逗号不能连接两个完整句，应改用分号或句号连接。', fix: 'Some people buy things they do not need; they just enjoy the pleasure of clicking.' },
+        { text: 'The packages pile up at our doors every day, and few people stop to think about the waste.' },
+        { text: 'The shops who sell goods online should be responsible for their quality.', wrong: true, type: '从句错误（关系代词 who 不能指物）', explain: '定语从句先行词 shops 指物，关系代词要用 that 或 which；who 只能指人。', fix: 'The shops that sell goods online should be responsible for their quality.' },
+        { text: 'Some buyers repeat again the same order by mistake.', wrong: true, type: '重复冗余（repeat again 语义重复）', explain: 'repeat 本身已含「再一次」的意思，repeat again 语义重复，去掉 again。', fix: 'Some buyers repeat the same order by mistake.' },
+        { text: 'The fact online shopping saves time is true.', wrong: true, type: '从句错误（同位语从句缺引导词 that）', explain: '同位语从句要用 that 引导，不能省略；fact 后缺引导词 that。', fix: 'The fact that online shopping saves time is true.' },
+        { text: 'Parents want their children learn to spend money wisely.', wrong: true, type: '非谓语动词（want sb. to do sth.）', explain: 'want sb. to do sth. 中不定式不能省略 to，children 后要加 to。', fix: 'Parents want their children to learn to spend money wisely.' },
+        { text: 'Last month I bought a coat online, and it arrived three days later in good condition.' },
+        { text: 'Only when we shop with a clear mind can we truly enjoy the convenience it brings.' }
+      ]
     }
   ];
 
-  let essayQueue = [];
+  const ESSAY_DONE_KEY = 'cet6-essay-done';
+
+  function loadEssayDone() {
+    try {
+      const raw = localStorage.getItem(ESSAY_DONE_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr.filter(function (i) {
+        return typeof i === 'number' && i >= 0 && i < TASK_ESSAYS.length;
+      });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  let essayDone = loadEssayDone();
+
+  function saveEssayDone() {
+    try { localStorage.setItem(ESSAY_DONE_KEY, JSON.stringify(essayDone)); } catch (e) {}
+  }
+
+  function markEssayDone(index) {
+    if (essayDone.indexOf(index) === -1) {
+      essayDone.push(index);
+      saveEssayDone();
+    }
+  }
 
   function nextEssay() {
-    if (!essayQueue.length) {
-      essayQueue = TASK_ESSAYS.map(function (_, i) { return i; });
-      for (let i = essayQueue.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const t = essayQueue[i];
-        essayQueue[i] = essayQueue[j];
-        essayQueue[j] = t;
-      }
-    }
-    return TASK_ESSAYS[essayQueue.shift()];
+    const idx = Math.floor(Math.random() * TASK_ESSAYS.length);
+    return { essay: TASK_ESSAYS[idx], index: idx };
   }
 
   function taskWord() {
@@ -3380,7 +3453,8 @@ ctx.restore();
       return;
     }
 
-    const essay = nextEssay();
+    const picked = nextEssay();
+    const essay = picked.essay;
     const wrongs = [];
     essay.sentences.forEach(function (s, i) { if (s.wrong) wrongs.push(i); });
     const state = { fixes: {}, step: 0 };
@@ -3389,33 +3463,37 @@ ctx.restore();
     renderFindStage();
 
     function renderFindStage() {
+      const doneHint = essayDone.indexOf(picked.index) !== -1
+        ? '<br><span class="essay-done-hint">这篇你之前已经做过，可以点下方「换一篇」随机换掉，或继续重做。</span>'
+        : '';
       taskBody.innerHTML =
-        '<p class="task-line">第一步 · 找错：下面这篇六级作文里藏着 <b>' + wrongs.length + '</b> 处语法错误。点击句子选中（变红），再点一下取消；选完点「提交」判分。</p>' +
+        '<p class="task-line">第一步 · 找错：下面这篇六级作文里藏着 <b>' + wrongs.length + '</b> 处语法错误。点击句子选中（变红），再点一下取消；选完点「提交」判分。' + doneHint + '</p>' +
         '<div class="paper"><p class="essay-title">' + esc(essay.title) + '</p><p class="essay-text">' +
         essay.sentences.map(function (s, i) {
           return '<span class="essay-sent" data-i="' + i + '">' + esc(s.text) + '</span>';
         }).join(' ') + '</p></div>' +
         '<div class="task-feedback" data-progress>已选中 <b>0</b> 句。</div>' +
         '<div class="task-actions"><button type="button" class="task-check" data-submit>提交</button>' +
+        '<button type="button" class="task-back" data-shuffle>换一篇</button>' +
         '<button type="button" class="task-back" data-back>返回习题</button></div>';
 
       const progress = taskBody.querySelector('[data-progress]');
       const actions = taskBody.querySelector('.task-actions');
       const sents = Array.prototype.slice.call(taskBody.querySelectorAll('.essay-sent'));
-      const picked = {};
+      const chosen = {};
       let evaluated = false;
 
       sents.forEach(function (el, i) {
         el.addEventListener('click', function () {
           if (evaluated) return;
-          if (picked[i]) {
-            delete picked[i];
+          if (chosen[i]) {
+            delete chosen[i];
             el.classList.remove('picked');
           } else {
-            picked[i] = true;
+            chosen[i] = true;
             el.classList.add('picked');
           }
-          progress.innerHTML = '已选中 <b>' + Object.keys(picked).length + '</b> 句。';
+          progress.innerHTML = '已选中 <b>' + Object.keys(chosen).length + '</b> 句。';
         });
       });
 
@@ -3427,13 +3505,13 @@ ctx.restore();
         let correct = 0, wrongPick = 0, missed = 0;
         sents.forEach(function (el, i) {
           const isWrong = wrongs.indexOf(i) !== -1;
-          const isPicked = !!picked[i];
+          const isPicked = !!chosen[i];
           el.classList.remove('picked');
           if (isWrong && isPicked) { el.classList.add('confirmed'); correct++; }
           else if (isWrong && !isPicked) { el.classList.add('missed'); missed++; }
           else if (!isWrong && isPicked) { el.classList.add('false-pick'); wrongPick++; }
         });
-        let msg = '你选中了 <b>' + Object.keys(picked).length + '</b> 句：其中 <b>' + correct + '</b> 句确实是病句';
+        let msg = '你选中了 <b>' + Object.keys(chosen).length + '</b> 句：其中 <b>' + correct + '</b> 句确实是病句';
         if (wrongPick) msg += '，<b>' + wrongPick + '</b> 句判断有误（已划掉）';
         if (missed) msg += '，漏掉 <b>' + missed + '</b> 处病句（虚线标出）';
         msg += '。点击「下一步」开始逐句修改。';
@@ -3444,6 +3522,7 @@ ctx.restore();
         actions.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
       });
 
+      taskBody.querySelector('[data-shuffle]').addEventListener('click', function () { startWritingTask(); });
       taskBody.querySelector('[data-back]').addEventListener('click', function () { closeTask(); });
     }
 
@@ -3497,6 +3576,7 @@ ctx.restore();
     }
 
     function renderAnswerStage() {
+      markEssayDone(picked.index);
       collectTasks(essay.words.map(function (w) { return { word: w, zh: wordZh(w) }; }));
       let allOk = true;
       const rows = wrongs.map(function (idx) {

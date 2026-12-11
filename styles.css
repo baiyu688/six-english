@@ -1430,6 +1430,11 @@ a.ghost-btn {
 .activity-note.good { color: #5c8a58; }
 .activity-note.bad { color: #b05f42; }
 
+.activity-tv-done {
+  color: #3d6fb4;
+  font-weight: 600;
+}
+
 .activity-progress {
   height: 10px;
   border-radius: 99px;
@@ -1462,6 +1467,93 @@ a.ghost-btn {
   font-size: 12.5px;
   font-weight: 600;
   color: #6d5c48;
+}
+
+.activity-cloze-text {
+  background: #fffdf8;
+  border: 1px solid #e6d8c3;
+  border-radius: 10px;
+  padding: 12px 14px;
+  line-height: 2;
+  margin-bottom: 8px;
+}
+
+.cloze-blank {
+  display: inline-block;
+  min-width: 60px;
+  padding: 0 5px;
+  margin: 0 2px;
+  text-align: center;
+  font-weight: 700;
+  color: #a2532f;
+  border-bottom: 2px solid #cfa87c;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+}
+
+.cloze-blank.ok,
+.cloze-blank.err { cursor: default; }
+
+.cloze-blank:hover:not(.ok):not(.err) { background: #f6ecdc; }
+
+.cloze-blank.filled {
+  color: #6d5e4b;
+  border-bottom-color: #cfa87c;
+}
+
+.cloze-answer {
+  display: inline-block;
+  margin: 0 4px 0 2px;
+  padding: 0 5px;
+  font-weight: 700;
+  color: #3f6b4b;
+  border-bottom: 2px dotted #7f9c86;
+}
+
+.activity-cloze-submit {
+  margin-bottom: 6px;
+  background: #fbf1ea;
+  border-color: #d3bfa2;
+  color: #a2532f;
+  font-weight: 700;
+}
+
+.cloze-blank.current {
+  background: #fdf3d8;
+  border-bottom-color: #a2532f;
+}
+
+.cloze-blank.ok {
+  color: #3f6b4b;
+  border-bottom-color: #7f9c86;
+}
+
+.cloze-blank.err {
+  color: #9c4a4a;
+  border-bottom-color: #c98080;
+  text-decoration: line-through;
+}
+
+.activity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.activity-news-block {
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #e8ddc8;
+}
+
+.activity-news-block:last-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 6px; }
+
+.activity-news-label {
+  margin: 0 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #a2532f;
 }
 
 @keyframes modalIn {
@@ -2523,6 +2615,11 @@ a.ghost-btn {
 .essay-text.revealed .essay-sent.confirmed:hover { background: #eef6ee; }
 .essay-text.revealed .essay-sent.missed:hover { background: #fdf3d8; }
 .essay-text.revealed .essay-sent.false-pick:hover { background: #fbefef; }
+
+.essay-done-hint {
+  color: #3d6fb4;
+  font-weight: 600;
+}
 
 .essay-orig {
   margin: 0;
