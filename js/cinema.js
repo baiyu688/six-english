@@ -1196,12 +1196,12 @@
       lastT = t;
       time += dt;
       if (mode === 'focus') updateFocus(dt);
-      if (mode === 'wardrobe') updateWardrobe(dt);
+      if (mode === 'wardrobe') { if (hangEnabled()) updateHang(dt); else updateWardrobe(dt); }
       if (mode === 'sleep') updateSleep(dt);
       if (mode === 'plant') updatePlant(dt);
       if (mode === 'dining') updateDining(dt);
       if (mode === 'dialog') drawDialogScene();
-      else if (mode === 'wardrobe') drawWardrobeScene();
+      else if (mode === 'wardrobe') { if (hangEnabled()) drawHangScene(); else drawWardrobeScene(); }
       else if (mode === 'sleep') drawSleepScene();
       else if (mode === 'plant') drawPlantScene();
       else if (mode === 'dining') drawDiningScene();
@@ -1525,12 +1525,22 @@
     focusControls.hidden = true;
   }
 
+  function syncTaskChooser() {
+    const pack = window.DormLanguage && window.DormLanguage.active
+      ? window.DormLanguage.active()
+      : null;
+    const hideListen = !!(pack && pack.hideListenTask);
+    const listenBtn = fpChooser.querySelector('[data-task="listen"]');
+    if (listenBtn) listenBtn.hidden = hideListen;
+  }
+
   function enterFirstPerson() {
     focus.phase = 'fp';
     focus.fpT = 0;
     focus.sitT = 0;
     focusHint.hidden = true;
     focusControls.hidden = true;
+    syncTaskChooser();
     fpChooser.hidden = false;
     kicker.textContent = 'FOCUS · 专注中';
     title.textContent = '书桌 · 第一人称';
@@ -1888,6 +1898,13 @@
     ctx.restore();
   }
 
+  function hangEnabled() {
+    const pack = window.DormLanguage && window.DormLanguage.active
+      ? window.DormLanguage.active()
+      : null;
+    return !!(pack && pack.hangWardrobe);
+  }
+
   function openWardrobe() {
     if (mode || opening) return;
     opening = true;
@@ -1900,14 +1917,270 @@
     root.classList.remove('task-open');
 
     if (window.DormTalk && window.DormTalk.setPaused) window.DormTalk.setPaused(true);
-    resetWardrobe();
     kicker.textContent = 'FOCUS · 衣柜';
-    title.textContent = '衣柜拼单词';
     exitBtn.innerHTML = '收好衣服 <kbd>Esc</kbd>';
+
+    if (hangEnabled()) {
+      /* B 初版：控制人物走动，捡起地上的衣服，走到衣架旁挂上；高衣架需跳起来够到 */
+      resetHang();
+      title.textContent = '收拾衣柜';
+      focusHint.hidden = false;
+      focusControls.hidden = false;
+      focusJumpBtn.hidden = false;
+      focusJumpBtn.textContent = '跳跃';
+      focusSitBtn.hidden = false;
+      focusSitBtn.textContent = '捡 / 挂';
+      focusHint.textContent = 'A / D 走动 · 按 E 捡起/挂上 · 空格跳跃够到高衣架 · Esc 离开';
+    } else {
+      title.textContent = '衣柜拼单词';
+      resetWardrobe();
+      focusControls.hidden = true;
+    }
+
     playScene();
     revealAfterBlack();
 
     setTimeout(function () { opening = false; }, 520);
+  }
+
+  /* ---------- 衣柜 B：捡衣服 / 挂衣服（横版模拟） ---------- */
+  const HANG_MIN_X = 300;
+  const HANG_MAX_X = 1150;
+  const HANG_BASE_Y = 800;
+  const HANG_RAIL_Y = 400;
+  const HANG_JUMP_V = 820;
+  const HANG_GRAV = 2300;
+  /* 衣架高低错落：低衣架站着就能挂，高衣架必须跳起来够到（与角色可达高度对齐） */
+  const HANG_HOOKS = [
+    { x: 1010, y: 640, high: false },
+    { x: 1082, y: 530, high: true },
+    { x: 1160, y: 640, high: false },
+    { x: 1240, y: 530, high: true }
+  ];
+  const hang = {
+    x: 360, facing: 1, walk: 0, moving: false,
+    yOffset: 0, vy: 0, onGround: true, jump: false,
+    items: [], carrying: -1,
+    done: false, finished: false, t: 0, feedback: ''
+  };
+
+  function resetHang() {
+    hang.x = 360;
+    hang.facing = 1;
+    hang.walk = 0;
+    hang.moving = false;
+    hang.yOffset = 0;
+    hang.vy = 0;
+    hang.onGround = true;
+    hang.jump = false;
+    hang.carrying = -1;
+    hang.done = false;
+    hang.finished = false;
+    hang.t = 0;
+    hang.feedback = '';
+    wardrobe.keys.left = false;
+    wardrobe.keys.right = false;
+    const colors = W_COLORS.slice(0, 4);
+    const spots = [420, 540, 660, 780];
+    hang.items = spots.map(function (sx, i) {
+      return { x: sx, color: colors[i % colors.length], picked: false, hung: false, hook: -1 };
+    });
+    if (focusHint) {
+      focusHint.hidden = false;
+      focusHint.textContent = 'A / D 走动 · 按 E 捡起/挂上 · 空格跳跃够到高衣架 · Esc 离开';
+    }
+  }
+
+  function hangHookFilled(idx) {
+    return hang.items.some(function (it) { return it.hung && it.hook === idx; });
+  }
+
+  function hangRemaining() {
+    return hang.items.filter(function (it) { return !it.hung; }).length;
+  }
+
+  function hangAction() {
+    if (hang.done) return;
+    if (hang.carrying === -1) {
+      let best = -1;
+      let bestD = 1e9;
+      hang.items.forEach(function (it, i) {
+        if (it.picked || it.hung) return;
+        const d = Math.abs(hang.x - it.x);
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      if (best >= 0 && bestD <= 95) {
+        hang.items[best].picked = true;
+        hang.carrying = best;
+        hang.feedback = '拿起了这件衣服 —— 走到右边衣架旁按 E 挂上';
+      } else {
+        hang.feedback = '再靠近地上的衣服一点，按 E 捡起';
+      }
+      return;
+    }
+    // 手上拿着衣服：走到衣架旁才能挂
+    if (hang.x < 880) {
+      hang.feedback = '拿着衣服走到右边衣架旁，再按 E 挂上';
+      return;
+    }
+    // 就近挑一个空衣架
+    let hookIdx = -1;
+    let hd = 1e9;
+    HANG_HOOKS.forEach(function (hk, i) {
+      if (hangHookFilled(i)) return;
+      const d = Math.abs(hang.x - hk.x);
+      if (d < hd) { hd = d; hookIdx = i; }
+    });
+    if (hookIdx < 0) {
+      hang.feedback = '衣架挂满了';
+      return;
+    }
+    if (hd > 170) {
+      hang.feedback = '再走近那个衣架一点，按 E 挂上';
+      return;
+    }
+    // 高衣架必须跳起来才够得到
+    if (HANG_HOOKS[hookIdx].high && hang.yOffset < 90) {
+      hang.feedback = '这个衣架太高啦 —— 按空格跳起来，在最高处再按 E 挂上';
+      return;
+    }
+    const item = hang.items[hang.carrying];
+    item.picked = false;
+    item.hung = true;
+    item.hook = hookIdx;
+    hang.carrying = -1;
+    hang.feedback = '挂好啦！还剩 ' + hangRemaining() + ' 件';
+    if (hangRemaining() === 0) finishHang();
+  }
+
+  function finishHang() {
+    if (hang.finished) return;
+    hang.finished = true;
+    hang.done = true;
+    hang.t = 0;
+    hang.feedback = '全部挂好啦，衣柜清清爽爽！';
+    const all = activeWords();
+    const keys = Object.keys(all).filter(function (k) { return all[k]; });
+    const picked = [];
+    while (keys.length && picked.length < 2) {
+      picked.push(keys.splice(Math.floor(Math.random() * keys.length), 1)[0]);
+    }
+    collectTasks(picked.map(function (w) { return { word: w, zh: all[w] }; }));
+    if (window.DormTalk && window.DormTalk.toast) {
+      window.DormTalk.toast('衣服都挂好了，顺手记下两条小知识。');
+    }
+  }
+
+  function updateHang(dt) {
+    if (hang.done) {
+      hang.t += dt;
+      if (hang.t > 1.8) closeCinema();
+      return;
+    }
+    const dir = (wardrobe.keys.right ? 1 : 0) - (wardrobe.keys.left ? 1 : 0);
+    if (dir) {
+      hang.facing = dir;
+      hang.walk += dt * 10;
+      hang.moving = true;
+      hang.x = clamp(hang.x + dir * 240 * dt, HANG_MIN_X, HANG_MAX_X);
+    } else {
+      hang.moving = false;
+      hang.walk = 0;
+    }
+    // 跳跃物理：空格起跳，靠重力回落
+    if (hang.jump) {
+      if (hang.onGround) { hang.vy = HANG_JUMP_V; hang.onGround = false; }
+      hang.jump = false;
+    }
+    if (!hang.onGround) {
+      hang.vy -= HANG_GRAV * dt;
+      hang.yOffset += hang.vy * dt;
+      if (hang.yOffset <= 0) {
+        hang.yOffset = 0;
+        hang.vy = 0;
+        hang.onGround = true;
+      }
+    }
+  }
+
+
+  function drawHangScene() {
+    ctx.fillStyle = '#17110c';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    applyRoomTransform();
+
+    const wall = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+    wall.addColorStop(0, '#2a231d');
+    wall.addColorStop(0.55, '#3a3027');
+    wall.addColorStop(1, '#4b3c2e');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, VW, FLOOR_Y);
+
+    const floor = ctx.createLinearGradient(0, FLOOR_Y, 0, VH);
+    floor.addColorStop(0, '#2b2016');
+    floor.addColorStop(1, '#17110c');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, FLOOR_Y, VW, VH - FLOOR_Y);
+
+    // 衣架：顶部横杆 + 高低错落的挂钩
+    ctx.strokeStyle = '#8a6a48';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(HANG_HOOKS[0].x - 40, HANG_RAIL_Y);
+    ctx.lineTo(HANG_HOOKS[HANG_HOOKS.length - 1].x + 40, HANG_RAIL_Y);
+    ctx.stroke();
+    HANG_HOOKS.forEach(function (hk) {
+      // 竖杆从横杆垂到挂钩高度
+      ctx.strokeStyle = hk.high ? '#a07c50' : '#c9a672';
+      ctx.lineWidth = hk.high ? 7 : 6;
+      ctx.beginPath();
+      ctx.moveTo(hk.x, HANG_RAIL_Y);
+      ctx.lineTo(hk.x, hk.y);
+      ctx.stroke();
+      fillRR(hk.x - 3, hk.y, 6, 14, 3, '#c9a672');
+      circle(hk.x, hk.y + 2, 5, '#e0c6a3');
+    });
+
+    // 已挂上的衣服
+    hang.items.forEach(function (it) {
+      if (!it.hung || it.hook < 0) return;
+      const hk = HANG_HOOKS[it.hook];
+      drawClothItem(hk.x, hk.y + 18 + W_CLOTH_H / 2, it.color, 0, null, false);
+    });
+
+    // 地上的衣服
+    hang.items.forEach(function (it) {
+      if (it.hung || it.picked) return;
+      drawClothItem(it.x, HANG_BASE_Y - 20, it.color, 0.04, null, false);
+    });
+
+    // 人物（跳跃时整体上移）
+    const feetY = HANG_BASE_Y - hang.yOffset;
+    drawPerson({
+      x: hang.x, feetY: feetY, scale: 0.8,
+      palette: playerPalette(), facing: hang.facing, walk: hang.walk
+    });
+    // 手上拿着的衣服
+    if (hang.carrying >= 0) {
+      const it = hang.items[hang.carrying];
+      ctx.save();
+      ctx.translate(hang.x + hang.facing * 44, feetY - 130);
+      ctx.scale(0.62, 0.62);
+      drawClothItem(0, 0, it.color, -0.08, null, false);
+      ctx.restore();
+    }
+
+    const tip = hang.done ? '全部挂好啦！'
+      : (hang.carrying >= 0
+        ? '走到衣架旁：低衣架直接按 E，高衣架跳起来（空格）再按 E'
+        : '走近地上的衣服，按 E 捡起');
+    drawWardrobeCenteredLines(tip, 96, 30, 26, hang.done ? '#9fe6b8' : '#f6e4c6');
+    if (hang.feedback) {
+      drawWardrobeCenteredLines(hang.feedback, 690, 34, 22, 'rgba(247,236,221,.82)');
+    }
+
+    ctx.restore();
   }
 
   /* ---------- 绿植浇水特写：横版走近、拿壶浇水、叶子舒展变绿 ---------- */
@@ -3158,7 +3431,7 @@ ctx.restore();
     canvas.addEventListener('pointerdown', function (event) {
       if (mode === 'wardrobe') {
         event.preventDefault();
-        handleWardrobeClick(event);
+        if (!hangEnabled()) handleWardrobeClick(event);
         return;
       }
       if (mode === 'plant') {
@@ -3179,7 +3452,7 @@ ctx.restore();
 
     focusJumpBtn.addEventListener('click', function () {
       if (mode === 'wardrobe') {
-        wardrobe.jump = true;
+        hang.jump = true;
         return;
       }
       if (mode === 'plant') return;
@@ -3188,7 +3461,7 @@ ctx.restore();
 
     focusSitBtn.addEventListener('click', function () {
       if (mode === 'wardrobe') {
-        wardrobeAction();
+        if (hangEnabled()) hangAction(); else wardrobeAction();
         return;
       }
       if (mode === 'plant') {
@@ -3304,11 +3577,11 @@ ctx.restore();
       } else if (key === ' ' || key === 'w' || key === 'arrowup') {
         event.preventDefault();
         event.stopPropagation();
-        wardrobe.jump = true;
+        if (hangEnabled()) hang.jump = true;
       } else if (key === 'e') {
         event.preventDefault();
         event.stopPropagation();
-        wardrobeAction();
+        if (hangEnabled()) hangAction(); else wardrobeAction();
       }
     }, true);
 

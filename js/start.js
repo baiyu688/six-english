@@ -146,6 +146,17 @@
     const subtitleEl = document.getElementById('startSubtitle');
     if (titleEl) titleEl.textContent = name + '生活体验';
     if (subtitleEl) subtitleEl.textContent = '推开公寓大门，用' + name + '过完这平凡又鲜活的一天。';
+    const noteEl = document.getElementById('startLangNote');
+    if (noteEl) {
+      const note = current && current.note ? current.note : '';
+      if (note) {
+        noteEl.textContent = note;
+        noteEl.hidden = false;
+      } else {
+        noteEl.hidden = true;
+        noteEl.textContent = '';
+      }
+    }
     updateLanguageVoiceNote();
   }
 
