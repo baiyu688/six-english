@@ -76,6 +76,7 @@
       this.emmaWalkMode = null;
       this.emmaWait = 1.6 + Math.random() * 2;
       this.cam = { x: 0, y: 0 };
+      this.washer = { state: 'idle', t: 0, duration: 8 };
       this.keys = new Set();
       this.joystick = { x: 0, y: 0, active: false };
       this.path = [];
@@ -386,6 +387,13 @@
 
     /* ---------- 更新 ---------- */
     update(dt) {
+      if (this.washer && this.washer.state === 'running') {
+        this.washer.t += dt;
+        if (this.washer.t >= this.washer.duration) {
+          this.washer.t = this.washer.duration;
+          this.washer.state = 'done';
+        }
+      }
       if (this.mode === 'explore' && !this.paused) {
         this.updatePlayer(dt);
       } else {
@@ -830,6 +838,22 @@
       }
     }
 
+    /* 洗衣机两步交互：idle→running（开始洗）→done（洗完待取出）→idle（取出结束）
+     * 返回 'start' | 'running' | 'finish'，由 app 层决定提示语 */
+    interactWasher() {
+      const w = this.washer;
+      if (!w) return 'idle';
+      if (w.state === 'idle') {
+        w.state = 'running';
+        w.t = 0;
+        return 'start';
+      }
+      if (w.state === 'running') return 'running';
+      w.state = 'idle';
+      w.t = 0;
+      return 'finish';
+    }
+
     getTargetById(id) {
       const list = this.gatherTargets();
       for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -1008,11 +1032,45 @@
       items.forEach(function (item) { item.draw(); });
 
       this.drawEmmaTag(ctx);
+      if (this.washer && this.washer.state !== 'idle') this.drawWasherProgress(ctx);
 
       ctx.restore();
 
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this.drawVignette(ctx);
+    }
+
+    /* 洗衣机上方的进度条（世界坐标内绘制，随相机移动） */
+    drawWasherProgress(ctx) {
+      const w = this.washer;
+      if (!w) return;
+      let f = null;
+      for (let i = 0; i < W.FURNITURE.length; i++) {
+        if (W.FURNITURE[i].id === 'washer') { f = W.FURNITURE[i]; break; }
+      }
+      if (!f) return;
+      const pct = w.state === 'done' ? 1 : Math.max(0, Math.min(1, w.t / w.duration));
+      const cx = f.x + f.w / 2;
+      const barW = 150;
+      const barH = 16;
+      const y = f.y - 34;
+      ctx.save();
+      ctx.fillStyle = 'rgba(24,18,12,0.78)';
+      rr(ctx, cx - barW / 2 - 6, y - 6, barW + 12, barH + 12, 10);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.20)';
+      rr(ctx, cx - barW / 2, y, barW, barH, 8);
+      ctx.fill();
+      ctx.fillStyle = w.state === 'done' ? '#67c98a' : '#e7b45c';
+      rr(ctx, cx - barW / 2, y, Math.max(8, barW * pct), barH, 8);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 16px "Microsoft YaHei", system-ui, sans-serif';
+      const label = w.state === 'done' ? '洗好了 · 点一下取出' : ('洗衣中 ' + Math.round(pct * 100) + '%');
+      ctx.fillText(label, cx, y - 16);
+      ctx.restore();
     }
 
     drawCharacter(ctx, c, isPlayer) {

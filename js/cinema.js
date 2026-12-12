@@ -53,6 +53,12 @@
   const sleepDreamInput = $('sleepDreamInput');
   const sleepDreamFeedback = $('sleepDreamFeedback');
   const sleepDreamNext = $('sleepDreamNext');
+  const bathQuizEl = $('bathQuiz');
+  const bathQuizProgress = $('bathQuizProgress');
+  const bathQuizSentence = $('bathQuizSentence');
+  const bathQuizOptions = $('bathQuizOptions');
+  const bathQuizFeedback = $('bathQuizFeedback');
+  const bathQuizNext = $('bathQuizNext');
 
   const PLAYER_PALETTES = {
     female: {
@@ -92,6 +98,9 @@
   let time = 0;
   let opening = false;
   let styleCursor = 0;
+
+  /* 泡澡冥想 · 同义替换小游戏状态 */
+  const bath = { questions: [], index: 0, answered: false, t: 0 };
 
   const focus = {
     phase: 'closeup',          // 'closeup' | 'fp'
@@ -1201,12 +1210,14 @@
       if (mode === 'plant') updatePlant(dt);
       if (mode === 'dining') updateDining(dt);
       if (mode === 'dishes') updateDishes(dt);
+      if (mode === 'bath') updateBath(dt);
       if (mode === 'dialog') drawDialogScene();
       else if (mode === 'wardrobe') { if (hangEnabled()) drawHangScene(); else drawWardrobeScene(); }
       else if (mode === 'sleep') drawSleepScene();
       else if (mode === 'plant') drawPlantScene();
       else if (mode === 'dining') drawDiningScene();
       else if (mode === 'dishes') drawDishesScene();
+      else if (mode === 'bath') drawBathScene();
       else drawFocusScene();
       raf = requestAnimationFrame(step);
     });
@@ -1310,7 +1321,7 @@
     } catch (err) { /* noop */ }
 
     if (was === 'dialog' && window.DormTalk) window.DormTalk.detachChat();
-    if ((was === 'focus' || was === 'wardrobe' || was === 'sleep' || was === 'plant' || was === 'dining' || was === 'dishes') && window.DormTalk && window.DormTalk.setPaused) {
+    if ((was === 'focus' || was === 'wardrobe' || was === 'sleep' || was === 'plant' || was === 'dining' || was === 'dishes' || was === 'bath') && window.DormTalk && window.DormTalk.setPaused) {
       window.DormTalk.setPaused(false);
     }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -1318,6 +1329,7 @@
     closeTask(true);
     fpChooser.hidden = true;
     hideDream();
+    if (bathQuizEl) bathQuizEl.hidden = true;
     fadeOutThenHide();
   }
 
@@ -3425,6 +3437,311 @@ ctx.restore();
     ctx.restore();
   }
 
+  /* ---------- 泡澡冥想 · 同义替换 ---------- */
+  const BATH_BANK_EN = [
+    { target: 'reluctant', sentence: 'She was reluctant to speak in front of the whole class.', options: ['unwilling', 'eager', 'confident', 'noisy'], answer: 'unwilling', explain: 'reluctant = 不愿意的，与 unwilling（不情愿的）意思最接近。' },
+    { target: 'spacious', sentence: 'The room felt spacious after we removed all the boxes.', options: ['roomy', 'narrow', 'dusty', 'bright'], answer: 'roomy', explain: 'spacious = 宽敞的，与 roomy（宽敞的）同义。' },
+    { target: 'nutritious', sentence: 'We cooked a nutritious meal with fresh vegetables.', options: ['wholesome', 'tasteless', 'expensive', 'spicy'], answer: 'wholesome', explain: 'nutritious = 有营养的，与 wholesome（有益健康的）最接近。' },
+    { target: 'fatigue', sentence: 'The long commute left him with deep fatigue.', options: ['tiredness', 'energy', 'hunger', 'anger'], answer: 'tiredness', explain: 'fatigue = 疲劳，与 tiredness（疲倦）同义。' },
+    { target: 'evaluate', sentence: 'Teachers evaluate students by clear criteria.', options: ['assess', 'ignore', 'punish', 'praise'], answer: 'assess', explain: 'evaluate = 评估，与 assess（评估）同义。' },
+    { target: 'maintain', sentence: 'It is important to maintain a good daily routine.', options: ['keep', 'break', 'forget', 'change'], answer: 'keep', explain: 'maintain = 保持，与 keep（保持）最接近。' },
+    { target: 'eliminate', sentence: 'We should eliminate the empty boxes first.', options: ['remove', 'keep', 'add', 'hide'], answer: 'remove', explain: 'eliminate = 消除/清除，与 remove（移除）同义。' },
+    { target: 'burden', sentence: 'Cleaning became a heavy burden for us.', options: ['load', 'joy', 'gift', 'reward'], answer: 'load', explain: 'burden = 负担，与 load（负荷）同义。' },
+    { target: 'precise', sentence: 'Her feedback was precise and clear.', options: ['exact', 'vague', 'loud', 'late'], answer: 'exact', explain: 'precise = 精确的，与 exact（准确的）同义。' },
+    { target: 'reserve', sentence: 'I need to reserve the washing machine tonight.', options: ['book', 'cancel', 'break', 'sell'], answer: 'book', explain: 'reserve = 预订，与 book（预订）同义。' },
+    { target: 'commute', sentence: 'The daily commute takes about an hour.', options: ['journey', 'meal', 'meeting', 'holiday'], answer: 'journey', explain: 'commute = 通勤路程，与 journey（行程）最接近。' },
+    { target: 'temporarily', sentence: 'My phone died temporarily this morning.', options: ['briefly', 'forever', 'loudly', 'safely'], answer: 'briefly', explain: 'temporarily = 暂时地，与 briefly（短暂地）最接近。' }
+  ];
+
+  const BATH_BANK_JA = [
+    { target: '掃除', sentence: '週末に部屋を掃除する。', options: ['清掃', '料理', '洗濯', '買い物'], answer: '清掃', explain: '掃除 = 清掃（せいそう），都指“打扫”。' },
+    { target: '部屋', sentence: '部屋が広くなった。', options: ['室内', '台所', '庭', '玄関'], answer: '室内', explain: '部屋 = 室内（しつない），都指“房间”。' },
+    { target: '手伝う', sentence: '引っ越しを手伝う。', options: ['助ける', '壊す', '急ぐ', '休む'], answer: '助ける', explain: '手伝う = 助ける（たすける），都指“帮忙”。' },
+    { target: '買い物', sentence: '一緒に買い物に行く。', options: ['ショッピング', '散歩', '旅行', '仕事'], answer: 'ショッピング', explain: '買い物 = ショッピング，都指“购物”。' },
+    { target: '宿題', sentence: '宿題がまだ終わらない。', options: ['課題', '遊び', '予定', '雑談'], answer: '課題', explain: '宿題 = 課題（かだい），都指“作业”。' },
+    { target: '箱', sentence: '箱がたくさんある。', options: ['ケース', '机', '椅子', '窓'], answer: 'ケース', explain: '箱 = ケース，都指“箱子/盒子”。' },
+    { target: '一緒に', sentence: '一緒に帰ろう。', options: ['共に', '別々に', 'すぐに', 'ゆっくり'], answer: '共に', explain: '一緒に = 共に（ともに），都指“一起”。' }
+  ];
+
+  const BATH_BANK_ZH = [
+    { target: '宽敞', sentence: '把箱子搬走后，房间变得很宽敞。', options: ['宽阔', '狭窄', '昏暗', '嘈杂'], answer: '宽阔', explain: '宽敞 = 宽阔，都指空间大。' },
+    { target: '清理', sentence: '我们先把杂物清理掉。', options: ['清除', '堆积', '购买', '搬走'], answer: '清除', explain: '清理 = 清除，都指把不要的东西弄走。' },
+    { target: '疲惫', sentence: '漫长的通勤让我很疲惫。', options: ['疲倦', '兴奋', '饥饿', '生气'], answer: '疲倦', explain: '疲惫 = 疲倦，都指很累。' },
+    { target: '评估', sentence: '老师按明确的标准评估我们。', options: ['评定', '忽视', '表扬', '批评'], answer: '评定', explain: '评估 = 评定，都指评价判断。' },
+    { target: '保持', sentence: '保持好的作息很重要。', options: ['维持', '打乱', '放弃', '改变'], answer: '维持', explain: '保持 = 维持，都指让状态继续。' },
+    { target: '预订', sentence: '我需要预订楼下的洗衣机。', options: ['预约', '取消', '破坏', '出售'], answer: '预约', explain: '预订 = 预约，都指提前订好。' },
+    { target: '暂时', sentence: '手机暂时没电了。', options: ['短暂', '永远', '大声', '安全'], answer: '短暂', explain: '暂时 = 短暂，都指时间很短。' },
+    { target: '营养', sentence: '我们要吃有营养的饭菜。', options: ['滋补', '油腻', '昂贵', '辛辣'], answer: '滋补', explain: '营养 = 滋补，都指对身体有益。' }
+  ];
+
+  const BATH_BANK_YUE = [
+    { target: '幫手', sentence: '你可唔可以幫手搬箱呀？', options: ['幫拖', '走開', '休息', '食飯'], answer: '幫拖', explain: '幫手 = 幫拖，都係“帮忙”嘅意思。' },
+    { target: '清潔', sentence: '週末要大掃除清潔下間房。', options: ['打掃', '破壞', '煮飯', '購物'], answer: '打掃', explain: '清潔 = 打掃，都係“清洁/打扫”嘅意思。' },
+    { target: '買嘢', sentence: '一齊去超級市場買嘢。', options: ['購物', '散步', '旅行', '返工'], answer: '購物', explain: '買嘢 = 購物，都係“购物”嘅意思。' },
+    { target: '功課', sentence: '今日嘅功課好多。', options: ['作業', '遊戲', '約會', '傾偈'], answer: '作業', explain: '功課 = 作業，都係“作业”嘅意思。' },
+    { target: '一齊', sentence: '我哋一齊返屋企啦。', options: ['共同', '分開', '即刻', '慢慢'], answer: '共同', explain: '一齊 = 共同，都係“一起”嘅意思。' },
+    { target: '攰', sentence: '通勤返到屋企真係好攰。', options: ['疲累', '精神', '肚餓', '嬲'], answer: '疲累', explain: '攰 = 疲累，都係“累”嘅意思。' },
+    { target: '幾好', sentence: '搬完箱之後間房幾好喎。', options: ['唔錯', '好差', '好細', '好嘈'], answer: '唔錯', explain: '幾好 = 唔錯，都係“还不错”嘅意思。' },
+    { target: '訂', sentence: '我要訂樓下嘅洗衣機。', options: ['預約', '取消', '破壞', '出售'], answer: '預約', explain: '訂 = 預約，都係“预约/预订”嘅意思。' }
+  ];
+
+  function bathActiveCode() {
+    try {
+      if (window.DormLanguage) {
+        if (window.DormLanguage.activeCode) {
+          const c = window.DormLanguage.activeCode();
+          if (c) return c;
+        }
+        const p = window.DormLanguage.active && window.DormLanguage.active();
+        if (p && p.code) return p.code;
+      }
+    } catch (e) { /* noop */ }
+    return 'en';
+  }
+
+  function bathBank() {
+    const code = bathActiveCode();
+    if (code === 'ja') return BATH_BANK_JA;
+    if (code === 'yue') return BATH_BANK_YUE;
+    if (code === 'zh') return BATH_BANK_ZH;
+    return BATH_BANK_EN;
+  }
+
+  function bathShuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = list[i]; list[i] = list[j]; list[j] = t;
+    }
+    return list;
+  }
+
+  function openBath() {
+    if (mode || opening) return;
+    opening = true;
+    mode = 'bath';
+
+    showRoot();
+    dialogSec.hidden = true;
+    focusSec.hidden = true;
+    root.classList.remove('focus-mode');
+    root.classList.remove('task-open');
+    if (window.DormTalk && window.DormTalk.setPaused) window.DormTalk.setPaused(true);
+
+    const bathCode = bathActiveCode();
+    bath.questions = bathShuffle(bathBank().slice()).slice(0, 5).map(function (q) {
+      return {
+        target: q.target,
+        sentence: q.sentence,
+        options: bathShuffle(q.options.slice()),
+        answer: q.answer,
+        explain: q.explain
+      };
+    });
+    bath.index = 0;
+    bath.answered = false;
+    bath.t = 0;
+
+    kicker.textContent = bathCode === 'ja' ? 'MEDITATION · 入浴瞑想 · 類義語' : 'MEDITATION · 浴室';
+    title.textContent = bathCode === 'ja' ? '入浴 · 瞑想類義語' : (bathCode === 'yue' ? '沖涼 · 冥想同義詞' : '泡澡 · 冥想同义替换');
+    exitBtn.innerHTML = '起身 <kbd>Esc</kbd>';
+    focusHint.hidden = true;
+    focusControls.hidden = true;
+    fpChooser.hidden = true;
+    focusTask.hidden = true;
+    if (bathQuizEl) bathQuizEl.hidden = false;
+    if (bathQuizNext) bathQuizNext.onclick = bathNext;
+    renderBathQuestion();
+    playScene();
+    revealAfterBlack();
+    setTimeout(function () { opening = false; }, 520);
+  }
+
+  function updateBath(dt) { bath.t += dt; }
+
+  function renderBathQuestion() {
+    const q = bath.questions[bath.index];
+    if (!q) { closeCinema(); return; }
+    bath.answered = false;
+    if (bathQuizProgress) bathQuizProgress.textContent = (bath.index + 1) + ' / ' + bath.questions.length;
+    if (bathQuizSentence) {
+      const idx = q.sentence.indexOf(q.target);
+      bathQuizSentence.innerHTML = idx >= 0
+        ? q.sentence.slice(0, idx) + '<b>' + q.target + '</b>' + q.sentence.slice(idx + q.target.length)
+        : q.sentence;
+    }
+    if (bathQuizOptions) {
+      bathQuizOptions.innerHTML = '';
+      q.options.forEach(function (opt, i) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'bath-opt';
+        b.textContent = opt;
+        b.addEventListener('click', function () { answerBath(i, b); });
+        bathQuizOptions.appendChild(b);
+      });
+    }
+    if (bathQuizFeedback) {
+      bathQuizFeedback.hidden = true;
+      bathQuizFeedback.className = 'bath-quiz-feedback';
+      bathQuizFeedback.innerHTML = '';
+    }
+    if (bathQuizNext) bathQuizNext.hidden = true;
+  }
+
+  function answerBath(i, btn) {
+    if (bath.answered) return;
+    const q = bath.questions[bath.index];
+    if (!q) return;
+    bath.answered = true;
+    const ok = q.options[i] === q.answer;
+    if (bathQuizOptions) {
+      Array.prototype.forEach.call(bathQuizOptions.children, function (child) {
+        child.disabled = true;
+        if (child.textContent === q.answer) child.classList.add('ok');
+      });
+    }
+    if (btn && !ok) btn.classList.add('err');
+    if (bathQuizFeedback) {
+      bathQuizFeedback.hidden = false;
+      bathQuizFeedback.className = 'bath-quiz-feedback ' + (ok ? 'ok' : 'no');
+      bathQuizFeedback.innerHTML = '<strong>' + (ok ? '✓ 答对了！' : '✗ 再想想') + '</strong><span>' + q.explain + '</span>';
+    }
+    if (bathQuizNext) {
+      bathQuizNext.hidden = false;
+      bathQuizNext.textContent = (bath.index + 1 >= bath.questions.length) ? '起身' : '下一题';
+    }
+  }
+
+  function bathNext() {
+    if (bath.index + 1 >= bath.questions.length) { closeCinema(); return; }
+    bath.index += 1;
+    renderBathQuestion();
+  }
+
+  function drawBathScene() {
+    ctx.fillStyle = '#0c1214';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    applyRoomTransform();
+
+    const wall = ctx.createLinearGradient(0, 0, 0, VH);
+    wall.addColorStop(0, '#20343a');
+    wall.addColorStop(0.55, '#2b454c');
+    wall.addColorStop(1, '#16242a');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, VW, VH);
+
+    ctx.strokeStyle = 'rgba(150,200,210,.10)';
+    ctx.lineWidth = 3;
+    for (let x = 0; x <= VW; x += 120) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 600); ctx.stroke(); }
+    for (let y = 0; y <= 600; y += 90) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VW, y); ctx.stroke(); }
+
+    ctx.fillStyle = '#20262a';
+    ctx.fillRect(0, 700, VW, VH - 700);
+
+    const cx = 720;
+    const tubTop = 470;
+    const tubW = 760;
+    const tubH = 300;
+    fillRR(cx - tubW / 2, tubTop, tubW, tubH, 80, '#c9d2d6');
+    fillRR(cx - tubW / 2 + 18, tubTop + 22, tubW - 36, tubH - 70, 60, '#dfe7ea');
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, tubTop + 90, tubW / 2 - 40, 120, 0, 0, Math.PI * 2);
+    ctx.clip();
+    const wg = ctx.createLinearGradient(0, tubTop, 0, tubTop + 240);
+    wg.addColorStop(0, '#7fd0e0');
+    wg.addColorStop(1, '#3f8fa6');
+    ctx.fillStyle = wg;
+    ctx.fillRect(cx - tubW / 2, tubTop, tubW, 260);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)';
+    ctx.lineWidth = 3;
+    for (let k = 0; k < 3; k++) {
+      const ry = tubTop + 120 + k * 40;
+      ctx.beginPath();
+      for (let x = cx - 300; x <= cx + 300; x += 12) {
+        const yy = ry + Math.sin(x * 0.05 + time * 1.5 + k) * 4;
+        if (x === cx - 300) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const pal = playerPalette();
+    const female = (window.DormTalk && window.DormTalk.getGender && window.DormTalk.getGender() === 'female') || !!pal.skirt;
+    const headX = cx - 120;
+    const headY = tubTop + 26;
+
+    ctx.fillStyle = pal.skin;
+    /* 肩膀/身子 */
+    ctx.beginPath();
+    ctx.ellipse(headX + 30, tubTop + 144, 100, 54, 0, 0, Math.PI * 2);
+    ctx.fill();
+    /* 脖子 */
+    ctx.beginPath();
+    ctx.ellipse(headX + 10, headY + 58, 15, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    /* 头（缩小） */
+    ctx.beginPath();
+    ctx.arc(headX, headY, 52, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = pal.hair;
+    if (female) {
+      /* 女生：头发扎起来，头顶一个圆（发髻） */
+      ctx.beginPath();
+      ctx.arc(headX, headY - 4, 54, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(headX - 54, headY - 8, 108, 12);
+    } else {
+      /* 男生：厚刘海 + 短发鬓角 */
+      ctx.beginPath();
+      ctx.arc(headX, headY - 4, 56, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(headX - 56, headY - 8, 112, 12);
+      ctx.fillRect(headX - 56, headY - 4, 10, 24);
+      ctx.fillRect(headX + 46, headY - 4, 10, 24);
+    }
+
+    /* 毛巾包在头顶 */
+    fillRR(headX - 60, headY - 78, 120, 26, 12, '#e9f2f4');
+
+    if (female) {
+      /* 头顶一个圆 = 扎起来的发髻 */
+      ctx.fillStyle = pal.hair;
+      ctx.beginPath();
+      ctx.arc(headX, headY - 88, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#5a4030';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(headX - 20, headY + 4, 10, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(headX + 20, headY + 4, 10, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(headX, headY + 20, 10, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+
+    for (let s = 0; s < 6; s++) {
+      const ph = (time * 0.5 + s * 0.37) % 1;
+      const sy = tubTop + 60 - ph * 300;
+      const sx = cx + Math.sin(s * 1.7 + time) * 120;
+      ctx.globalAlpha = (1 - ph) * 0.35;
+      ctx.fillStyle = '#eaf7fb';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 30 + ph * 40, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = 'rgba(230,245,250,.92)';
+    ctx.font = '700 34px "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('冥想中…', cx + 120, VH - 90);
+
+    ctx.restore();
+  }
+
   function openSleep(option) {
     if (mode || opening) return;
     opening = true;
@@ -4241,6 +4558,7 @@ ctx.restore();
     openPlant: openPlant,
     openDining: openDining,
     openDishes: openDishes,
+    openBath: openBath,
     close: closeCinema,
     forceClose: closeCinema,
     isOpen: function () { return !!mode; },

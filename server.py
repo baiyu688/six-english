@@ -171,10 +171,24 @@ def sanitize_record(payload, previous):
     else:
         appearance = sanitize_appearance(prev.get("appearance"), gender)
 
+    name = str(payload.get("name") or prev.get("name") or "").strip()[:12]
+    avatar = str(payload.get("avatar") or prev.get("avatar") or "")
+    if not re.match(r"^data:image/(png|jpe?g|webp|gif);base64,", avatar) or len(avatar) > 400000:
+        avatar = ""
+
+    try:
+        affinity = int(payload.get("affinity", prev.get("affinity", 0)) or 0)
+    except (TypeError, ValueError):
+        affinity = 0
+    affinity = max(0, min(100, affinity))
+
     return {
         "version": 2,
         "gender": gender,
         "language": language,
+        "name": name,
+        "avatar": avatar,
+        "affinity": affinity,
         "appearance": appearance,
         "x": round(x, 2),
         "y": round(y, 2),

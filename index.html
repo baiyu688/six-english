@@ -164,9 +164,27 @@
 
           <div class="start-actions">
             <button class="start-link" id="appearanceBackBtn" type="button">返回</button>
-            <button class="start-primary" id="appearanceStartBtn" type="button">进入游戏</button>
+            <button class="start-primary" id="appearanceStartBtn" type="button">下一步</button>
           </div>
           <p class="start-note">形象会与当前存档一起保存</p>
+        </div>
+
+        <div class="start-step" id="stepName" hidden>
+          <div class="step-title">
+            <span>02</span>
+            <h2>给你的角色起个名字</h2>
+          </div>
+
+          <div class="name-field">
+            <input id="playerNameInput" type="text" maxlength="12" placeholder="例如：小禾 / Alex" autocomplete="off" aria-label="角色名字">
+            <p class="appearance-hint">名字会显示在你的主页和存档里，最多 12 个字。</p>
+          </div>
+
+          <div class="start-actions">
+            <button class="start-link" id="nameBackBtn" type="button">返回</button>
+            <button class="start-primary" id="nameStartBtn" type="button">进入游戏</button>
+          </div>
+          <p class="start-note">之后还能在「我的主页」里上传头像</p>
         </div>
       </div>
 

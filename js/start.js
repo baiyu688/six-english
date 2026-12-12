@@ -11,6 +11,10 @@
   const screen = document.getElementById('startScreen');
   const stepWelcome = document.getElementById('stepWelcome');
   const stepAppearance = document.getElementById('stepAppearance');
+  const stepName = document.getElementById('stepName');
+  const playerNameInput = document.getElementById('playerNameInput');
+  const nameStartBtn = document.getElementById('nameStartBtn');
+  const nameBackBtn = document.getElementById('nameBackBtn');
 
   const Appearance = window.DormAppearance;
   const appearanceGender = document.getElementById('appearanceGender');
@@ -58,6 +62,7 @@
       : 'en',
     languageLocked: false,
     appearance: Appearance ? Appearance.defaults('female') : null,
+    playerName: '',
     lastSaved: '',
     timer: 0
   };
@@ -201,6 +206,7 @@
   function showStep(step) {
     stepWelcome.hidden = step !== 'welcome';
     stepAppearance.hidden = step !== 'appearance';
+    if (stepName) stepName.hidden = step !== 'name';
   }
 
   function appearanceDefaults(gender) {
@@ -421,6 +427,7 @@
       version: 2,
       gender: state.gender,
       language: ui.languageLocked ? ui.language : (base.language || ui.language),
+      name: ui.playerName || base.name || '',
       appearance: Appearance ? Appearance.normalize(ui.appearance, state.gender) : ui.appearance,
       createdAt: base.createdAt,
       savedAt: new Date().toISOString(),
@@ -558,8 +565,26 @@
     if (appearanceStartBtn) {
       appearanceStartBtn.addEventListener('click', function () {
         if (!ui.selectedGender) return;
+        if (playerNameInput) playerNameInput.value = ui.playerName || '';
+        showStep('name');
+        if (playerNameInput) setTimeout(function () { playerNameInput.focus(); }, 60);
+      });
+    }
+
+    if (nameBackBtn) {
+      nameBackBtn.addEventListener('click', function () {
+        ui.playerName = playerNameInput ? playerNameInput.value.trim() : ui.playerName;
+        showStep('appearance');
+      });
+    }
+
+    if (nameStartBtn) {
+      nameStartBtn.addEventListener('click', function () {
+        if (!ui.selectedGender) return;
+        ui.playerName = ((playerNameInput && playerNameInput.value) || '').trim().slice(0, 12) || '室友';
         const slot = ui.selectedSlot;
         const fresh = Store.emptyRecord(ui.selectedGender, ui.appearance, ui.language);
+        fresh.name = ui.playerName;
         fresh.action = { x: game.spawn.x, y: game.spawn.y, scene: 'dorm' };
         game.reset();
         game.setGender(ui.selectedGender);
@@ -586,6 +611,7 @@
 
     window.addEventListener('keydown', function (event) {
       if (event.key !== 'Enter') return;
+      if (stepName && !stepName.hidden && nameStartBtn) { nameStartBtn.click(); return; }
       if (!stepAppearance.hidden && appearanceStartBtn) appearanceStartBtn.click();
     });
   }

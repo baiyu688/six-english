@@ -109,6 +109,15 @@
     return 'en';
   }
 
+  function normalizeName(raw) {
+    return String(raw == null ? '' : raw).trim().slice(0, 12);
+  }
+
+  function normalizeAvatar(raw) {
+    const s = String(raw == null ? '' : raw);
+    return /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s) && s.length <= 400000 ? s : '';
+  }
+
   function emptyRecord(gender, appearance, language) {
     const now = new Date().toISOString();
     const normalizedGender = gender === 'male' ? 'male' : 'female';
@@ -116,6 +125,9 @@
       version: 2,
       gender: normalizedGender,
       language: normalizeLanguage(language),
+      name: '',
+      avatar: '',
+      affinity: 0,
       appearance: normalizeAppearance(appearance, normalizedGender),
       createdAt: now,
       savedAt: now,
@@ -164,6 +176,9 @@
       version: 2,
       gender: gender,
       language: normalizeLanguage(record.language),
+      name: normalizeName(record.name),
+      avatar: normalizeAvatar(record.avatar),
+      affinity: Math.max(0, Math.min(100, parseInt(record.affinity, 10) || 0)),
       appearance: normalizeAppearance(record.appearance, gender),
       createdAt: record.createdAt || record.savedAt || new Date().toISOString(),
       savedAt: record.savedAt || new Date().toISOString(),
@@ -262,6 +277,9 @@
           save: {
             gender: normalized.gender,
             language: normalized.language,
+            name: normalized.name,
+            avatar: normalized.avatar,
+            affinity: normalized.affinity,
             appearance: normalized.appearance,
             x: normalized.action.x,
             y: normalized.action.y,

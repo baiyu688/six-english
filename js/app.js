@@ -42,6 +42,22 @@
     clearWordBook: $('clearWordBook'),
     wordBookDone: $('wordBookDone'),
     saveTag: $('saveTag'),
+    profileBtn: $('profileBtn'),
+    hudAvatar: $('hudAvatar'),
+    profileModal: $('profileModal'),
+    closeProfile: $('closeProfile'),
+    profileName: $('profileName'),
+    profileMeta: $('profileMeta'),
+    profileAvatar: $('profileAvatar'),
+    avatarUploadBtn: $('avatarUploadBtn'),
+    avatarFile: $('avatarFile'),
+    profileSaves: $('profileSaves'),
+    profileAffinityRow: $('profileAffinityRow'),
+    affinityValue: $('affinityValue'),
+    affinityBar: $('affinityBar'),
+    affinityLevel: $('affinityLevel'),
+    affinityDetail: $('affinityDetail'),
+    affinityText: $('affinityText'),
     roommateModal: $('roommateModal'),
     closeRoommate: $('closeRoommate'),
     roommateDone: $('roommateDone'),
@@ -160,13 +176,590 @@
     return item.gloss != null ? item.gloss : (item.zh || '');
   }
 
-  let STORY = currentStory();
+  /* ===== 前 4 章：多轮「一来一回」剧情（2026-12-12 重写，替换原前三章 + 第四章改为一起做饭） =====
+   * 每章 intro（或按上一章选择 introByTag 取开场）→ turns[] 每轮 Emma 一句 + 四个选项；
+   * 选完 → 玩家句 + Emma 对应回复 + 好感 → 进入下一轮；本章最后一轮后可带 outro 过渡，再进下一章。 */
+  const STORY_TURNS = {
+    meet: {
+      id: "meet", chapter: "01", title: "初次见面",
+      goal: "和 Emma 打招呼、认识一下", hints: ["spacious", "clutter"],
+      intro: {
+        en: "Hey! You must be the new roommate. I'm Emma — I live next door in 302. Sorry about the mess; moving day always turns this apartment upside down.",
+        zh: "嘿！你一定是新室友吧。我是 Emma，住隔壁 302。抱歉这么乱，搬家日总会把这个公寓弄得天翻地覆。"
+      },
+      turns: [
+        {
+          emma: null,
+          options: [
+            { en: "Let me help you with those boxes.", zh: "让我帮你搬这些箱子吧。", affinity: 5,
+              reply: { en: "Oh, that's really kind of you. Thanks! The empty ones are the lightest.", zh: "哦，你真好心。谢谢！空箱子最轻。" } },
+            { en: "Nice to meet you, Emma. I'm still moving in too.", zh: "很高兴认识你 Emma，我也还在搬。", affinity: 3,
+              reply: { en: "Then we're in the same boat! Take your time — I'll clear a path here.", zh: "那我们同病相怜！慢慢来，我先把这边清出一条路。" } },
+            { en: "It looks pretty good now.", zh: "现在看着已经很不错了。", affinity: 3,
+              reply: { en: "Thanks! It'll be even better once the clutter is gone.", zh: "谢谢！等杂物清掉会更好。" } },
+            { en: "Honestly, the mess is a bit much.", zh: "说实话，是有点乱。", affinity: 3,
+              reply: { en: "Fair enough — I've been meaning to sort it all out all week.", zh: "说得对，我这一周都想着要收拾。" } }
+          ]
+        },
+        {
+          emma: {
+            en: "So, how should we handle the cleaning — finish our own rooms today and then clean the whole apartment, or just wait until tomorrow?",
+            zh: "那我们打扫怎么安排——今天各自收拾完房间再一起打扫整个公寓，还是干脆等明天？"
+          },
+          options: [
+            { en: "Let's finish our own rooms today, then clean the whole apartment together.", zh: "今天各自收拾完房间，然后一起打扫整个公寓。", affinity: 5, tag: "today",
+              reply: { en: "Sounds like a plan! I'll finish my room and meet you in the living room.", zh: "就这么定！我收拾完房间，客厅等你。" } },
+            { en: "I'm worn out — let's just clean the whole apartment tomorrow.", zh: "我累坏了，整个公寓明天再打扫吧。", affinity: 3, tag: "tomorrow",
+              reply: { en: "Of course. Sort your room tonight, and we'll do the apartment tomorrow.", zh: "当然。今晚整理你的房间，明天再弄公寓。" } },
+            { en: "How about tonight we settle our own rooms first, then split the shared areas?", zh: "不如今晚先各自收拾自己房间，公共区域再分工？", affinity: 3, tag: "split",
+              reply: { en: "Good idea. Let's start with our own things first.", zh: "好主意，那我们先各自收拾自己的东西吧" } },
+            { en: "I'd rather get it done now, while I'm motivated.", zh: "我想趁现在有劲把它搞定。", affinity: 5, tag: "today",
+              reply: { en: "Eager one! Okay, let's finish our rooms and then clean the apartment together.", zh: "真有干劲！好，我们收拾完各自房间，再一起打扫公寓。" } }
+          ]
+        }
+      ]
+    },
+    tidy: {
+      id: "tidy", chapter: "02", title: "收拾房间",
+      goal: "一起分工收拾公寓", hints: ["eliminate", "burden"],
+      intro: { en: "Ready to clean the apartment together?", zh: "准备好一起打扫公寓了吗？" },
+      introByTag: {
+        today: { en: "Okay, rooms are done! Ready to clean the apartment together?", zh: "好，房间都弄完了！准备好一起打扫公寓了吗？" },
+        tomorrow: { en: "Morning! Let's clean the apartment together today.", zh: "早上好！今天我们一起打扫公寓吧。" },
+        split: { en: "Alright, time for the shared areas.", zh: "好了，该弄公共区域了。" }
+      },
+      turns: [
+        {
+          emma: { en: "Let's split it up. Which part do you want to take?", zh: "我们分工吧，你想负责哪块？" },
+          options: [
+            { en: "I'll take the desk and the floor.", zh: "我来负责书桌和地板。", affinity: 5,
+              reply: { en: "Perfect. I'll handle the wardrobe. Once your area is clear, I can focus too.", zh: "太好了。我来弄衣柜。你那块清出来后我也能专心。" } },
+            { en: "I can start with the boxes.", zh: "我可以先搬箱子。", affinity: 3,
+              reply: { en: "Thanks! Stack them by the door and I'll carry them down later.", zh: "谢谢！堆到门边，我待会儿搬下去。" } },
+            { en: "You pick first — I'll follow.", zh: "你先选，我跟着来。", affinity: 3,
+              reply: { en: "Okay, I'll take the clutter. You can vacuum after me.", zh: "好，我来清杂物，你在我之后吸尘。" } },
+            { en: "Honestly, I'm not great at cleaning.", zh: "说实话我不太会打扫。", affinity: 3,
+              reply: { en: "No worries — I'll show you. A simple routine makes it easy.", zh: "没事，我教你。定个简单惯例就轻松了。" } }
+          ]
+        },
+        {
+          emma: { en: "By the way, do you keep your things in the shared kitchen too?", zh: "对了，你在共用厨房也放东西吗？" },
+          options: [
+            { en: "Sure, we can share the shelves.", zh: "当然，我们可以共用架子。", affinity: 5,
+              reply: { en: "Great, I'll clear a shelf for you. Sharing makes this apartment feel less lonely.", zh: "好，我给你腾一层。共享让这个公寓没那么孤单。" } },
+            { en: "I'd rather keep my stuff in my room.", zh: "我宁愿把东西放自己房间。", affinity: 3,
+              reply: { en: "That's fair. Just label your things so we don't mix them up.", zh: "也行。贴上标签，免得弄混。" } },
+            { en: "I haven't unpacked my kitchen stuff yet.", zh: "我厨房的东西还没拆。", affinity: 3,
+              reply: { en: "No rush — we can sort it after the cleaning.", zh: "不急，收拾完再整理。" } },
+            { en: "Sure, I'll put my things there. I saw your pot — can I borrow it sometimes?", zh: "会放，我看到你的锅了，我有时能借你的锅吗？", affinity: 5,
+              reply: { en: "Of course! Just wash them after. We're roommates, after all.", zh: "当然！用完洗了就行。毕竟我们是室友。" } }
+          ]
+        }
+      ],
+      outro: { en: "The apartment is finally clean!", zh: "公寓终于收拾干净了！" }
+    },
+    grocery: {
+      id: "grocery", chapter: "03", title: "采购食材",
+      goal: "一起列采购清单，试着用上 nutritious 与 budget", hints: ["nutritious", "budget"],
+      intro: { en: "I just saw the fridge is almost empty — let's go to the supermarket and fill it up.", zh: "我刚刚看到冰箱快空了，我们一起去趟超市把冰箱填满吧。" },
+      turns: [
+        {
+          emma: { en: "What should we get for the week?", zh: "这周我们该买点什么？" },
+          options: [
+            { en: "Let's make a list first.", zh: "我们先列个清单吧。", affinity: 5,
+              reply: { en: "Good idea. A list keeps us from buying junk.", zh: "好主意。列清单能防止乱买。" } },
+            { en: "We need veggies and some meat.", zh: "得买点蔬菜和肉。", affinity: 3,
+              reply: { en: "Agreed. I'll grab the fresh ones — you get the basics.", zh: "同意。我拿新鲜的，你拿基础食材。" } },
+            { en: "Let's buy whatever's on sale.", zh: "哪种打折就买哪种吧。", affinity: 3,
+              reply: { en: "Cheap works, but let's keep it nutritious too.", zh: "便宜可以，但也得有营养。" } },
+            { en: "I'm not sure what you like.", zh: "我不太清楚你喜欢什么。", affinity: 3,
+              reply: { en: "Then let's pick a bit of everything. I'm not picky.", zh: "那我们每样都来点，我不挑。" } }
+          ]
+        },
+        {
+          emma: { en: "Do you cook much? Later I can teach you a simple pasta.", zh: "话说你常做饭吗？待会我可以教你做简单的意面。" },
+          options: [
+            { en: "That'd be great, thanks!", zh: "那太好了，谢谢！", affinity: 5,
+              reply: { en: "Then let's learn pasta — you'll do the sauce.", zh: "那就学意面，到时候你来调酱" } },
+            { en: "I usually just order takeout.", zh: "我一般点外卖。", affinity: 3,
+              reply: { en: "Takeout's easy, but cooking together is cheaper and fun.", zh: "外卖方便，但一起做饭更省钱也更有趣。" } },
+            { en: "I can cook a little.", zh: "我会做一点。", affinity: 3,
+              reply: { en: "Perfect — then you're on the stove and I'll prep.", zh: "太好了，那你掌勺，我来备菜。" } },
+            { en: "Only if you don't laugh at my cooking.", zh: "只要你别笑我做饭就行。", affinity: 5,
+              reply: { en: "Promise! I'll only laugh if the smoke alarm goes off.", zh: "保证！除非烟雾报警器响了。" } }
+          ]
+        }
+      ],
+      outro: { en: "Let's head back and try cooking together once we're home.", zh: "待会我们回去就试试一起做饭吧" }
+    },
+    cooking: {
+      id: "cooking", chapter: "04", title: "一起做饭",
+      goal: "边做饭边聊天，试着用上 recipe 与 nutritious", hints: ["recipe", "nutritious"],
+      intro: { en: "Welcome to our tiny kitchen. I can show you how to make pasta first.", zh: "欢迎来到我们的小厨房。我可以先教你如何做意面" },
+      turns: [
+        {
+          emma: { en: "First, chop the veggies. Do you want the knife or the pot?", zh: "先切菜。你想要刀还是锅？" },
+          options: [
+            { en: "I'll take the knife.", zh: "我来用刀。", affinity: 3,
+              reply: { en: "Careful with it — slow and steady.", zh: "小心点——慢慢来。" } },
+            { en: "I'll handle the pot.", zh: "我来弄锅。", affinity: 3,
+              reply: { en: "Then keep the water boiling. Don't let it spill over.", zh: "那你看着水，别让它溢出来。" } },
+            { en: "Actually, can you show me first?", zh: "其实你能先示范一下吗？", affinity: 5,
+              reply: { en: "Sure! Watch my hands and copy me.", zh: "当然！看我的手，照做。" } },
+            { en: "Let's do it together.", zh: "我们一起做吧。", affinity: 5,
+              reply: { en: "I like that. You chop, I'll stir.", zh: "我喜欢这样。你切，我来搅。" } }
+          ]
+        },
+        {
+          emma: { en: "Since we're cooking together, let's chat — is there any food you miss most?", zh: "刚好趁着一起做饭的时候闲聊一下，你有最想念的吃的吗？" },
+          options: [
+            { en: "I miss my mom's noodles.", zh: "我想念我妈做的面。", affinity: 3,
+              reply: { en: "Aww, that sounds comforting. Maybe we can try making them.", zh: "听起来好暖。也许我们可以试着做。" } },
+            { en: "Honestly, I miss cheap street food.", zh: "说实话，我想念便宜的街头小吃。", affinity: 3,
+              reply: { en: "Same! This city is expensive. We'll hunt for the good spots.", zh: "一样！这城市太贵。我们去找好店。" } },
+            { en: "I'm still getting used to the food here.", zh: "我还在适应这里的饮食。", affinity: 3,
+              reply: { en: "Oh! It takes time, but I'm sure you'll get used to it soon.", zh: "哦！这需要时间，不过我相信你很快就会适应的。" } },
+            { en: "Speaking of food I miss — I'd love to cook my hometown dish for you.", zh: "说到想念的吃的，我想给你做道家乡菜", affinity: 5,
+              reply: { en: "Really? Then it's your turn next time. Deal!", zh: "真的？那下次轮到你。成交！" } }
+          ]
+        }
+      ],
+      outro: { en: "After we eat, I think I still have some homework — I plan to start once we're done.", zh: "待会一起吃完饭我好像还有作业，我打算等吃完就开工。" }
+    },
+    homework: {
+      id: "homework", chapter: "05", title: "作业夜",
+      goal: "一起写论文，试着用上 concentrate 与 deadline", hints: ["concentrate", "deadline"],
+      intro: { en: "Hey, sorry to bother you — my essay's due Friday and I'm stuck. Do you mind studying together?", zh: "嘿，抱歉打扰你——我的论文周五就交，我卡住了。介意一起学习吗？" },
+      turns: [
+        {
+          emma: { en: "Can I ask — where do you usually study? The library always feels so crowded to me.", zh: "还想向你请教一下：你一般在哪学？我感觉图书馆总是很挤。" },
+          options: [
+            { en: "Not at all. I study at my desk — pull up a chair.", zh: "不介意，我在书桌学，搬把椅子来", affinity: 3,
+              reply: { en: "Thanks! Two heads are better than one.", zh: "谢谢！两个人总比一个人强。" } },
+            { en: "Not at all — but maybe we could go to the library early together tomorrow.", zh: "不介意，不过我觉得我们可以明天早点一起去图书馆", affinity: 5,
+              reply: { en: "Good plan — an early start keeps the mind clearer.", zh: "好计划，早起的头脑也更清晰。" } },
+            { en: "The cafe downstairs is quiet, but I'd rather study on my own.", zh: "楼下的咖啡厅很安静，不过我想自己学", affinity: -3,
+              reply: { en: "No worries — I'll leave you to it; studying solo works too.", zh: "没关系，那我就不打扰你，自己学也挺好。" } },
+            { en: "I can study anywhere, but the library really is too crowded.", zh: "我哪都能学，不过图书馆确实太挤了", affinity: 3,
+              reply: { en: "Ha, tell me about it — better to avoid the rush.", zh: "哈哈同感，高峰期最好错开。" } }
+          ]
+        },
+        {
+          emma: { en: "Anyway, my essay's still a mess. If you're not too busy, could you glance at this paragraph?", zh: "总之，我的论文还是一团糟。你要是不太忙，能帮我看一眼这段吗？" },
+          options: [
+            { en: "Sure, let me take a look.", zh: "当然，我看看。", affinity: 5,
+              reply: { en: "You're a lifesaver — I owe you one.", zh: "你真是救星，我欠你个人情。" } },
+            { en: "Maybe take a short break first.", zh: "先休息一下再弄吧。", affinity: 3,
+              reply: { en: "Good idea — my brain's fried.", zh: "好主意，我脑子烧糊了。" } },
+            { en: "Sorry, I want to finish my own first.", zh: "抱歉，我想先忙完自己的。", affinity: -3,
+              reply: { en: "Of course — take your time. I'll figure it out myself.", zh: "当然，你先忙，我自己琢磨一下。" } },
+            { en: "Let's finish it together.", zh: "我们一起把它弄完吧。", affinity: 5,
+              reply: { en: "Deal! Now I'm motivated.", zh: "成交！现在有动力了。" } }
+          ]
+        }
+      ],
+      outro: { en: "It's getting late — get some sleep; we'll pick it up tomorrow.", zh: "不早了，先睡吧，明天再弄。" }
+    }
+  };
+
+  /* ===== 前 5 章日语版 ===== */
+  const STORY_TURNS_JA = {
+    meet: {
+      id: "meet", chapter: "01", title: "はじめまして",
+      goal: "エマと挨拶して仲良くなろう", hints: ["部屋", "掃除"],
+      intro: { en: "こんにちは！新しいルームメイトだよね。私はエマ、隣の302に住んでるの。散らかっててごめんね、引っ越しの日はいつもこんな感じなんだ。", zh: "嘿！你一定是新室友吧。我是 Emma，住隔壁 302。抱歉这么乱，搬家日总会把这个公寓弄得天翻地覆。" },
+      turns: [
+        {
+          emma: null,
+          options: [
+            { en: "箱を運ぶのを手伝うよ。", zh: "让我帮你搬这些箱子吧。", affinity: 5, reply: { en: "まあ、本当に優しいね。ありがとう！空の箱が一番軽いよ。", zh: "哦，你真好心。谢谢！空箱子最轻。" } },
+            { en: "はじめまして、エマ。私もまだ引っ越し中なんだ。", zh: "很高兴认识你 Emma，我也还在搬。", affinity: 3, reply: { en: "じゃあ同じだね！ゆっくりでいいよ、こっちの道を空けておくね。", zh: "那我们同病相怜！慢慢来，我先把这边清出一条路。" } },
+            { en: "今でも十分いい感じだよ。", zh: "现在看着已经很不错了。", affinity: 3, reply: { en: "ありがとう！散らかりがなくなったらもっと良くなるよ。", zh: "谢谢！等杂物清掉会更好。" } },
+            { en: "正直、ちょっと散らかりすぎだよね。", zh: "说实话，是有点乱。", affinity: 3, reply: { en: "だよね。今週ずっと片付けようと思ってたんだ。", zh: "说得对，我这一周都想着要收拾。" } }
+          ]
+        },
+        {
+          emma: { en: "それで、掃除はどうする？今日それぞれ自分の部屋を片付けてから、アパート全体を一緒に掃除する？それとも明日にする？", zh: "那我们打扫怎么安排——今天各自收拾完房间再一起打扫整个公寓，还是干脆等明天？" },
+          options: [
+            { en: "今日それぞれの部屋を片付けて、それから一緒にアパート全体を掃除しよう。", zh: "今天各自收拾完房间，然后一起打扫整个公寓。", affinity: 5, tag: "today", reply: { en: "いいね！自分の部屋を終わらせて、リビングで待ち合わせよう。", zh: "就这么定！我收拾完房间，客厅等你。" } },
+            { en: "今日は疲れたから、アパート全体は明日掃除しよう。", zh: "我累坏了，整个公寓明天再打扫吧。", affinity: 3, tag: "tomorrow", reply: { en: "もちろん。今夜は自分の部屋を片付けて、明日アパートをやろう。", zh: "当然。今晚整理你的房间，明天再弄公寓。" } },
+            { en: "今晩まず各自の部屋を片付けて、共有スペースは分担しない？", zh: "不如今晚先各自收拾自己房间，公共区域再分工？", affinity: 3, tag: "split", reply: { en: "いいね。じゃあまず自分の物から片付けよう。", zh: "好主意，那我们先各自收拾自己的东西吧" } },
+            { en: "やる気があるうちに今やっちゃおう。", zh: "我想趁现在有劲把它搞定。", affinity: 5, tag: "today", reply: { en: "やる気満々だね！じゃあ部屋を片付けてから、一緒にアパートを掃除しよう。", zh: "真有干劲！好，我们收拾完各自房间，再一起打扫公寓。" } }
+          ]
+        }
+      ]
+    },
+    tidy: {
+      id: "tidy", chapter: "02", title: "部屋の片付け",
+      goal: "一緒に分担してアパートを掃除しよう", hints: ["掃除", "箱"],
+      intro: { en: "一緒にアパートを掃除する準備はできた？", zh: "准备好一起打扫公寓了吗？" },
+      introByTag: {
+        today: { en: "よし、部屋は終わったね！一緒にアパートを掃除する準備はできた？", zh: "好，房间都弄完了！准备好一起打扫公寓了吗？" },
+        tomorrow: { en: "おはよう！今日は一緒にアパートを掃除しよう。", zh: "早上好！今天我们一起打扫公寓吧。" },
+        split: { en: "よし、共有スペースをやる時間だね。", zh: "好了，该弄公共区域了。" }
+      },
+      turns: [
+        {
+          emma: { en: "分担しよう。どこを担当する？", zh: "我们分工吧，你想负责哪块？" },
+          options: [
+            { en: "机と床をやるよ。", zh: "我来负责书桌和地板。", affinity: 5, reply: { en: "完璧。私はクローゼットをやるね。君の場所が片付いたら、私も集中できる。", zh: "太好了。我来弄衣柜。你那块清出来后我也能专心。" } },
+            { en: "まず箱からやるよ。", zh: "我可以先搬箱子。", affinity: 3, reply: { en: "ありがとう！ドアのそばに積んでおいて、あとで私が下ろすね。", zh: "谢谢！堆到门边，我待会儿搬下去。" } },
+            { en: "先に選んで、私は合わせるよ。", zh: "你先选，我跟着来。", affinity: 3, reply: { en: "じゃあ散らかりをやるね。私の後に掃除機をかけてもらえる？", zh: "好，我来清杂物，你在我之后吸尘。" } },
+            { en: "正直、掃除は得意じゃないんだ。", zh: "说实话我不太会打扫。", affinity: 3, reply: { en: "大丈夫、教えるよ。簡単な習慣にすれば楽になるよ。", zh: "没事，我教你。定个简单惯例就轻松了。" } }
+          ]
+        },
+        {
+          emma: { en: "ところで、共有キッチンにも物を置いてる？", zh: "对了，你在共用厨房也放东西吗？" },
+          options: [
+            { en: "うん、棚を共有しよう。", zh: "当然，我们可以共用架子。", affinity: 5, reply: { en: "いいね、君の棚を空けておくよ。共有するとこのアパートが寂しくなくなるね。", zh: "好，我给你腾一层。共享让这个公寓没那么孤单。" } },
+            { en: "自分の部屋に置いておきたいな。", zh: "我宁愿把东西放自己房间。", affinity: 3, reply: { en: "それもいいね。混ざらないように名前を書いておいて。", zh: "也行。贴上标签，免得弄混。" } },
+            { en: "キッチンの物はまだ片付けてないんだ。", zh: "我厨房的东西还没拆。", affinity: 3, reply: { en: "急がなくていいよ、掃除の後に整理しよう。", zh: "不急，收拾完再整理。" } },
+            { en: "うん、置くよ。君の鍋を見たんだけど、たまに借りてもいい？", zh: "会放，我看到你的锅了，我有时能借你的锅吗？", affinity: 5, reply: { en: "もちろん！使ったら洗ってね。だってルームメイトだもん。", zh: "当然！用完洗了就行。毕竟我们是室友。" } }
+          ]
+        }
+      ],
+      outro: { en: "アパートがやっときれいになったね！", zh: "公寓终于收拾干净了！" }
+    },
+    grocery: {
+      id: "grocery", chapter: "03", title: "スーパーへ",
+      goal: "一緒に買い物リストを作ろう", hints: ["冷蔵庫", "買い物"],
+      intro: { en: "さっき冷蔵庫がほぼ空なのに気づいたの。一緒にスーパーに行って食材を入れよう。", zh: "我刚刚看到冰箱快空了，我们一起去趟超市把冰箱填满吧。" },
+      turns: [
+        {
+          emma: { en: "今週は何を買おうか？", zh: "这周我们该买点什么？" },
+          options: [
+            { en: "まず買い物リストを作ろう。", zh: "我们先列个清单吧。", affinity: 5, reply: { en: "いい考え。リストがあれば余計なものを買わないね。", zh: "好主意。列清单能防止乱买。" } },
+            { en: "野菜とお肉が必要だね。", zh: "得买点蔬菜和肉。", affinity: 3, reply: { en: "賛成。新鮮なものは私が取るよ、基本のものは君が頼むね。", zh: "同意。我拿新鲜的，你拿基础食材。" } },
+            { en: "セールのものを買おう。", zh: "哪种打折就买哪种吧。", affinity: 3, reply: { en: "安くていいけど、栄養も大事だよ。", zh: "便宜可以，但也得有营养。" } },
+            { en: "君が何が好きか知らないんだ。", zh: "我不太清楚你喜欢什么。", affinity: 3, reply: { en: "じゃあ全部少しずつ買おう。私は好き嫌いないよ。", zh: "那我们每样都来点，我不挑。" } }
+          ]
+        },
+        {
+          emma: { en: "普段よく料理する？あとで簡単なパスタを教えられるよ。", zh: "话说你常做饭吗？待会我可以教你做简单的意面。" },
+          options: [
+            { en: "ぜひお願いしたい！ありがとう。", zh: "那太好了，谢谢！", affinity: 5, reply: { en: "じゃああとでパスタね。ソースは君にお願い。", zh: "那就学意面，到时候你来调酱" } },
+            { en: "普段は出前ばかりなんだ。", zh: "我一般点外卖。", affinity: 3, reply: { en: "出前は楽だけど、一緒に料理すると安くて楽しいよ。", zh: "外卖方便，但一起做饭更省钱也更有趣。" } },
+            { en: "少しは料理できるよ。", zh: "我会做一点。", affinity: 3, reply: { en: "完璧。じゃあ君がコンロ担当、私が下ごしらえするね。", zh: "太好了，那你掌勺，我来备菜。" } },
+            { en: "私の料理を笑わないならね。", zh: "只要你别笑我做饭就行。", affinity: 5, reply: { en: "約束する！煙報知器が鳴ったら笑うかもだけど。", zh: "保证！除非烟雾报警器响了。" } }
+          ]
+        }
+      ],
+      outro: { en: "帰ったら一緒に料理してみよう。", zh: "待会我们回去就试试一起做饭吧" }
+    },
+    cooking: {
+      id: "cooking", chapter: "04", title: "一緒に料理",
+      goal: "料理しながら話そう", hints: ["手伝う", "一緒に"],
+      intro: { en: "私たちの小さなキッチンへようこそ。まずパスタの作り方を教えるね。", zh: "欢迎来到我们的小厨房。我可以先教你如何做意面" },
+      turns: [
+        {
+          emma: { en: "まず野菜を切ろう。包丁と鍋、どっちを担当する？", zh: "先切菜。你想要刀还是锅？" },
+          options: [
+            { en: "包丁をやるよ。", zh: "我来用刀。", affinity: 3, reply: { en: "気をつけてね、ゆっくりでいいよ。", zh: "小心点——慢慢来。" } },
+            { en: "鍋をやるよ。", zh: "我来弄锅。", affinity: 3, reply: { en: "じゃあお湯が沸いたら見てて、吹きこぼれないようにね。", zh: "那你看着水，别让它溢出来。" } },
+            { en: "その前に、まずやって見せてくれる？", zh: "其实你能先示范一下吗？", affinity: 5, reply: { en: "もちろん！私の手を見て真似してね。", zh: "当然！看我的手，照做。" } },
+            { en: "一緒にやろう。", zh: "我们一起做吧。", affinity: 5, reply: { en: "いいね。君が切り役で、私が混ぜるね。", zh: "我喜欢这样。你切，我来搅。" } }
+          ]
+        },
+        {
+          emma: { en: "せっかく一緒に料理してるから、話そう。一番恋しい食べ物ってある？", zh: "刚好趁着一起做饭的时候闲聊一下，你有最想念的吃的吗？" },
+          options: [
+            { en: "お母さんの麺が恋しいよ。", zh: "我想念我妈做的面。", affinity: 3, reply: { en: "わあ、温かいね。いつか一緒に作ってみようか。", zh: "听起来好暖。也许我们可以试着做。" } },
+            { en: "正直、安い屋台の食べ物が恋しい。", zh: "说实话，我想念便宜的街头小吃。", affinity: 3, reply: { en: "同じ！この街は物価が高いからね。いい店を探そう。", zh: "一样！这城市太贵。我们去找好店。" } },
+            { en: "ここの食べ物にはまだ慣れてないんだ。", zh: "我还在适应这里的饮食。", affinity: 3, reply: { en: "そうだよね、時間がかかるよ。私のお気に入りを教えるね。", zh: "哦！这需要时间，不过我相信你很快就会适应的。" } },
+            { en: "恋しい食べ物といえば、故郷の料理を君に作ってあげたいな。", zh: "说到想念的吃的，我想给你做道家乡菜", affinity: 5, reply: { en: "本当？じゃあ次は君の番だね。約束だよ！", zh: "真的？那下次轮到你。成交！" } }
+          ]
+        }
+      ],
+      outro: { en: "食べ終わったらまだ宿題があるんだ。食べたら始めよう。", zh: "待会一起吃完饭我好像还有作业，我打算等吃完就开工。" }
+    },
+    homework: {
+      id: "homework", chapter: "05", title: "宿題の夜",
+      goal: "一緒にエッセーを書こう", hints: ["宿題", "一緒に"],
+      intro: { en: "ごめん、邪魔して。金曜締切のエッセーが行き詰まってて。一緒に勉強してもいい？", zh: "嘿，抱歉打扰你——我的论文周五就交，我卡住了。介意一起学习吗？" },
+      turns: [
+        {
+          emma: { en: "聞いてもいい？普段どこで勉強してる？図書館はいつもすごく混んでる気がするの。", zh: "还想向你请教一下：你一般在哪学？我感觉图书馆总是很挤。" },
+          options: [
+            { en: "全然いいよ。机で勉強してるから、椅子を持ってきて。", zh: "不介意，我在书桌学，搬把椅子来", affinity: 3, reply: { en: "ありがとう！二人の頭の方が一人よりいいからね。", zh: "谢谢！两个人总比一个人强。" } },
+            { en: "全然いいよ。でも明日早めに一緒に図書館に行くのはどう？", zh: "不介意，不过我觉得我们可以明天早点一起去图书馆", affinity: 5, reply: { en: "いい計画。早起きの方が頭もすっきりするよ。", zh: "好计划，早起的头脑也更清晰。" } },
+            { en: "下のカフェは静かだけど、私は自分の部屋で勉強したいな。", zh: "楼下的咖啡厅很安静，不过我想自己学", affinity: -3, reply: { en: "わかった、じゃあ邪魔しないね。一人で勉強するのもいいよ。", zh: "没关系，那我就不打扰你，自己学也挺好。" } },
+            { en: "どこでも勉強できるけど、図書館はやっぱり混んでるね。", zh: "我哪都能学，不过图书馆确实太挤了", affinity: 3, reply: { en: "本当だよね。混む時間を避けるのがいいね。", zh: "哈哈同感，高峰期最好错开。" } }
+          ]
+        },
+        {
+          emma: { en: "とにかく、私のエッセーはまだぐちゃぐちゃ。忙しくなければ、この段落をちょっと見てくれる？", zh: "总之，我的论文还是一团糟。你要是不太忙，能帮我看一眼这段吗？" },
+          options: [
+            { en: "もちろん、見てみるよ。", zh: "当然，我看看。", affinity: 5, reply: { en: "助かるよ、恩に着るね。", zh: "你真是救星，我欠你个人情。" } },
+            { en: "まず少し休んだら？", zh: "先休息一下再弄吧。", affinity: 3, reply: { en: "いいね、頭がもうパンクしそう。", zh: "好主意，我脑子烧糊了。" } },
+            { en: "ごめん、先に自分のを終わらせたいんだ。", zh: "抱歉，我想先忙完自己的。", affinity: -3, reply: { en: "もちろん、自分のを優先して。私は自分で何とかするね。", zh: "当然，你先忙，我自己琢磨一下。" } },
+            { en: "一緒に終わらせよう。", zh: "我们一起把它弄完吧。", affinity: 5, reply: { en: "了解！やる気が出てきた。", zh: "成交！现在有动力了。" } }
+          ]
+        }
+      ],
+      outro: { en: "もう遅いね。少し寝て、明日続きをやろう。", zh: "不早了，先睡吧，明天再弄。" }
+    }
+  };
+
+  /* ===== 前 5 章粤语版 ===== */
+  const STORY_TURNS_YUE = {
+    meet: {
+      id: "meet", chapter: "01", title: "初次見面",
+      goal: "同 Emma 打個招呼、認識下", hints: ["房間", "清潔"],
+      intro: { en: "喂，你應該係新室友啦？我係 Emma，住隔籬 302。搞到咁亂唔好意思，搬屋嗰日成個單位都係咁。", zh: "嘿！你一定是新室友吧。我是 Emma，住隔壁 302。抱歉这么乱，搬家日总会把这个公寓弄得天翻地覆。" },
+      turns: [
+        {
+          emma: null,
+          options: [
+            { en: "我幫你搬啲箱啦。", zh: "让我帮你搬这些箱子吧。", affinity: 5, reply: { en: "你真係好人，多謝！空箱最輕。", zh: "哦，你真好心。谢谢！空箱子最轻。" } },
+            { en: "你好呀 Emma，我都仲搬緊嘢。", zh: "很高兴认识你 Emma，我也还在搬。", affinity: 3, reply: { en: "咁我哋一樣啦！慢慢嚟，我幫你開條路。", zh: "那我们同病相怜！慢慢来，我先把这边清出一条路。" } },
+            { en: "而家睇落已經好好啦。", zh: "现在看着已经很不错了。", affinity: 3, reply: { en: "多謝！啲雜物清走會更好。", zh: "谢谢！等杂物清掉会更好。" } },
+            { en: "老實講，真係有啲亂。", zh: "说实话，是有点乱。", affinity: 3, reply: { en: "都係，我成個禮拜都想搵時間執。", zh: "说得对，我这一周都想着要收拾。" } }
+          ]
+        },
+        {
+          emma: { en: "咁我哋點搞清潔好？今日各自執完自己間房，再一齊清潔成個單位？定係等聽日？", zh: "那我们打扫怎么安排——今天各自收拾完房间再一起打扫整个公寓，还是干脆等明天？" },
+          options: [
+            { en: "今日各自執完房，再一齊清潔成個單位。", zh: "今天各自收拾完房间，然后一起打扫整个公寓。", affinity: 5, tag: "today", reply: { en: "就咁決定！我執完房，客廳等你。", zh: "就这么定！我收拾完房间，客厅等你。" } },
+            { en: "我好攰，成個單位聽日先清潔啦。", zh: "我累坏了，整个公寓明天再打扫吧。", affinity: 3, tag: "tomorrow", reply: { en: "當然啦。今晚執自己間房，聽日再搞單位。", zh: "当然。今晚整理你的房间，明天再弄公寓。" } },
+            { en: "不如今晚先各自執自己房，公共地方再分工？", zh: "不如今晚先各自收拾自己房间，公共区域再分工？", affinity: 3, tag: "split", reply: { en: "好主意，咁我哋先執自己啲嘢啦。", zh: "好主意，那我们先各自收拾自己的东西吧" } },
+            { en: "趁我仲有衝勁，而家搞掂佢。", zh: "我想趁现在有劲把它搞定。", affinity: 5, tag: "today", reply: { en: "好有幹勁！咁我哋執完房，再一齊清潔單位。", zh: "真有干劲！好，我们收拾完各自房间，再一起打扫公寓。" } }
+          ]
+        }
+      ]
+    },
+    tidy: {
+      id: "tidy", chapter: "02", title: "一齊執屋",
+      goal: "一齊分工清潔單位", hints: ["清潔", "箱"],
+      intro: { en: "準備好一齊清潔單位未？", zh: "准备好一起打扫公寓了吗？" },
+      introByTag: {
+        today: { en: "好，啲房搞掂啦！準備好一齊清潔單位未？", zh: "好，房间都弄完了！准备好一起打扫公寓了吗？" },
+        tomorrow: { en: "早晨！今日我哋一齊清潔單位啦。", zh: "早上好！今天我们一起打扫公寓吧。" },
+        split: { en: "好，係時候搞公共地方啦。", zh: "好了，该弄公共区域了。" }
+      },
+      turns: [
+        {
+          emma: { en: "我哋分工啦，你想負責邊度？", zh: "我们分工吧，你想负责哪块？" },
+          options: [
+            { en: "我負責書枱同地板。", zh: "我来负责书桌和地板。", affinity: 5, reply: { en: "完美。我搞衣櫃。你嗰邊清好之後我都專心啲。", zh: "太好了。我来弄衣柜。你那块清出来后我也能专心。" } },
+            { en: "我可以由搬箱開始。", zh: "我可以先搬箱子。", affinity: 3, reply: { en: "多謝！堆喺門邊，我陣間搬落去。", zh: "谢谢！堆到门边，我待会儿搬下去。" } },
+            { en: "你揀先，我跟住。", zh: "你先选，我跟着来。", affinity: 3, reply: { en: "好，我清雜物，你之後吸塵。", zh: "好，我来清杂物，你在我之后吸尘。" } },
+            { en: "老實講，我唔係好識清潔。", zh: "说实话我不太会打扫。", affinity: 3, reply: { en: "唔緊要，我教你。定個簡單習慣就易搞。", zh: "没事，我教你。定个简单惯例就轻松了。" } }
+          ]
+        },
+        {
+          emma: { en: "係呢，你都會喺共用廚房放嘢？", zh: "对了，你在共用厨房也放东西吗？" },
+          options: [
+            { en: "會，我哋可以共用層架。", zh: "当然，我们可以共用架子。", affinity: 5, reply: { en: "好，我騰層俾你。共用令呢個單位冇咁孤獨。", zh: "好，我给你腾一层。共享让这个公寓没那么孤单。" } },
+            { en: "我寧願擺自己房。", zh: "我宁愿把东西放自己房间。", affinity: 3, reply: { en: "都合理。貼個名，免得撈亂。", zh: "也行。贴上标签，免得弄混。" } },
+            { en: "我廚房啲嘢仲未拆。", zh: "我厨房的东西还没拆。", affinity: 3, reply: { en: "唔急，清潔完再整理。", zh: "不急，收拾完再整理。" } },
+            { en: "會放，我見到你個煲，我有時可以借你個煲嗎？", zh: "会放，我看到你的锅了，我有时能借你的锅吗？", affinity: 5, reply: { en: "當然可以！用完洗返就得。始終我哋係室友。", zh: "当然！用完洗了就行。毕竟我们是室友。" } }
+          ]
+        }
+      ],
+      outro: { en: "個單位終於清潔乾淨啦！", zh: "公寓终于收拾干净了！" }
+    },
+    grocery: {
+      id: "grocery", chapter: "03", title: "去超市",
+      goal: "一齊列購物清單", hints: ["雪櫃", "購物"],
+      intro: { en: "我啱啱見到雪櫃就快空啦，我哋一齊去超市填滿佢啦。", zh: "我刚刚看到冰箱快空了，我们一起去趟超市把冰箱填满吧。" },
+      turns: [
+        {
+          emma: { en: "呢個禮拜我哋買咩好？", zh: "这周我们该买点什么？" },
+          options: [
+            { en: "我哋先寫個購物清單。", zh: "我们先列个清单吧。", affinity: 5, reply: { en: "好主意，有清單就唔會亂買。", zh: "好主意。列清单能防止乱买。" } },
+            { en: "要買啲菜同肉。", zh: "得买点蔬菜和肉。", affinity: 3, reply: { en: "贊成。新鮮嘅我攞，基本嘅你負責。", zh: "同意。我拿新鲜的，你拿基础食材。" } },
+            { en: "邊樣特價就買邊樣。", zh: "哪种打折就买哪种吧。", affinity: 3, reply: { en: "平係好，但都要有營養。", zh: "便宜可以，但也得有营养。" } },
+            { en: "我唔清楚你鍾意食咩。", zh: "我不太清楚你喜欢什么。", affinity: 3, reply: { en: "咁我哋每樣都買少少，我唔揀食。", zh: "那我们每样都来点，我不挑。" } }
+          ]
+        },
+        {
+          emma: { en: "你平時多唔多煮飯？陣間我可以教你整簡單意粉。", zh: "话说你常做饭吗？待会我可以教你做简单的意面。" },
+          options: [
+            { en: "好呀，多謝你！", zh: "那太好了，谢谢！", affinity: 5, reply: { en: "咁陣間學意粉，你負責調醬。", zh: "那就学意面，到时候你来调酱" } },
+            { en: "我平時多數叫外賣。", zh: "我一般点外卖。", affinity: 3, reply: { en: "外賣方便，但一齊煮平啲又好玩。", zh: "外卖方便，但一起做饭更省钱也更有趣。" } },
+            { en: "我識煮少少。", zh: "我会做一点。", affinity: 3, reply: { en: "咁就好，你負責爐，我負責備料。", zh: "太好了，那你掌勺，我来备菜。" } },
+            { en: "只要唔好笑我煮嘢就得。", zh: "只要你别笑我做饭就行。", affinity: 5, reply: { en: "應承你！除非煙霧報警器響。", zh: "保证！除非烟雾报警器响了。" } }
+          ]
+        }
+      ],
+      outro: { en: "陣間我哋返去就試吓一齊煮飯啦。", zh: "待会我们回去就试试一起做饭吧" }
+    },
+    cooking: {
+      id: "cooking", chapter: "04", title: "一齊煮飯",
+      goal: "邊煮飯邊傾偈", hints: ["幫手", "一齊"],
+      intro: { en: "歡迎嚟到我哋個細廚房。我可以先教你點整意粉。", zh: "欢迎来到我们的小厨房。我可以先教你如何做意面" },
+      turns: [
+        {
+          emma: { en: "首先切菜。你想要刀定係煲？", zh: "先切菜。你想要刀还是锅？" },
+          options: [
+            { en: "我用刀。", zh: "我来用刀。", affinity: 3, reply: { en: "小心啲，慢慢嚟。", zh: "小心点——慢慢来。" } },
+            { en: "我搞個煲。", zh: "我来弄锅。", affinity: 3, reply: { en: "咁你睇住啲水，唔好滾瀉。", zh: "那你看着水，别让它溢出来。" } },
+            { en: "不如你先示範俾我睇？", zh: "其实你能先示范一下吗？", affinity: 5, reply: { en: "當然！睇住我對手，跟住做。", zh: "当然！看我的手，照做。" } },
+            { en: "我哋一齊做。", zh: "我们一起做吧。", affinity: 5, reply: { en: "我鍾意咁。你切，我攪。", zh: "我喜欢这样。你切，我来搅。" } }
+          ]
+        },
+        {
+          emma: { en: "趁一齊煮飯傾下偈，你有冇最掛住嘅嘢食？", zh: "刚好趁着一起做饭的时候闲聊一下，你有最想念的吃的吗？" },
+          options: [
+            { en: "我掛住阿媽煮嘅麵。", zh: "我想念我妈做的面。", affinity: 3, reply: { en: "聽落好溫暖。或者我哋試吓整。", zh: "听起来好暖。也许我们可以试着做。" } },
+            { en: "老實講，我掛住啲平價街頭小食。", zh: "说实话，我想念便宜的街头小吃。", affinity: 3, reply: { en: "一樣！呢個城市好貴。我哋去搵好嘢食。", zh: "一样！这城市太贵。我们去找好店。" } },
+            { en: "我仲適應緊呢度啲嘢食。", zh: "我还在适应这里的饮食。", affinity: 3, reply: { en: "哦！要時間嘅，不過我信你好快會習慣。", zh: "哦！这需要时间，不过我相信你很快就会适应的。" } },
+            { en: "講起掛住嘅嘢食，我想整道家鄉菜俾你食。", zh: "说到想念的吃的，我想给你做道家乡菜", affinity: 5, reply: { en: "真嘅？咁下次輪到你。成交！", zh: "真的？那下次轮到你。成交！" } }
+          ]
+        }
+      ],
+      outro: { en: "陣間一齊食完飯我好似仲有作業，我打算食完就開工。", zh: "待会一起吃完饭我好像还有作业，我打算等吃完就开工。" }
+    },
+    homework: {
+      id: "homework", chapter: "05", title: "作業夜",
+      goal: "一齊寫文", hints: ["作業", "一齊"],
+      intro: { en: "喂，唔好意思阻你，我篇文星期五就要交，卡住咗。介意一齊溫書嗎？", zh: "嘿，抱歉打扰你——我的论文周五就交，我卡住了。介意一起学习吗？" },
+      turns: [
+        {
+          emma: { en: "想請教你，你平時喺邊度溫書？我覺得圖書館成日都好逼。", zh: "还想向你请教一下：你一般在哪学？我感觉图书馆总是很挤。" },
+          options: [
+            { en: "唔介意，我喺書枱溫，搬張凳過嚟。", zh: "不介意，我在书桌学，搬把椅子来", affinity: 3, reply: { en: "多謝！兩個頭腦好過一個。", zh: "谢谢！两个人总比一个人强。" } },
+            { en: "唔介意，不過我覺得我哋可以聽日早啲一齊去圖書館。", zh: "不介意，不过我觉得我们可以明天早点一起去图书馆", affinity: 5, reply: { en: "好計劃，早起身頭腦都清醒啲。", zh: "好计划，早起的头脑也更清晰。" } },
+            { en: "樓下咖啡廳好靜，不過我想自己溫。", zh: "楼下的咖啡厅很安静，不过我想自己学", affinity: -3, reply: { en: "冇問題，咁我唔阻你，自己溫都幾好。", zh: "没关系，那我就不打扰你，自己学也挺好。" } },
+            { en: "我邊度都溫到，不過圖書館真係太逼。", zh: "我哪都能学，不过图书馆确实太挤了", affinity: 3, reply: { en: "哈哈同感，避開繁忙時間最好。", zh: "哈哈同感，高峰期最好错开。" } }
+          ]
+        },
+        {
+          emma: { en: "總之，我篇文仲係一團糟。你如果唔係太忙，可以幫我睇下呢段嗎？", zh: "总之，我的论文还是一团糟。你要是不太忙，能帮我看一眼这段吗？" },
+          options: [
+            { en: "當然，我睇吓。", zh: "当然，我看看。", affinity: 5, reply: { en: "你救咗我，我欠你一個人情。", zh: "你真是救星，我欠你个人情。" } },
+            { en: "不如先休息一陣？", zh: "先休息一下再弄吧。", affinity: 3, reply: { en: "好主意，我個腦都燒緊。", zh: "好主意，我脑子烧糊了。" } },
+            { en: "唔好意思，我想先搞掂自己嗰啲。", zh: "抱歉，我想先忙完自己的。", affinity: -3, reply: { en: "當然，你忙先，我自己諗下。", zh: "当然，你先忙，我自己琢磨一下。" } },
+            { en: "我哋一齊搞掂佢。", zh: "我们一起把它弄完吧。", affinity: 5, reply: { en: "成交！而家有動力啦。", zh: "成交！现在有动力了。" } }
+          ]
+        }
+      ],
+      outro: { en: "夜啦，早啲瞓，聽日再搞。", zh: "不早了，先睡吧，明天再弄。" }
+    }
+  };
+
+  const DIALOGUE_CHAPTER_ORDER = ["meet", "tidy", "grocery", "cooking", "homework"];
+
+  function storyLangCode() {
+    try {
+      if (window.DormLanguage) {
+        if (window.DormLanguage.activeCode) {
+          const c = window.DormLanguage.activeCode();
+          if (c) return c;
+        }
+        const p = window.DormLanguage.active && window.DormLanguage.active();
+        if (p && p.code) return p.code;
+      }
+    } catch (e) { /* noop */ }
+    return "en";
+  }
+
+  function localizedStory(data) {
+    return DIALOGUE_CHAPTER_ORDER.map(function (id) { return Object.assign({}, data[id]); });
+  }
+
+  /* 把多轮剧情套到故事数组上：英语套到英语九章；日/粤直接用各自整段多轮剧情 */
+  function applyDialogueTurns(list) {
+    const code = storyLangCode();
+    if (code === "ja") return localizedStory(STORY_TURNS_JA);
+    if (code === "yue") return localizedStory(STORY_TURNS_YUE);
+    if (!list || !list.length) return list;
+    if (!list.some(function (b) { return b.id === "meet"; })) return list;
+    return list.map(function (b) {
+      if (b.id === "meet" || b.id === "tidy" || b.id === "grocery") {
+        return Object.assign({}, b, STORY_TURNS[b.id]);
+      }
+      if (b.id === "homework") {
+        return Object.assign(
+          { id: "cooking", chapter: "04", title: "一起做饭", goal: "边做饭边聊天，试着用上 recipe 与 nutritious", hints: ["recipe", "nutritious"] },
+          STORY_TURNS.cooking
+        );
+      }
+      if (b.id === "laundry") {
+        return Object.assign(
+          { id: "homework", chapter: "05", title: "作业夜", goal: "一起写论文，试着用上 concentrate 与 deadline", hints: ["concentrate", "deadline"] },
+          STORY_TURNS.homework
+        );
+      }
+      return b;
+    });
+  }
+
+  function buildStory() { return applyDialogueTurns(currentStory().slice()); }
+
+  let STORY = buildStory();
   if (Language && Language.onChange) {
     Language.onChange(function () {
-      STORY = currentStory();
+      STORY = buildStory();
       syncVoiceWarning();
     });
   }
+
+  /* 未接大模型时，主线每章给四个固定选项：每项直接对应 Emma 的一句预设回复（复用该章 replies）。
+   * replyIndex 指向 beat.replies 的下标；affinity 为选择后增加的好感度（正向互动 5，普通 3）。
+   * 仅覆盖英语九章主线（id: meet/tidy/grocery/homework/laundry/course/weekend/borrow/wrap）。 */
+  const DIALOGUE_OPTIONS = {
+    meet: [
+      { en: 'Let me help you carry those boxes.', zh: '让我帮你搬这些箱子吧。', replyIndex: 0, affinity: 5 },
+      { en: "Let's tidy up the clutter first.", zh: '我们先把杂物收拾干净吧。', replyIndex: 1, affinity: 3 },
+      { en: 'Hi Emma, nice to finally meet you!', zh: '嗨 Emma，终于见到你啦！', replyIndex: 3, affinity: 5 },
+      { en: 'Are you hungry? Let us grab dinner later.', zh: '你饿了吗？待会儿一起去吃晚饭吧。', replyIndex: 4, affinity: 3 }
+    ],
+    tidy: [
+      { en: "Sure, let's get started.", zh: '好啊，我们开始吧。', replyIndex: 0, affinity: 3 },
+      { en: "I'm a little tired, but I'm okay.", zh: '我有点累，但没关系。', replyIndex: 1, affinity: 3 },
+      { en: "I'll take the desk and the floor.", zh: '我来负责书桌和地板。', replyIndex: 2, affinity: 5 },
+      { en: 'Some music would help us work.', zh: '放点音乐能让我们更有干劲。', replyIndex: 3, affinity: 3 }
+    ],
+    grocery: [
+      { en: "Let's write a shopping list.", zh: '我们列个采购清单吧。', replyIndex: 0, affinity: 5 },
+      { en: 'We should watch the price.', zh: '我们得留意一下价格。', replyIndex: 1, affinity: 3 },
+      { en: 'I can cook pasta tonight.', zh: '今晚我可以做意面。', replyIndex: 2, affinity: 5 },
+      { en: 'The fridge is almost empty.', zh: '冰箱都快空了。', replyIndex: 3, affinity: 3 }
+    ],
+    homework: [
+      { en: 'Could you help explain this part?', zh: '你能帮我讲讲这部分吗？', replyIndex: 0, affinity: 5 },
+      { en: 'This is really hard and stressful.', zh: '这真的很难，压力好大。', replyIndex: 1, affinity: 3 },
+      { en: "Let's find a quiet study room.", zh: '我们找间安静的自习室吧。', replyIndex: 2, affinity: 3 },
+      { en: 'Can we postpone dinner tonight?', zh: '今晚能推迟一下晚饭吗？', replyIndex: 3, affinity: 3 }
+    ],
+    laundry: [
+      { en: 'How do I book a machine?', zh: '我该怎么预约洗衣机器？', replyIndex: 0, affinity: 5 },
+      { en: 'I have some delicate clothes.', zh: '我有几件娇贵的衣服。', replyIndex: 1, affinity: 3 },
+      { en: 'How much does it cost?', zh: '这个要多少钱？', replyIndex: 2, affinity: 3 },
+      { en: 'How long do we have to wait?', zh: '我们要等多久？', replyIndex: 3, affinity: 3 }
+    ],
+    course: [
+      { en: "Who's in our group?", zh: '我们小组都有谁？', replyIndex: 0, affinity: 5 },
+      { en: 'I get nervous when I speak.', zh: '我一发言就紧张。', replyIndex: 1, affinity: 3 },
+      { en: 'The professor seems strict.', zh: '这教授看起来挺严格的。', replyIndex: 2, affinity: 3 },
+      { en: "Let's choose a good topic.", zh: '我们选个好题目吧。', replyIndex: 3, affinity: 5 }
+    ],
+    weekend: [
+      { en: "What's our budget for the trip?", zh: '我们这趟旅行的预算多少？', replyIndex: 0, affinity: 3 },
+      { en: 'Can we rent bikes there?', zh: '我们在那儿能租自行车吗？', replyIndex: 1, affinity: 5 },
+      { en: "What's the weather like?", zh: '天气怎么样？', replyIndex: 2, affinity: 3 },
+      { en: "Sure, I'd love to join!", zh: '当然，我很想参加！', replyIndex: 3, affinity: 5 }
+    ],
+    borrow: [
+      { en: "Sure, here's my charger.", zh: '当然，给你我的充电器。', replyIndex: 0, affinity: 5 },
+      { en: 'Sorry, I need it right now.', zh: '抱歉，我现在正要用。', replyIndex: 1, affinity: 3 },
+      { en: 'You should buy a new cable.', zh: '你该买根新数据线了。', replyIndex: 2, affinity: 3 },
+      { en: "I'd rather borrow than buy.", zh: '我宁愿借也不想买。', replyIndex: 3, affinity: 3 }
+    ],
+    wrap: [
+      { en: "I'm exhausted too, let us sleep early.", zh: '我也累坏了，我们早点睡吧。', replyIndex: 0, affinity: 3 },
+      { en: 'Maybe I will try walking instead.', zh: '也许我改步行试试。', replyIndex: 1, affinity: 3 },
+      { en: 'The traffic is so crowded.', zh: '交通真是太挤了。', replyIndex: 2, affinity: 3 },
+      { en: 'Good night, see you tomorrow.', zh: '晚安，明天见。', replyIndex: 3, affinity: 5 }
+    ]
+  };
+
+  /* 当前章节是否有固定四选项（仅英语九章主线配置了） */
+  function dialogueOptionsFor(beat) {
+    return (beat && DIALOGUE_OPTIONS[beat.id]) || null;
+  }
+
   const CJK_RE = /[\u4e00-\u9fff]/;
 
   function isNativeChinese(text) {
@@ -182,6 +775,8 @@
   const state = {
     beatIndex: 0,
     turns: 0,
+    turnIndex: 0,
+    pendingIntroTag: null,
     fallbackCursor: 0,
     busy: false,
     speakOn: true,
@@ -289,14 +884,137 @@
     const ui = UI();
     if (ui.coachHint) ui.coachHint.innerHTML = '试着用上 ' + hints;
     if (ui.suggestions) {
-      ui.suggestions.innerHTML = beat.suggestions.map(function (item) {
-        var en = lineText(item);
-        var zh = lineGloss(item);
-        return '<button type="button" class="sug-chip">' +
-          '<span class="sug-en">' + window.CET6.escapeHtml(en) + '</span>' +
-          (zh ? '<span class="sug-zh">' + window.CET6.escapeHtml(zh) + '</span>' : '') +
-          '</button>';
-      }).join('');
+      const freeMode = !!(window.LLM && window.LLM.isReady && window.LLM.isReady());
+      const turns = !freeMode ? beatTurns(beat) : null;
+      if (turns) {
+        renderTurnOptions(beat);
+      } else {
+        const opts = !freeMode ? dialogueOptionsFor(beat) : null;
+        if (opts) {
+          renderDialogueOptions(beat, opts);
+        } else if (beat.suggestions) {
+          ui.suggestions.innerHTML = beat.suggestions.map(function (item) {
+            var en = lineText(item);
+            var zh = lineGloss(item);
+            return '<button type="button" class="sug-chip">' +
+              '<span class="sug-en">' + window.CET6.escapeHtml(en) + '</span>' +
+              (zh ? '<span class="sug-zh">' + window.CET6.escapeHtml(zh) + '</span>' : '') +
+              '</button>';
+          }).join('');
+        } else {
+          ui.suggestions.innerHTML = '';
+        }
+      }
+    }
+  }
+
+  /* 未接大模型：把四个固定选项渲染成按钮，点选即直接对话（不许自由输入） */
+  function renderDialogueOptions(beat, opts) {
+    const ui = UI();
+    if (!ui.suggestions) return;
+    ui.suggestions.innerHTML = '';
+    opts.forEach(function (opt) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'opt-btn';
+      const en = document.createElement('span');
+      en.className = 'opt-en';
+      en.textContent = lineText(opt);
+      const zh = document.createElement('span');
+      zh.className = 'opt-zh';
+      zh.textContent = lineGloss(opt);
+      btn.appendChild(en);
+      btn.appendChild(zh);
+      btn.addEventListener('click', function () { chooseDialogueOption(beat, opt); });
+      ui.suggestions.appendChild(btn);
+    });
+  }
+
+  /* ---------- 多轮剧情（turns）辅助 ---------- */
+  function beatTurns(beat) {
+    return (beat && Array.isArray(beat.turns) && beat.turns.length) ? beat.turns : null;
+  }
+
+  function currentTurn(beat) {
+    const turns = beatTurns(beat);
+    if (!turns) return null;
+    return turns[Math.min(state.turnIndex || 0, turns.length - 1)];
+  }
+
+  function renderTurnOptions(beat) {
+    const ui = UI();
+    const turn = currentTurn(beat);
+    if (!ui.suggestions || !turn) return;
+    ui.suggestions.innerHTML = '';
+    turn.options.forEach(function (opt) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'opt-btn';
+      const en = document.createElement('span');
+      en.className = 'opt-en';
+      en.textContent = lineText(opt);
+      const zh = document.createElement('span');
+      zh.className = 'opt-zh';
+      zh.textContent = lineGloss(opt);
+      btn.appendChild(en);
+      btn.appendChild(zh);
+      btn.addEventListener('click', function () { chooseTurnOption(beat, opt); });
+      ui.suggestions.appendChild(btn);
+    });
+  }
+
+  /* 多轮：选一个选项 → 玩家句 + Emma 回复 + 好感 → 下一轮；本章最后一轮后过渡并进入下一章 */
+  async function chooseTurnOption(beat, opt) {
+    if (state.busy || !state.chatOpen) return;
+    const ui = UI();
+    if (ui.suggestions) {
+      ui.suggestions.querySelectorAll('.opt-btn').forEach(function (b) { b.disabled = true; });
+    }
+    const content = lineText(opt);
+    state.lastUserRow = addMessage('user', content, null, lineGloss(opt));
+    state.history.push({ role: 'user', content: content });
+    if (opt.affinity) addAffinity(opt.affinity);
+    const reply = opt.reply || {};
+    await sayLines([{ en: reply.en || '', zh: reply.zh || '' }]);
+
+    const turns = beatTurns(beat);
+    const nextIndex = (state.turnIndex || 0) + 1;
+    if (turns && nextIndex < turns.length) {
+      state.turnIndex = nextIndex;
+      const nt = turns[nextIndex];
+      if (nt && nt.emma) await sayLines([{ en: nt.emma.en, zh: nt.emma.zh }]);
+      renderTurnOptions(beat);
+    } else {
+      if (opt.tag) state.pendingIntroTag = opt.tag;
+      if (beat.outro) await sayLines([{ en: beat.outro.en, zh: beat.outro.zh }]);
+      if (state.beatIndex < STORY.length - 1) {
+        await advanceBeat();
+      } else {
+        toast('这段对话就到这里啦，谢谢你陪 Emma 聊天。');
+      }
+    }
+  }
+
+  /* 选择一个固定选项：显示玩家这句 + Emma 对应回复 + 好感度，随后开启下一章 */
+  async function chooseDialogueOption(beat, opt) {
+    if (state.busy || !state.chatOpen) return;
+    const ui = UI();
+    if (ui.suggestions) {
+      ui.suggestions.querySelectorAll('.opt-btn').forEach(function (b) { b.disabled = true; });
+    }
+    const content = lineText(opt);
+    state.lastUserRow = addMessage('user', content, null, lineGloss(opt));
+    state.history.push({ role: 'user', content: content });
+    if (opt.affinity) addAffinity(opt.affinity);
+    const reply = (beat.replies && beat.replies[opt.replyIndex]) ||
+      (beat.fallback && beat.fallback[0]) || null;
+    const replyEn = reply ? (reply.t != null ? reply.t : lineText(reply)) : '';
+    const replyZh = reply ? (reply.zh || reply.gloss || '') : '';
+    await sayLines([{ en: replyEn, zh: replyZh }]);
+    if (state.beatIndex < STORY.length - 1) {
+      await advanceBeat();
+    } else {
+      toast('主线对话已完成，谢谢你陪 Emma 聊了这么多。');
     }
   }
 
@@ -511,6 +1229,165 @@
     game.setPaused(false);
   }
 
+  /* ---------- 我的主页：头像 + 昵称 + 该账号全部存档 ---------- */
+  function defaultAvatar(record) {
+    try {
+      if (window.DormAppearance && window.DormAppearance.drawAvatar) {
+        const c = document.createElement('canvas');
+        c.width = 88;
+        c.height = 108;
+        window.DormAppearance.drawAvatar(c, {
+          gender: (record && record.gender) || 'female',
+          appearance: (record && record.appearance) ||
+            (window.DormAppearance.defaults ? window.DormAppearance.defaults('female') : {})
+        });
+        return c.toDataURL('image/png');
+      }
+    } catch (err) { /* noop */ }
+    return '';
+  }
+
+  function profileLangName(code) {
+    const p = window.DormLanguage && window.DormLanguage.get ? window.DormLanguage.get(code) : null;
+    return p ? (p.nativeName || p.name || code) : (code || 'en');
+  }
+
+  function profileTime(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' +
+      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  async function renderProfileSaves() {
+    if (!els.profileSaves) return;
+    els.profileSaves.innerHTML = '<p class="profile-empty">读取中…</p>';
+    const all = await Store.loadAll();
+    let html = '';
+    [1, 2].forEach(function (slot) {
+      const r = all[slot];
+      const active = slot === state.slot;
+      if (!r) {
+        html += '<div class="profile-save empty"><strong>存档位 ' + slot + '</strong><span>空存档</span></div>';
+        return;
+      }
+      const beat = r.dialogue && r.dialogue.beatIndex ? r.dialogue.beatIndex + 1 : 1;
+      const words = r.words ? Object.keys(r.words).length : 0;
+      html += '<div class="profile-save' + (active ? ' active' : '') + '">'
+        + '<div class="ps-top"><strong>存档位 ' + slot + (active ? ' · 当前' : '') + '</strong><span>' + (r.name || '室友') + '</span></div>'
+        + '<div class="ps-meta">' + profileLangName(r.language) + ' · ' + (r.gender === 'male' ? '男生' : '女生')
+        + ' · CH ' + beat + ' · ' + words + ' 词</div>'
+        + '<div class="ps-time">创建 ' + profileTime(r.createdAt) + ' · 存档 ' + profileTime(r.savedAt) + '</div>'
+        + '</div>';
+    });
+    els.profileSaves.innerHTML = html;
+  }
+
+  function affinityLevel(v) {
+    if (v >= 80) return '挚友';
+    if (v >= 60) return '要好';
+    if (v >= 40) return '朋友';
+    if (v >= 20) return '熟悉';
+    return '陌生';
+  }
+
+  function currentAffinity() {
+    const raw = state.record && state.record.affinity;
+    const v = Number(raw);
+    return Math.max(0, Math.min(100, Number.isFinite(v) ? v : 0));
+  }
+
+  function renderProfileAffinity() {
+    const v = currentAffinity();
+    if (els.affinityValue) els.affinityValue.textContent = v + ' / 100';
+    if (els.affinityBar) els.affinityBar.style.width = v + '%';
+    if (els.affinityLevel) els.affinityLevel.textContent = affinityLevel(v);
+    if (els.affinityText) {
+      els.affinityText.textContent = '你和 Emma 现在是「' + affinityLevel(v) +
+        '」，好感度 ' + v + ' / 100。多陪她聊聊天、一起吃饭，会更亲近。';
+    }
+  }
+
+  function toggleAffinityDetail(force) {
+    if (!els.affinityDetail || !els.profileAffinityRow) return;
+    const open = typeof force === 'boolean' ? force : els.affinityDetail.hidden;
+    els.affinityDetail.hidden = !open;
+    els.profileAffinityRow.setAttribute('aria-expanded', String(open));
+    els.profileAffinityRow.classList.toggle('open', open);
+  }
+
+  function updateHudAvatar() {
+    const record = state.record || {};
+    const src = record.avatar || defaultAvatar(record);
+    if (els.hudAvatar && src) els.hudAvatar.src = src;
+  }
+
+  /* 供餐桌「和室友一起吃」等互动调用：增加 Emma 好感度并持久化 */
+  function addAffinity(amount) {
+    const delta = Number(amount);
+    if (!state.record || !Number.isFinite(delta) || delta === 0) return;
+    state.record.affinity = Math.max(0, Math.min(100, currentAffinity() + delta));
+    scheduleSave();
+    renderProfileAffinity();
+    if (delta > 0) toast('和 Emma 更亲近了，好感度 +' + delta);
+  }
+
+  function renderProfile() {
+    const record = state.record || {};
+    if (els.profileName) els.profileName.textContent = record.name || '室友';
+    if (els.profileMeta) els.profileMeta.textContent = '存档位 ' + state.slot;
+    if (els.profileAvatar) {
+      const src = record.avatar || defaultAvatar(record);
+      if (src) els.profileAvatar.src = src;
+    }
+    renderProfileAffinity();
+    updateHudAvatar();
+    renderProfileSaves();
+  }
+
+  function openProfile() {
+    renderProfile();
+    state.pausedByModal = true;
+    if (game) game.setPaused(true);
+    els.profileModal.hidden = false;
+  }
+
+  function closeProfile() {
+    els.profileModal.hidden = true;
+    state.pausedByModal = false;
+    if (game) game.setPaused(false);
+  }
+
+  function handleAvatarFile(file) {
+    if (!file || !/^image\//.test(file.type)) { toast('请选择图片文件'); return; }
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        const size = 128;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const cx = c.getContext('2d');
+        const s = Math.min(img.width, img.height);
+        cx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+        let dataUrl = c.toDataURL('image/png');
+        if (dataUrl.length > 400000) dataUrl = c.toDataURL('image/jpeg', 0.8);
+        state.record = state.record || Store.emptyRecord('female');
+        state.record.avatar = dataUrl;
+        if (els.profileAvatar) els.profileAvatar.src = dataUrl;
+        updateHudAvatar();
+        Store.save(state.slot, state.record);
+        toast('头像已更新');
+      };
+      img.onerror = function () { toast('图片读取失败'); };
+      img.src = reader.result;
+    };
+    reader.onerror = function () { toast('图片读取失败'); };
+    reader.readAsDataURL(file);
+  }
+
   function showTyping(show) {
     const box = UI().messages;
     if (!box) return;
@@ -613,6 +1490,14 @@
         meta.className = 'msg-meta';
         meta.textContent = uiText('usedWords', '用上了 {n} 个目标词').replace('{n}', result.words.length);
         body.appendChild(meta);
+      }
+
+      if (extraZh) {
+        const zhDiv = document.createElement('div');
+        zhDiv.className = 'msg-zh';
+        zhDiv.textContent = extraZh;
+        zhDiv.hidden = true;
+        body.appendChild(zhDiv);
       }
 
       const foot = document.createElement('div');
@@ -798,6 +1683,13 @@
       host.micBtn.title = '点击查看麦克风使用提示';
     }
     const freeMode = !!(window.LLM && window.LLM.isReady && window.LLM.isReady());
+    const curBeat = STORY[Math.min(state.beatIndex || 0, STORY.length - 1)];
+    const optionsMode = !freeMode && !!dialogueOptionsFor(curBeat);
+    if (host.form) host.form.style.display = optionsMode ? 'none' : '';
+    const stylesLabel = document.querySelector('.cine-styles .styles-label');
+    if (stylesLabel && stylesLabel.firstChild && stylesLabel.firstChild.nodeType === 3) {
+      stylesLabel.firstChild.nodeValue = optionsMode ? '选一句回应 ' : '快捷回答 ';
+    }
     if (!state.started) {
       state.started = true;
       game.setNpcHint(false);
@@ -861,16 +1753,32 @@
     }]);
   }
 
+  /* 章节开场台词：多轮章优先用 intro / 按上一章选择 introByTag，再叠加第一轮 Emma 的引导句 */
+  function openingLines(beat, tag) {
+    const intro = (beat.introByTag && tag && beat.introByTag[tag]) || beat.intro || null;
+    if (intro) {
+      const lines = [intro];
+      const turns = beatTurns(beat);
+      const t0 = turns ? turns[0] : null;
+      if (t0 && t0.emma) lines.push(t0.emma);
+      return lines;
+    }
+    return beat.enter || [];
+  }
+
   function enterBeat(index) {
     state.beatIndex = index;
     state.turns = 0;
+    state.turnIndex = 0;
     state.fallbackCursor = 0;
     const beat = STORY[index];
+    const tag = state.pendingIntroTag;
+    state.pendingIntroTag = null;
     updateHUD();
     refreshCoach();
     appendChapterSeparator(beat);
     scheduleSave();
-    sayLines(beat.enter);
+    sayLines(openingLines(beat, tag));
   }
 
   function keywordHit(text, key) {
@@ -885,19 +1793,22 @@
     if (state.beatIndex >= STORY.length - 1) return false;
     if (state.turns >= 2) return true;
     const beat = STORY[state.beatIndex];
-    return beat.advance.some(function (key) { return keywordHit(text, key); });
+    return (beat.advance || []).some(function (key) { return keywordHit(text, key); });
   }
 
   async function advanceBeat() {
     state.beatIndex += 1;
     state.turns = 0;
+    state.turnIndex = 0;
     state.fallbackCursor = 0;
     const beat = STORY[state.beatIndex];
+    const tag = state.pendingIntroTag;
+    state.pendingIntroTag = null;
     updateHUD();
     refreshCoach();
     appendChapterSeparator(beat);
     scheduleSave();
-    await sayLines(beat.enter);
+    await sayLines(openingLines(beat, tag));
     refreshCoach();
   }
 
@@ -1107,6 +2018,33 @@
         els.interactLabel.textContent = '书桌 · 专注模式';
         els.interactPrompt.hidden = true;
         window.Cinema.openFocus();
+        return;
+      }
+      if (target.prop.id === 'bathtub') {
+        els.interactPrompt.hidden = true;
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        if (window.Cinema && window.Cinema.openBath) { window.Cinema.openBath(); return; }
+        toast(inspectText(target.prop));
+        return;
+      }
+      if (target.prop.id === 'washer') {
+        els.interactPrompt.hidden = true;
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        if (!game || !game.interactWasher) { toast(inspectText(target.prop)); return; }
+        const res = game.interactWasher();
+        if (res === 'start') {
+          toast('开始洗衣服…洗好后记得回来取出。');
+        } else if (res === 'running') {
+          const left = Math.max(0, Math.ceil((game.washer.duration || 0) - (game.washer.t || 0)));
+          toast(left > 0 ? ('还在洗呢，再等 ' + left + ' 秒…') : '快好了…');
+        } else if (res === 'finish') {
+          collectWords([
+            { word: 'laundry', zh: activeDict()['laundry'] || '' },
+            { word: 'spin', zh: activeDict()['spin'] || '' },
+            { word: 'detergent', zh: activeDict()['detergent'] || '' }
+          ]);
+          toast('衣服洗好了！记得挂起来。');
+        }
         return;
       }
       if (window.PropActivities && window.PropActivities.handle(target.prop.id)) {
@@ -1627,7 +2565,7 @@
     const local = Store.readLocal(Store.activeSlot());
     if (local && local.language) {
       Language.setActive(local.language);
-      STORY = currentStory();
+      STORY = buildStory();
       applyLanguageUi();
     }
   }
@@ -1641,7 +2579,7 @@
 
     if (state.record.language && window.DormLanguage && window.DormLanguage.setActive) {
       window.DormLanguage.setActive(state.record.language);
-      STORY = currentStory();
+      STORY = buildStory();
     }
     applyLanguageUi();
 
@@ -1654,6 +2592,9 @@
 
     state.collected = state.record.words || {};
     state.metEmma = !!(state.record.dialogue && (state.record.dialogue.met || state.record.dialogue.started));
+
+    updateHudAvatar();
+    renderProfileAffinity();
 
     if (els.saveTag) {
       els.saveTag.textContent = '存档位 ' + state.slot;
@@ -1715,6 +2656,33 @@
     els.settingsModal.addEventListener('click', function (event) {
       if (event.target === els.settingsModal) closeSettings();
     });
+
+    if (els.profileBtn) els.profileBtn.addEventListener('click', openProfile);
+    if (els.closeProfile) els.closeProfile.addEventListener('click', closeProfile);
+    if (els.profileModal) {
+      els.profileModal.addEventListener('click', function (event) {
+        if (event.target === els.profileModal) closeProfile();
+      });
+    }
+    if (els.avatarUploadBtn) {
+      els.avatarUploadBtn.addEventListener('click', function () { els.avatarFile.click(); });
+    }
+    if (els.avatarFile) {
+      els.avatarFile.addEventListener('change', function (event) {
+        const f = event.target.files && event.target.files[0];
+        if (f) handleAvatarFile(f);
+        event.target.value = '';
+      });
+    }
+    if (els.profileAffinityRow) {
+      els.profileAffinityRow.addEventListener('click', function () { toggleAffinityDetail(); });
+      els.profileAffinityRow.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggleAffinityDetail();
+        }
+      });
+    }
 
     els.wordBookBtn.addEventListener('click', openWordBook);
     els.closeWordBook.addEventListener('click', closeWordBook);
@@ -1878,6 +2846,7 @@
     isBusy: function () { return state.busy; },
     getSlot: function () { return state.slot; },
     toast: toast,
+    addAffinity: addAffinity,
     refresh: refreshCoach
   };
 

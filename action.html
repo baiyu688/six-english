@@ -18,13 +18,19 @@
     <canvas id="worldCanvas" aria-label="留学生公寓场景，可用 WASD 行走"></canvas>
 
     <div class="hud">
-      <div class="location-card">
-        <span class="loc-kicker">SHARED APARTMENT · 卧室</span>
-        <div class="loc-row">
-          <strong id="chapterLabel">CH 01 · 初次见面</strong>
-          <span class="loc-dot" aria-hidden="true"></span>
+      <div class="hud-topleft">
+        <div class="location-card">
+          <span class="loc-kicker">SHARED APARTMENT · 卧室</span>
+          <div class="loc-row">
+            <strong id="chapterLabel">CH 01 · 初次见面</strong>
+            <span class="loc-dot" aria-hidden="true"></span>
+          </div>
+          <p class="goal" id="goalLabel">先熟悉合租公寓，去敲 Emma 的房门</p>
         </div>
-        <p class="goal" id="goalLabel">先熟悉合租公寓，去敲 Emma 的房门</p>
+
+        <button class="profile-fab" id="profileBtn" type="button" aria-label="我的主页" title="我的主页">
+          <img id="hudAvatar" alt="我的头像" width="52" height="52">
+        </button>
       </div>
 
       <div class="top-actions">
@@ -287,6 +293,20 @@
       </div>
     </div>
 
+    <div class="bath-quiz" id="bathQuiz" hidden>
+      <div class="bath-quiz-card">
+        <div class="bath-quiz-head">
+          <span class="bath-quiz-kicker">MEDITATION · 泡澡冥想 · 同义替换</span>
+          <span class="bath-quiz-progress" id="bathQuizProgress">1 / 5</span>
+        </div>
+        <p class="bath-quiz-lead">泡在热水里放空，脑海里冒出一句话——选出最合适的同义替换。</p>
+        <p class="bath-quiz-sentence" id="bathQuizSentence"></p>
+        <div class="bath-quiz-options" id="bathQuizOptions"></div>
+        <div class="bath-quiz-feedback" id="bathQuizFeedback" hidden></div>
+        <button type="button" class="bath-quiz-next" id="bathQuizNext" hidden>下一题</button>
+      </div>
+    </div>
+
     <div class="cinema-fade" id="cinemaFade" aria-hidden="true"></div>
   </div>
 
@@ -334,6 +354,44 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <div class="modal-backdrop" id="profileModal" hidden>
+    <div class="modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+      <div class="modal-head">
+        <h2 id="profileTitle">我的主页</h2>
+        <button class="icon-btn" id="closeProfile" type="button" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="profile-head">
+        <div class="profile-avatar-wrap">
+          <img id="profileAvatar" alt="我的头像" width="88" height="88">
+          <button class="ghost-btn" id="avatarUploadBtn" type="button">上传头像</button>
+          <input id="avatarFile" type="file" accept="image/*" hidden>
+        </div>
+        <div class="profile-id">
+          <strong id="profileName">室友</strong>
+          <span id="profileMeta">存档位 1</span>
+        </div>
+      </div>
+
+      <div class="profile-affinity" id="profileAffinityRow" role="button" tabindex="0" aria-expanded="false">
+        <div class="pa-head">
+          <strong>好感度 · Emma</strong>
+          <span id="affinityValue">0 / 100</span>
+        </div>
+        <div class="pa-track"><i id="affinityBar"></i></div>
+        <span class="pa-level" id="affinityLevel">陌生</span>
+      </div>
+
+      <div class="affinity-detail" id="affinityDetail" hidden>
+        <p id="affinityText">—</p>
+        <p class="affinity-tip">邀请室友一起吃饭（餐桌互动）可以增加好感度。</p>
+      </div>
+
+      <p class="modal-sub">该账号下的所有存档</p>
+      <div class="profile-saves" id="profileSaves"></div>
+    </div>
+  </div>
+
   <div class="intro-veil" id="introVeil" aria-hidden="true">
     <p class="intro-text" id="introText">这是你搬来合租公寓的第一天……<br>你的室友叫 Emma。</p>
   </div>
@@ -350,6 +408,7 @@
   <script src="js/exam-gen.js"></script>
   <script src="js/dialogue.js"></script>
   <script src="js/content/en.js"></script>
+  <script src="js/content/zh.js"></script>
   <script src="js/content/yue.js"></script>
   <script src="js/content/ja.js"></script>
   <script src="js/llm.js"></script>

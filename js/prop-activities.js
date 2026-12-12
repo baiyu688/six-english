@@ -426,20 +426,29 @@
         if (opt.together) {
           collect(act.vocab);
           const game = ctx && ctx.game;
+          // 点选即加好感：即使后面的横版演出被打断或寻路失败，好感也一定加上
+          if (window.DormTalk && window.DormTalk.addAffinity) window.DormTalk.addAffinity(6);
           if (!(window.Cinema && window.Cinema.openDining)) {
             showResult(opt.result || '两个人一起吃了顿热闹的晚饭。', true);
             return;
           }
           closeActivity();
+          let opened = false;
+          const openDining = function () {
+            if (opened) return;
+            opened = true;
+            window.Cinema.openDining(function () {
+              if (game && game.resetEmmaHome) game.resetEmmaHome();
+            });
+          };
           if (game && game.walkEmmaTo) {
             if (ctx && ctx.toast) ctx.toast('Emma 正从房间走过来…');
+            // 等 Emma 真正走到餐桌前，再切换到横版共餐
             game.walkEmmaTo(1440, 1600, function () {
-              window.Cinema.openDining(function () {
-                if (game.resetEmmaHome) game.resetEmmaHome();
-              });
+              openDining();
             });
           } else {
-            window.Cinema.openDining(null);
+            openDining();
           }
           return;
         }
