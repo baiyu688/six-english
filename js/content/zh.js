@@ -272,8 +272,12 @@
       dining: {
         title: '餐桌 · 晚饭',
         sub: '今晚吃什么好？',
+        order: {
+          target: '你好，我要点一份大号披萨和一杯可乐，谢谢。',
+          hint: '对着麦克风把整句点单读出来，看看 Emma 能不能听懂。'
+        },
         options: [
-          { label: '点外卖', result: '外卖半小时就到——等餐的时候和 Emma 唠了会儿嗑。' },
+          { label: '点外卖', order: true, result: '外卖半小时就到——等餐的时候和 Emma 唠了会儿嗑。' },
           { label: '自己煮碗面', result: '厨房香味飘出来，Emma 跑过来蹭了一口，直说好吃。' },
           { label: '和室友一起吃', together: true, result: '' }
         ]

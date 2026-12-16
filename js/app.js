@@ -1475,13 +1475,6 @@
       });
       foot.appendChild(zhBtn);
 
-      result.words.forEach(function (w) {
-        const chip = document.createElement('span');
-        chip.className = 'mini-word';
-        chip.innerHTML = '<b>' + window.CET6.escapeHtml(w.word) + '</b> ' + window.CET6.escapeHtml(w.zh);
-        foot.appendChild(chip);
-      });
-
       body.appendChild(foot);
       if (result.words.length) updateWordStrip(result.words);
     } else {

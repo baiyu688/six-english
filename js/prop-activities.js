@@ -53,8 +53,13 @@
       sub: '今晚吃什么好？',
       kind: 'choice',
       vocab: ['delivery', 'nutritious', 'dining'],
+      /* 点外卖跟读：目标台词 + 提示，识别后按词比对比分 */
+      order: {
+        target: "Hi, I'd like to order one large pizza and a Coke, please.",
+        hint: '对着麦克风把整句点单读出来，看看 Emma 能不能听懂。'
+      },
       options: [
-        { label: '点外卖', result: '外卖 30 分钟送达——等餐的时间把 delivery 和 order 都练了一遍。' },
+        { label: '点外卖', order: true, result: '外卖 30 分钟送达——等餐的时间把 delivery 和 order 都练了一遍。' },
         { label: '自己做 pasta', result: '厨房飘香，Emma 出来蹭饭，还夸你煮的意面 nutritious。' },
         { label: '和室友一起吃', together: true, result: '' }
       ]
@@ -251,6 +256,8 @@
   let state = {};
   let timer = 0;
   let hasKettle = false;
+  let orderRec = null;
+  let orderTimer = 0;
 
   function $(id) { return document.getElementById(id); }
 
@@ -338,6 +345,7 @@
   /* ---------- 打开 / 关闭 ---------- */
   function openActivity(id) {
     ensureEls();
+    stopOrderVoice();
     if (id === 'plant') {
       currentId = id;
       current = { title: '绿植 · 浇水', sub: '', kind: 'plant', vocab: [] };
@@ -395,6 +403,8 @@
     if (!els.modal || els.modal.hidden) return;
     els.modal.hidden = true;
     clearInterval(timer);
+    stopOrderVoice();
+    if (els.body) els.body.classList.remove('activity-body-speak');
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     currentId = null;
     current = null;
@@ -412,6 +422,602 @@
     }
   }
 
+  /* ---------- 餐桌点外卖：跟读 + 识别匹配度（不改动其他互动） ---------- */
+  const ORDER_DEFAULT = {
+    target: "Hi, I'd like to order one large pizza and a Coke, please.",
+    hint: '对着麦克风把整句点单读出来，看看 Emma 能不能听懂。'
+  };
+
+  /* 手机点外卖：几家店 + 各自的要买的东西（通话里逐句跟读） */
+  const ORDER_SHOPS = [
+    {
+      name: 'Pizza Palace', cuisine: 'Italian · Pizza', rating: '4.8',
+      items: [
+        { en: "Hi, I'd like to order one large pizza, please.", zh: '你好，我想点一个大披萨。' },
+        { en: 'And a Coke with no ice, please.', zh: '再来一杯不加冰的可乐。' }
+      ]
+    },
+    {
+      name: 'Green Bowl', cuisine: 'Salad · Pasta', rating: '4.7',
+      items: [
+        { en: "Hi, I'd like a chicken salad and a pasta, please.", zh: '你好，我想要一份鸡肉沙拉和一份意面。' },
+        { en: 'Could I have an orange juice too?', zh: '再要一杯橙汁可以吗？' }
+      ]
+    },
+    {
+      name: 'Noodle House', cuisine: 'Chinese · Noodles', rating: '4.9',
+      items: [
+        { en: "I'd like one beef noodle soup, please.", zh: '我想要一碗牛肉面。' },
+        { en: 'And one green tea, thanks.', zh: '再加一杯绿茶，谢谢。' }
+      ]
+    }
+  ];
+
+  function orderConfig(act) {
+    const conf = (act && act.order) || {};
+    return {
+      target: String(conf.target || ORDER_DEFAULT.target),
+      hint: String(conf.hint || ORDER_DEFAULT.hint)
+    };
+  }
+
+  /* 拉丁语按空格切词，中日韩按字切分，便于逐词比对 */
+  function orderTokens(text, cjk) {
+    const clean = String(text || '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}'\u2019 ]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return [];
+    if (cjk) return clean.replace(/ /g, '').split('');
+    return clean.split(' ');
+  }
+
+  /* 最长公共子序列：返回目标句里被说对的下标 */
+  function orderMatch(target, said) {
+    const n = target.length;
+    const m = said.length;
+    if (!n || !m) return [];
+    const dp = [];
+    for (let i = 0; i <= n; i += 1) dp.push(new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i -= 1) {
+      for (let j = m - 1; j >= 0; j -= 1) {
+        dp[i][j] = target[i] === said[j]
+          ? dp[i + 1][j + 1] + 1
+          : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const hit = [];
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+      if (target[i] === said[j]) { hit.push(i); i += 1; j += 1; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) i += 1;
+      else j += 1;
+    }
+    return hit;
+  }
+
+  function orderGrade(score) {
+    if (score >= 90) return { stars: '★★★', affinity: 5, label: 'Emma 一下就听懂了' };
+    if (score >= 70) return { stars: '★★☆', affinity: 3, label: '能听懂，再清楚一点更好' };
+    if (score >= 40) return { stars: '★☆☆', affinity: 1, label: '有点含糊，Emma 让你再说一遍' };
+    return { stars: '☆☆☆', affinity: 1, label: '这次没太听懂，跟着示范再读一次' };
+  }
+
+  function stopOrderVoice() {
+    if (orderTimer) { clearTimeout(orderTimer); orderTimer = 0; }
+    if (!orderRec) return;
+    const rec = orderRec;
+    orderRec = null;
+    try {
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      rec.stop();
+    } catch (err) { /* noop */ }
+  }
+
+  /* 独立识别实例：不碰聊天输入框的那套逻辑 */
+  function listenOrder(opts) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { if (opts.onUnsupported) opts.onUnsupported('unsupported'); return; }
+    stopOrderVoice();
+    let rec = null;
+    try { rec = new SR(); } catch (err) { rec = null; }
+    if (!rec) { if (opts.onUnsupported) opts.onUnsupported('unsupported'); return; }
+    orderRec = rec;
+    rec.lang = opts.lang || 'en-US';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+
+    let finalText = '';
+    let closed = false;
+    let errorCode = '';
+
+    function close(fn, arg) {
+      if (closed) return;
+      closed = true;
+      if (orderTimer) { clearTimeout(orderTimer); orderTimer = 0; }
+      if (orderRec === rec) orderRec = null;
+      try {
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = null;
+        rec.stop();
+      } catch (err) { /* noop */ }
+      if (fn) fn(arg);
+    }
+
+    rec.onresult = function (event) {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const alt = event.results[i][0];
+        const text = (alt && alt.transcript) || '';
+        if (event.results[i].isFinal) finalText += text;
+        else interim += text;
+      }
+      if (opts.onInterim) opts.onInterim((finalText + interim).trim());
+    };
+
+    rec.onerror = function (event) {
+      errorCode = (event && event.error) || 'error';
+      if (errorCode === 'aborted') return;
+      try { rec.stop(); } catch (err) { /* noop */ }
+    };
+
+    rec.onend = function () {
+      const text = finalText.trim();
+      if (text) { close(opts.onDone, text); return; }
+      if (errorCode === 'not-allowed' || errorCode === 'service-not-allowed') {
+        close(opts.onUnsupported, 'denied');
+        return;
+      }
+      close(opts.onEmpty, errorCode || 'empty');
+    };
+
+    try { rec.start(); } catch (err) { close(opts.onUnsupported, 'unsupported'); return; }
+    orderTimer = setTimeout(function () {
+      try { rec.stop(); } catch (err) { /* noop */ }
+    }, 15000);
+  }
+
+  function renderOrderSpeak(act, opt) {
+    const conf = orderConfig(act);
+    const pack = activePack() || {};
+    const speech = pack.speech || {};
+    const asrLang = speech.asr || 'en-US';
+    const cjk = /^(zh|ja|yue|ko)/i.test(asrLang);
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    stopOrderVoice();
+    els.body.innerHTML = '';
+    els.body.classList.add('activity-body-speak');
+    state.orderDone = false;
+    state.orderAwarded = false;
+
+    const tag = document.createElement('p');
+    tag.className = 'activity-news-label';
+    tag.textContent = '点单台词 · ' + (speech.tts || asrLang);
+    els.body.appendChild(tag);
+
+    const targetEl = document.createElement('p');
+    targetEl.className = 'activity-speak-target';
+    targetEl.textContent = conf.target;
+    els.body.appendChild(targetEl);
+
+    const hint = document.createElement('p');
+    hint.className = 'activity-note';
+    hint.textContent = conf.hint;
+    els.body.appendChild(hint);
+
+    const heardTag = document.createElement('p');
+    heardTag.className = 'activity-news-label';
+    heardTag.textContent = '你说的';
+    els.body.appendChild(heardTag);
+
+    const heard = document.createElement('p');
+    heard.className = 'activity-speak-heard empty';
+    heard.textContent = '还没开始录音。';
+    els.body.appendChild(heard);
+
+    const status = document.createElement('p');
+    status.className = 'activity-note';
+    status.textContent = SR
+      ? '点「开始跟读」，读完自动判断能不能听懂。'
+      : '当前浏览器不支持语音识别，可以用下面的打字输入。';
+    els.body.appendChild(status);
+
+    const result = document.createElement('div');
+    result.className = 'activity-speak-result';
+    els.body.appendChild(result);
+
+    /* 结算文案单独放在结果区之外，重说时不会被清掉 */
+    const reward = document.createElement('div');
+    reward.className = 'activity-speak-result';
+    els.body.appendChild(reward);
+
+    const actions = document.createElement('div');
+    actions.className = 'activity-actions';
+
+    const mic = document.createElement('button');
+    mic.type = 'button';
+    mic.className = 'activity-btn primary';
+    mic.textContent = '🎤 开始跟读';
+    mic.disabled = !SR;
+    actions.appendChild(mic);
+
+    const demo = document.createElement('button');
+    demo.type = 'button';
+    demo.className = 'activity-btn';
+    demo.textContent = '🔊 听示范';
+    demo.addEventListener('click', function () {
+      if (orderRec) {
+        stopOrderVoice();
+        resetMic('🎤 再读一次');
+      }
+      speak(conf.target);
+    });
+    actions.appendChild(demo);
+
+    const typeBtn = document.createElement('button');
+    typeBtn.type = 'button';
+    typeBtn.className = 'activity-btn';
+    typeBtn.textContent = '⌨️ 打字输入';
+    actions.appendChild(typeBtn);
+
+    els.body.appendChild(actions);
+
+    const input = document.createElement('textarea');
+    input.className = 'activity-speak-input';
+    input.rows = 2;
+    input.placeholder = '把你要说的点单写成文字，同样会给出匹配度…';
+    input.hidden = !!SR;
+    els.body.appendChild(input);
+
+    const inputRow = document.createElement('div');
+    inputRow.className = 'activity-actions';
+    inputRow.hidden = !!SR;
+    const submit = document.createElement('button');
+    submit.type = 'button';
+    submit.className = 'activity-btn';
+    submit.textContent = '提交这句';
+    inputRow.appendChild(submit);
+    els.body.appendChild(inputRow);
+
+    function paint(text) {
+      heard.textContent = text || '（正在听…）';
+      heard.classList.toggle('empty', !text);
+    }
+
+    function resetMic(label) {
+      mic.classList.remove('recording');
+      mic.textContent = label || '🎤 再说一次';
+      mic.disabled = false;
+    }
+
+    function showScore(said) {
+      const targetToks = orderTokens(conf.target, cjk);
+      const saidToks = orderTokens(said, cjk);
+      const hit = orderMatch(targetToks, saidToks);
+      const score = targetToks.length
+        ? Math.round(hit.length / targetToks.length * 100)
+        : 0;
+      const grade = orderGrade(score);
+      const missed = targetToks.filter(function (_, i) { return hit.indexOf(i) === -1; });
+
+      result.innerHTML = '';
+      const head = document.createElement('p');
+      head.className = 'activity-speak-score';
+      head.textContent = grade.stars + ' 识别匹配度 ' + score + ' / 100 · ' + grade.label;
+      result.appendChild(head);
+
+      const miss = document.createElement('p');
+      miss.className = 'activity-note ' + (missed.length ? 'bad' : 'good');
+      miss.textContent = missed.length
+        ? '这几个没听清：' + missed.join(cjk ? '' : ' ')
+        : '整句都听清楚了。';
+      result.appendChild(miss);
+
+      if (!state.orderDone) {
+        state.orderDone = true;
+        state.done = true;
+        collect(act.vocab);
+        if (opt && opt.result) {
+          const note = document.createElement('p');
+          note.className = 'activity-note good';
+          note.textContent = opt.result;
+          reward.appendChild(note);
+        }
+        if (!state.orderAwarded && window.DormTalk && window.DormTalk.addAffinity) {
+          state.orderAwarded = true;
+          window.DormTalk.addAffinity(grade.affinity);
+        }
+      }
+      els.body.scrollTop = els.body.scrollHeight;
+    }
+
+    mic.addEventListener('click', function () {
+      if (!SR) return;
+      if (orderRec) {
+        stopOrderVoice();
+        resetMic('🎤 继续跟读');
+        status.textContent = '已停止录音。';
+        return;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      paint('');
+      status.textContent = '正在听…把整句点单读出来。';
+      mic.textContent = '\u23f9 停止';
+      mic.classList.add('recording');
+      listenOrder({
+        lang: asrLang,
+        onInterim: paint,
+        onDone: function (text) {
+          resetMic('🎤 再说一次');
+          paint(text);
+          status.textContent = '识别完成，下面是判分。';
+          showScore(text);
+        },
+        onEmpty: function (code) {
+          resetMic('🎤 重新跟读');
+          status.textContent = code === 'no-speech'
+            ? '没听到声音，靠近麦克风再试一次。'
+            : '这次没录到有效内容，再试一次。';
+        },
+        onUnsupported: function (reason) {
+          resetMic('🎤 语音不可用');
+          mic.disabled = true;
+          input.hidden = false;
+          inputRow.hidden = false;
+          status.textContent = reason === 'denied'
+            ? '麦克风权限被拒绝了，可以改用打字输入。'
+            : '当前环境用不了语音识别（Firefox 或缺少识别服务的网络常见），改用打字输入吧。';
+        }
+      });
+    });
+
+    submit.addEventListener('click', function () {
+      const text = input.value.trim();
+      if (!text) { status.textContent = '先写一句再提交。'; return; }
+      paint(text);
+      status.textContent = '已按文字判分。';
+      showScore(text);
+    });
+
+    typeBtn.addEventListener('click', function () {
+      input.hidden = false;
+      inputRow.hidden = false;
+      input.focus();
+    });
+  }
+
+  /* ---------- 手机点外卖：店铺列表 → 店铺详情 → 通话逐句跟读 ---------- */
+  function renderPhoneOrder(act, opt) {
+    stopOrderVoice();
+    els.body.innerHTML = '';
+    els.body.classList.add('activity-body-order');
+
+    const pack = activePack() || {};
+    const speech = pack.speech || {};
+    const asrLang = speech.asr || 'en-US';
+    const cjk = /^(zh|ja|yue|ko)/i.test(asrLang);
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const phone = document.createElement('div');
+    phone.className = 'order-phone';
+    els.body.appendChild(phone);
+    const screen = document.createElement('div');
+    screen.className = 'order-screen';
+    phone.appendChild(screen);
+
+    let step = 'shops';
+    let shop = null;
+    let itemIndex = 0;
+    let itemDone = [];
+    let statusEl = null;
+
+    function chip(text, cls, onClick) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'order-chip ' + (cls || '');
+      b.textContent = text;
+      if (onClick) b.addEventListener('click', onClick);
+      return b;
+    }
+
+    function header(title, back) {
+      const h = document.createElement('div');
+      h.className = 'order-bar';
+      if (back) h.appendChild(chip('←', 'order-back', back));
+      const t = document.createElement('strong');
+      t.className = 'order-bar-title';
+      t.textContent = title;
+      h.appendChild(t);
+      screen.appendChild(h);
+    }
+
+    function renderShops() {
+      header('🍔 外卖 App');
+      const lead = document.createElement('p');
+      lead.className = 'order-lead';
+      lead.textContent = '附近有这几家店，点一家看看，然后打电话点单。';
+      screen.appendChild(lead);
+      ORDER_SHOPS.forEach(function (s) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'order-shop';
+        const main = document.createElement('span');
+        main.className = 'order-shop-name';
+        main.textContent = s.name;
+        const meta = document.createElement('span');
+        meta.className = 'order-shop-meta';
+        meta.textContent = s.cuisine + ' · ⭐ ' + s.rating;
+        const go = document.createElement('span');
+        go.className = 'order-shop-go';
+        go.textContent = '›';
+        card.appendChild(main);
+        card.appendChild(meta);
+        card.appendChild(go);
+        card.addEventListener('click', function () { shop = s; step = 'shop'; render(); });
+        screen.appendChild(card);
+      });
+    }
+
+    function renderShop() {
+      header(shop.name, function () { shop = null; step = 'shops'; render(); });
+      const meta = document.createElement('p');
+      meta.className = 'order-shop-meta';
+      meta.textContent = shop.cuisine + ' · ⭐ ' + shop.rating;
+      screen.appendChild(meta);
+      const menu = document.createElement('div');
+      menu.className = 'order-menu';
+      shop.items.forEach(function (it) {
+        const row = document.createElement('div');
+        row.className = 'order-menu-item';
+        const en = document.createElement('span');
+        en.textContent = it.en;
+        const zh = document.createElement('em');
+        zh.textContent = it.zh;
+        row.appendChild(en);
+        row.appendChild(zh);
+        menu.appendChild(row);
+      });
+      screen.appendChild(menu);
+      const call = document.createElement('button');
+      call.type = 'button';
+      call.className = 'order-call-btn';
+      call.textContent = '📞 电话订购';
+      call.addEventListener('click', function () {
+        step = 'call';
+        itemIndex = 0;
+        itemDone = shop.items.map(function () { return false; });
+        render();
+      });
+      screen.appendChild(call);
+    }
+
+    function repeatItem(item) {
+      if (!SR || !statusEl) return;
+      if (orderRec) { stopOrderVoice(); statusEl.textContent = '已停止录音。'; return; }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      statusEl.textContent = '正在听…请跟读整句。';
+      listenOrder({
+        lang: asrLang,
+        onInterim: function (t) { statusEl.textContent = t ? ('听到：' + t) : '正在听…'; },
+        onDone: function (text) {
+          const targetToks = orderTokens(item.en, cjk);
+          const saidToks = orderTokens(text, cjk);
+          const hit = orderMatch(targetToks, saidToks);
+          const score = targetToks.length ? Math.round(hit.length / targetToks.length * 100) : 0;
+          const grade = orderGrade(score);
+          if (score >= 60) {
+            statusEl.textContent = grade.stars + ' 匹配 ' + score + ' / 100 · ' + grade.label;
+            markDone();
+          } else {
+            statusEl.textContent = grade.stars + ' 匹配 ' + score + ' / 100 · 再读一次，或点「读完了继续」。';
+          }
+        },
+        onEmpty: function () { statusEl.textContent = '没听清，再读一次。'; },
+        onUnsupported: function () { statusEl.textContent = '语音不可用，点「读完了继续」。'; }
+      });
+    }
+
+    function markDone() {
+      stopOrderVoice();
+      if (itemDone[itemIndex]) { render(); return; }
+      itemDone[itemIndex] = true;
+      if (itemIndex + 1 < shop.items.length) itemIndex += 1;
+      render();
+    }
+
+    function finishOrder() {
+      stopOrderVoice();
+      els.body.innerHTML = '';
+      els.body.classList.remove('activity-body-order');
+      if (window.DormTalk && window.DormTalk.addAffinity) window.DormTalk.addAffinity(3);
+      showResult(opt.result || '电话点单顺利完成，外卖很快就到。', true, act.vocab);
+    }
+
+    function renderCall() {
+      const allDone = itemDone.every(Boolean);
+      header('通话中 · ' + shop.name);
+      const status = document.createElement('p');
+      status.className = 'order-call-status';
+      status.textContent = allDone
+        ? '订单已确认，店家说马上做。'
+        : ('已点 ' + itemDone.filter(Boolean).length + ' / ' + shop.items.length + ' 样，请跟读要买的东西。');
+      screen.appendChild(status);
+
+      const list = document.createElement('div');
+      list.className = 'order-call-list';
+      shop.items.forEach(function (it, i) {
+        const row = document.createElement('div');
+        row.className = 'order-call-item' + (itemDone[i] ? ' done' : '') + (i === itemIndex && !allDone ? ' current' : '');
+        const idx = document.createElement('span');
+        idx.className = 'order-call-idx';
+        idx.textContent = itemDone[i] ? '✓' : String(i + 1);
+        const body = document.createElement('div');
+        body.className = 'order-call-body';
+        const en = document.createElement('span');
+        en.className = 'order-call-en';
+        en.textContent = it.en;
+        const zh = document.createElement('em');
+        zh.className = 'order-call-zh';
+        zh.textContent = it.zh;
+        body.appendChild(en);
+        body.appendChild(zh);
+        row.appendChild(idx);
+        row.appendChild(body);
+        list.appendChild(row);
+      });
+      screen.appendChild(list);
+
+      statusEl = null;
+      if (!allDone) {
+        const it = shop.items[itemIndex];
+        const actions = document.createElement('div');
+        actions.className = 'order-actions';
+        actions.appendChild(chip('🔊 听一下', 'order-listen', function () {
+          if (orderRec) stopOrderVoice();
+          speak(it.en);
+        }));
+        const mic = chip('🎤 跟读', 'order-mic', function () { repeatItem(it); });
+        mic.disabled = !SR;
+        actions.appendChild(mic);
+        actions.appendChild(chip('读完了继续', 'order-skip', function () { markDone(); }));
+        screen.appendChild(actions);
+
+        const hint = document.createElement('p');
+        hint.className = 'order-hint';
+        hint.textContent = SR ? '把这一句读给店家听，读对会打勾。' : '当前浏览器不支持语音识别，可以点「读完了继续」。';
+        screen.appendChild(hint);
+
+        statusEl = document.createElement('p');
+        statusEl.className = 'order-mic-status';
+        screen.appendChild(statusEl);
+      } else {
+        const end = document.createElement('button');
+        end.type = 'button';
+        end.className = 'order-call-btn';
+        end.textContent = '结束通话 · 下单';
+        end.addEventListener('click', finishOrder);
+        screen.appendChild(end);
+      }
+    }
+
+    function render() {
+      screen.innerHTML = '';
+      statusEl = null;
+      if (step === 'shops') renderShops();
+      else if (step === 'shop') renderShop();
+      else if (step === 'call') renderCall();
+    }
+
+    render();
+  }
+
   /* ---------- 各类互动渲染 ---------- */
   function renderChoice(act) {
     act.options.forEach(function (opt) {
@@ -421,6 +1027,12 @@
       btn.textContent = opt.label;
       btn.addEventListener('click', function () {
         els.body.querySelectorAll('.activity-btn').forEach(function (b) { b.disabled = true; });
+
+        // 点外卖：先进跟读判分，其余选项保持原样
+        if (opt.order) {
+          renderOrderSpeak(act, opt);
+          return;
+        }
 
         // 和室友一起吃：让 Emma 走过来 → 横版特写两个人吃饭 → 渐黑 → Emma 回房间
         if (opt.together) {

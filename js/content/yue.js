@@ -254,8 +254,12 @@
       dining: {
         title: '飯廳 · 晚飯',
         sub: '今晚食咩好？',
+        order: {
+          target: '你好，我要點一個大披薩同一杯可樂，唔該。',
+          hint: '對住麥克風讀一次落單句，睇下 Emma 聽唔聽得明。'
+        },
         options: [
-          { label: '叫外賣', result: '外賣30分鐘就到——等餐嗰陣練咗「外賣」同「落單」。' },
+          { label: '叫外賣', order: true, result: '外賣30分鐘就到——等餐嗰陣練咗「外賣」同「落單」。' },
           { label: '自己煮意粉', result: '廚房好香，Emma 出嚟蹭飯，仲讚你煮嘅意粉好味。' },
           { label: '同室友一齊食', together: true, result: '' }
         ]

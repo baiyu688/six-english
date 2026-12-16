@@ -11,6 +11,8 @@ import re
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -20,6 +22,27 @@ DATA_DIR = os.path.join(ROOT, "server_data")
 SAVE_FILE = os.path.join(DATA_DIR, "saves.json")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 LOCK = threading.Lock()
+
+# LLM 代理：前端接口设置把 Base URL 填成 /api/llm，即由本地服务端转发到上游，
+# 从而绕过浏览器直连第三方接口时的 CORS 限制。上游地址优先取请求头
+# X-LLM-Upstream，其次 server_data/llm-config.json 的 upstream，再次环境变量
+# LLM_UPSTREAM。也可用该配置文件替换成任意 OpenAI 兼容网关。
+LLM_CONFIG_FILE = os.path.join(DATA_DIR, "llm-config.json")
+DEFAULT_LLM_UPSTREAM = "https://api.tokenfab.cn/v1"
+
+
+def load_llm_upstream(header_value=None):
+    if header_value and header_value.strip():
+        return header_value.strip()
+    try:
+        with open(LLM_CONFIG_FILE, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+        upstream = str(data.get("upstream") or "").strip()
+        if upstream:
+            return upstream
+    except (OSError, ValueError):
+        pass
+    return os.environ.get("LLM_UPSTREAM", "").strip() or DEFAULT_LLM_UPSTREAM
 
 
 def load_store():
@@ -225,12 +248,75 @@ class SaveHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _proxy_llm(self, parsed, method="POST"):
+        """同源 LLM 代理：把 /api/llm/** 转发到上游 OpenAI 兼容接口，规避浏览器 CORS。"""
+        upstream = load_llm_upstream(self.headers.get("X-LLM-Upstream"))
+        sub_path = parsed.path[len("/api/llm"):] or "/chat/completions"
+        if not sub_path.startswith("/"):
+            sub_path = "/" + sub_path
+        target = upstream.rstrip("/") + sub_path
+        if parsed.query:
+            target += "?" + parsed.query
+
+        body = b""
+        if method == "POST":
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > 2097152:
+                self.send_json(413, {"ok": False, "error": "body too large"})
+                return
+            if length > 0:
+                body = self.rfile.read(length)
+
+        headers = {
+            "Accept": self.headers.get("Accept") or "application/json",
+            "User-Agent": "CET6-Dorm-LLM-Proxy/1.0",
+        }
+        if method == "POST":
+            headers["Content-Type"] = self.headers.get("Content-Type") or "application/json"
+        auth = self.headers.get("Authorization")
+        if auth:
+            headers["Authorization"] = auth
+
+        request = urllib.request.Request(
+            target,
+            data=body if (method == "POST" and body) else None,
+            headers=headers,
+            method=method,
+        )
+
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                resp_body = response.read()
+                status = response.getcode()
+                content_type = response.headers.get("Content-Type") or "application/json"
+        except urllib.error.HTTPError as exc:
+            resp_body = exc.read()
+            status = exc.code
+            content_type = (exc.headers.get("Content-Type") if exc.headers else None) or "application/json"
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            reason = getattr(exc, "reason", exc)
+            self.send_json(502, {"ok": False, "error": "llm upstream error: %s" % reason})
+            return
+
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(resp_body)))
+        self.end_headers()
+        if resp_body:
+            self.wfile.write(resp_body)
+
     def do_OPTIONS(self):
         self.send_response(204)
         self.end_headers()
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/llm" or parsed.path.startswith("/api/llm/"):
+            self._proxy_llm(parsed, "GET")
+            return
         if parsed.path == "/api/health":
             self.send_json(200, {"ok": True, "time": utc_now()})
             return
@@ -249,6 +335,9 @@ class SaveHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/llm" or parsed.path.startswith("/api/llm/"):
+            self._proxy_llm(parsed, "POST")
+            return
         if parsed.path != "/api/save":
             self.send_json(404, {"ok": False, "error": "not found"})
             return
