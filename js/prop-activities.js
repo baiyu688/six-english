@@ -405,6 +405,7 @@
     clearInterval(timer);
     stopOrderVoice();
     if (els.body) els.body.classList.remove('activity-body-speak');
+    if (els.body) els.body.classList.remove('activity-body-order');
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     currentId = null;
     current = null;
@@ -1028,9 +1029,9 @@
       btn.addEventListener('click', function () {
         els.body.querySelectorAll('.activity-btn').forEach(function (b) { b.disabled = true; });
 
-        // 点外卖：先进跟读判分，其余选项保持原样
+        // 点外卖：手机点餐 → 店铺详情 → 电话订购 → 通话逐句跟读
         if (opt.order) {
-          renderOrderSpeak(act, opt);
+          renderPhoneOrder(act, opt);
           return;
         }
 
