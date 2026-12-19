@@ -205,6 +205,33 @@ def sanitize_record(payload, previous):
         affinity = 0
     affinity = max(0, min(100, affinity))
 
+    try:
+        delivery_at = int(payload.get("deliveryAt", prev.get("deliveryAt", 0)) or 0)
+    except (TypeError, ValueError):
+        delivery_at = 0
+    delivery_at = max(0, delivery_at)
+
+    inventory_in = payload.get("inventory", prev.get("inventory", []))
+    inventory = []
+    if isinstance(inventory_in, list):
+        for item in inventory_in:
+            sid = str(item).strip()[:24]
+            if sid and len(inventory) < 40:
+                inventory.append(sid)
+
+    fridge_in = payload.get("fridge", prev.get("fridge", {}))
+    fridge = {}
+    if isinstance(fridge_in, dict):
+        for key, value in fridge_in.items():
+            k = str(key).strip()[:24]
+            if not k:
+                continue
+            try:
+                n = int(value)
+            except (TypeError, ValueError):
+                n = 0
+            fridge[k] = max(0, min(20, n))
+
     return {
         "version": 2,
         "gender": gender,
@@ -212,6 +239,9 @@ def sanitize_record(payload, previous):
         "name": name,
         "avatar": avatar,
         "affinity": affinity,
+        "deliveryAt": delivery_at,
+        "inventory": inventory,
+        "fridge": fridge,
         "appearance": appearance,
         "x": round(x, 2),
         "y": round(y, 2),

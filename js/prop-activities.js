@@ -32,7 +32,8 @@
     fridge: {
       title: '冰箱 · 早餐',
       sub: '冰箱里还剩这些，挑两样做早餐：',
-      kind: 'pick2',
+      kind: 'fridge',
+      stock: ['milk', 'egg', 'bread', 'yogurt', 'tomato', 'cheese'],
       vocab: ['nutritious', 'ingredient', 'protein'],
       items: ['牛奶 milk', '鸡蛋 eggs', '意大利面 pasta', '酸奶 yogurt'],
       valid: [['牛奶', '鸡蛋'], ['牛奶', '酸奶'], ['鸡蛋', '牛奶'], ['酸奶', '牛奶']],
@@ -48,6 +49,11 @@
       labels: ['搓一下…', '再搓一下…', '冲干净！'],
       doneText: '杯子锃亮。做家务用的都是实用词，顺手记住了。'
     },
+    'kitchen-table': {
+      title: '厨房 · 做饭',
+      sub: '用物品栏里的食材，做点吃的吧。',
+      kind: 'cook'
+    },
     dining: {
       title: '餐桌 · 晚饭',
       sub: '今晚吃什么好？',
@@ -60,8 +66,7 @@
       },
       options: [
         { label: '点外卖', order: true, result: '外卖 30 分钟送达——等餐的时间把 delivery 和 order 都练了一遍。' },
-        { label: '自己做 pasta', result: '厨房飘香，Emma 出来蹭饭，还夸你煮的意面 nutritious。' },
-        { label: '和室友一起吃', together: true, result: '' }
+        { label: '自己做', hint: '请去冰箱拿食材做吃的' }
       ]
     },
     tv: {
@@ -381,10 +386,30 @@
         (act.unsupportedText || activeUi().unsupportedActivity || '当前语言暂未开放这个互动。') + '</p>';
       return;
     }
+    // 做好的菜：端到餐桌后在这里放下，再选自吃还是等 Emma 一起
+    if (id === 'dining' && window.DormTalk && window.DormTalk.getDish) {
+      const dish = window.DormTalk.getDish();
+      if (dish && dish.id && (dish.stage === 'carried' || dish.stage === 'dining')) {
+        if (dish.stage === 'carried' && window.DormTalk.setDish) {
+          window.DormTalk.setDish('dining', dish.id);
+          if (ctx && ctx.toast) ctx.toast('把「' + dish.meta.name + '」放到了餐桌上');
+        }
+        renderDishChoice(act, dish);
+        return;
+      }
+    }
+    // 外卖已送达：餐桌改为「自己吃 / 和室友一起吃」
+    if (id === 'dining' && window.DormTalk && window.DormTalk.deliveryReady && window.DormTalk.deliveryReady()) {
+      try { renderDiningArrived(act); }
+      catch (err) { els.body.innerHTML = '<p class="activity-note bad">这个互动出了点问题，稍后再试。</p>'; }
+      return;
+    }
     // 渲染异常时自动收起弹框并恢复游戏，避免「点不动」卡死
     try {
       if (act.kind === 'choice') renderChoice(act);
       else if (act.kind === 'pick2') renderPick2(act);
+      else if (act.kind === 'fridge') renderFridge(act);
+      else if (act.kind === 'cook') renderCook(act);
       else if (act.kind === 'clicks') renderClicks(act);
       else if (act.kind === 'quiz') renderQuiz(act, act.questions);
       else if (act.kind === 'cloze') renderCloze(act, act.passages);
@@ -402,6 +427,7 @@
     ensureEls();
     if (!els.modal || els.modal.hidden) return;
     els.modal.hidden = true;
+    els.modal.classList.remove('cook-full');
     clearInterval(timer);
     stopOrderVoice();
     if (els.body) els.body.classList.remove('activity-body-speak');
@@ -818,6 +844,48 @@
     let itemIndex = 0;
     let itemDone = [];
     let statusEl = null;
+    let callSeconds = 0;
+    let callTimerId = null;
+    let monitorEl = null;
+
+    function fmtDur(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return m + ':' + s;
+    }
+
+    function startCallTimer() {
+      stopCallTimer();
+      callSeconds = 0;
+      callTimerId = setInterval(function () {
+        callSeconds += 1;
+        const el = document.getElementById('orderCallTimer');
+        if (el) el.textContent = fmtDur(callSeconds);
+      }, 1000);
+    }
+
+    function stopCallTimer() {
+      if (callTimerId) {
+        clearInterval(callTimerId);
+        callTimerId = null;
+      }
+    }
+
+    function statusBar() {
+      const bar = document.createElement('div');
+      bar.className = 'order-statusbar';
+      const now = new Date();
+      const time = document.createElement('span');
+      time.className = 'order-statusbar-time';
+      time.textContent = String(now.getHours()).padStart(2, '0') + ':' +
+        String(now.getMinutes()).padStart(2, '0');
+      const ico = document.createElement('span');
+      ico.className = 'order-statusbar-ico';
+      ico.textContent = '📶 🔋';
+      bar.appendChild(time);
+      bar.appendChild(ico);
+      return bar;
+    }
 
     function chip(text, cls, onClick) {
       const b = document.createElement('button');
@@ -894,6 +962,7 @@
         step = 'call';
         itemIndex = 0;
         itemDone = shop.items.map(function () { return false; });
+        startCallTimer();
         render();
       });
       screen.appendChild(call);
@@ -901,18 +970,23 @@
 
     function repeatItem(item) {
       if (!SR || !statusEl) return;
-      if (orderRec) { stopOrderVoice(); statusEl.textContent = '已停止录音。'; return; }
+      if (orderRec) { stopOrderVoice(); if (monitorEl) monitorEl.dataset.state = 'idle'; statusEl.textContent = '已停止录音。'; return; }
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (monitorEl) monitorEl.dataset.state = 'listening';
       statusEl.textContent = '正在听…请跟读整句。';
       listenOrder({
         lang: asrLang,
-        onInterim: function (t) { statusEl.textContent = t ? ('听到：' + t) : '正在听…'; },
+        onInterim: function (t) {
+          if (monitorEl) monitorEl.dataset.state = t ? 'sound' : 'quiet';
+          statusEl.textContent = t ? ('听到：' + t) : '正在听…';
+        },
         onDone: function (text) {
           const targetToks = orderTokens(item.en, cjk);
           const saidToks = orderTokens(text, cjk);
           const hit = orderMatch(targetToks, saidToks);
           const score = targetToks.length ? Math.round(hit.length / targetToks.length * 100) : 0;
           const grade = orderGrade(score);
+          if (monitorEl) monitorEl.dataset.state = 'idle';
           if (score >= 60) {
             statusEl.textContent = grade.stars + ' 匹配 ' + score + ' / 100 · ' + grade.label;
             markDone();
@@ -920,8 +994,8 @@
             statusEl.textContent = grade.stars + ' 匹配 ' + score + ' / 100 · 再读一次，或点「读完了继续」。';
           }
         },
-        onEmpty: function () { statusEl.textContent = '没听清，再读一次。'; },
-        onUnsupported: function () { statusEl.textContent = '语音不可用，点「读完了继续」。'; }
+        onEmpty: function () { if (monitorEl) monitorEl.dataset.state = 'idle'; statusEl.textContent = '没听清，再读一次。'; },
+        onUnsupported: function () { if (monitorEl) monitorEl.dataset.state = 'idle'; statusEl.textContent = '语音不可用，点「读完了继续」。'; }
       });
     }
 
@@ -935,20 +1009,48 @@
 
     function finishOrder() {
       stopOrderVoice();
-      els.body.innerHTML = '';
-      els.body.classList.remove('activity-body-order');
+      stopCallTimer();
       if (window.DormTalk && window.DormTalk.addAffinity) window.DormTalk.addAffinity(3);
-      showResult(opt.result || '电话点单顺利完成，外卖很快就到。', true, act.vocab);
+      // 下单后开始配送倒计时（头像旁的时钟），到点在餐桌取餐
+      if (window.DormTalk && window.DormTalk.startDelivery) window.DormTalk.startDelivery(20);
+      collect(act.vocab);
+      closeActivity();
+      if (window.DormTalk && window.DormTalk.toast) {
+        window.DormTalk.toast('下单成功！约 20 秒后送到，留意头像旁的倒计时。');
+      }
     }
 
     function renderCall() {
       const allDone = itemDone.every(Boolean);
-      header('通话中 · ' + shop.name);
+      monitorEl = null;
+
+      // 通话界面头部：商家头像 / 名称 / 状态 / 计时
+      const head = document.createElement('div');
+      head.className = 'order-call-head';
+      const avatar = document.createElement('div');
+      avatar.className = 'order-call-avatar';
+      avatar.textContent = (shop.name || '店').trim().charAt(0);
+      const nm = document.createElement('div');
+      nm.className = 'order-call-name';
+      nm.textContent = shop.name;
+      const stateEl = document.createElement('div');
+      stateEl.className = 'order-call-state';
+      stateEl.textContent = allDone ? '订单已确认' : '正在通话';
+      const timerEl = document.createElement('div');
+      timerEl.className = 'order-call-timer';
+      timerEl.id = 'orderCallTimer';
+      timerEl.textContent = fmtDur(callSeconds);
+      head.appendChild(avatar);
+      head.appendChild(nm);
+      head.appendChild(stateEl);
+      head.appendChild(timerEl);
+      screen.appendChild(head);
+
       const status = document.createElement('p');
       status.className = 'order-call-status';
       status.textContent = allDone
-        ? '订单已确认，店家说马上做。'
-        : ('已点 ' + itemDone.filter(Boolean).length + ' / ' + shop.items.length + ' 样，请跟读要买的东西。');
+        ? '店家说马上做，外卖很快送到。'
+        : ('要点 ' + shop.items.length + ' 样，已确认 ' + itemDone.filter(Boolean).length + ' 样，请逐句读给店家听。');
       screen.appendChild(status);
 
       const list = document.createElement('div');
@@ -978,39 +1080,58 @@
       statusEl = null;
       if (!allDone) {
         const it = shop.items[itemIndex];
-        const actions = document.createElement('div');
-        actions.className = 'order-actions';
-        actions.appendChild(chip('🔊 听一下', 'order-listen', function () {
+        const controls = document.createElement('div');
+        controls.className = 'order-call-controls';
+        controls.appendChild(chip('🔊 听一下', 'order-listen', function () {
           if (orderRec) stopOrderVoice();
           speak(it.en);
         }));
         const mic = chip('🎤 跟读', 'order-mic', function () { repeatItem(it); });
         mic.disabled = !SR;
-        actions.appendChild(mic);
-        actions.appendChild(chip('读完了继续', 'order-skip', function () { markDone(); }));
-        screen.appendChild(actions);
+        controls.appendChild(mic);
+        controls.appendChild(chip('✔ 读完了', 'order-skip', function () { markDone(); }));
+        screen.appendChild(controls);
 
         const hint = document.createElement('p');
         hint.className = 'order-hint';
-        hint.textContent = SR ? '把这一句读给店家听，读对会打勾。' : '当前浏览器不支持语音识别，可以点「读完了继续」。';
+        hint.textContent = SR ? '把这一句读给店家听，读对会打勾。' : '当前浏览器不支持语音识别，可以点「读完了」。';
         screen.appendChild(hint);
 
-        statusEl = document.createElement('p');
-        statusEl.className = 'order-mic-status';
-        screen.appendChild(statusEl);
+        const monitor = document.createElement('div');
+        monitor.className = 'voice-monitor order-call-monitor';
+        monitor.dataset.state = 'idle';
+        const dot = document.createElement('span');
+        dot.className = 'voice-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        const vstatus = document.createElement('span');
+        vstatus.className = 'voice-status';
+        vstatus.textContent = SR ? '点「跟读」开始录音' : '当前浏览器不支持语音识别';
+        monitor.appendChild(dot);
+        monitor.appendChild(vstatus);
+        screen.appendChild(monitor);
+        monitorEl = monitor;
+        statusEl = vstatus;
       } else {
-        const end = document.createElement('button');
-        end.type = 'button';
-        end.className = 'order-call-btn';
-        end.textContent = '结束通话 · 下单';
-        end.addEventListener('click', finishOrder);
-        screen.appendChild(end);
+        const hang = document.createElement('button');
+        hang.type = 'button';
+        hang.className = 'order-hangup';
+        const circle = document.createElement('span');
+        circle.className = 'order-hangup-btn';
+        circle.textContent = '📴';
+        const txt = document.createElement('span');
+        txt.className = 'order-hangup-label';
+        txt.textContent = '结束通话 · 下单';
+        hang.appendChild(circle);
+        hang.appendChild(txt);
+        hang.addEventListener('click', finishOrder);
+        screen.appendChild(hang);
       }
     }
 
     function render() {
       screen.innerHTML = '';
       statusEl = null;
+      screen.appendChild(statusBar());
       if (step === 'shops') renderShops();
       else if (step === 'shop') renderShop();
       else if (step === 'call') renderCall();
@@ -1020,6 +1141,604 @@
   }
 
   /* ---------- 各类互动渲染 ---------- */
+  /* ---------- 外卖送达后的餐桌：自己吃 / 和室友一起吃 ---------- */
+  function renderDiningArrived(act) {
+    els.title.textContent = '餐桌 · 外卖到了';
+    els.sub.textContent = '热腾腾的外卖已经放在桌上，开动吧！';
+    els.body.innerHTML = '';
+    const note = document.createElement('p');
+    note.className = 'activity-note';
+    note.textContent = '餐品在桌上。要自己吃，还是叫上 Emma 一起吃？';
+    els.body.appendChild(note);
+    renderChoice({
+      vocab: act.vocab,
+      options: [
+        { label: '自己吃', delivery: true, solo: true, result: '一个人干掉整份外卖，边吃边把 delivery 记牢了。' },
+        { label: '和室友一起吃', delivery: true, together: true, result: '' }
+      ]
+    });
+  }
+
+  function renderFridge(act) {
+    els.title.textContent = '冰箱 · 特写';
+    els.sub.textContent = '拉开冰箱门，抽屉也能拉开；食材一个一个拿，牛奶酸奶可以直接喝。';
+    els.body.innerHTML = '';
+
+    const meta = function (id) {
+      return (window.DormTalk && window.DormTalk.foodMeta)
+        ? window.DormTalk.foodMeta(id) : { name: id, emoji: '🍽️' };
+    };
+    const getStock = function () {
+      return (window.DormTalk && window.DormTalk.getFridge) ? window.DormTalk.getFridge() : {};
+    };
+    let stock = getStock();
+    let drawerOpen = false;
+
+    function el(tag, cls) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      return n;
+    }
+
+    // 立体开门舞台
+    const stage = el('div', 'fridge-stage');
+    const body = el('div', 'fridge-body');
+
+    const freezer = el('div', 'fridge-freezer');
+    const fzLabel = el('span', 'fridge-fz-label');
+    fzLabel.textContent = '❄ 冷冻室';
+    freezer.appendChild(fzLabel);
+    body.appendChild(freezer);
+
+    const interior = el('div', 'fridge-interior');
+    const light = el('div', 'fridge-light');
+    interior.appendChild(light);
+    const shelves = el('div', 'fridge-shelves');
+    interior.appendChild(shelves);
+    const drawerZone = el('div', 'fridge-drawer-zone');
+    interior.appendChild(drawerZone);
+    body.appendChild(interior);
+
+    const door = el('div', 'fridge-door');
+    const doorPanel = el('div', 'fridge-door-panel');
+    const doorHandle = el('div', 'fridge-door-handle');
+    const doorTag = el('div', 'fridge-door-tag');
+    doorTag.textContent = 'OPEN';
+    doorPanel.appendChild(doorHandle);
+    doorPanel.appendChild(doorTag);
+    door.appendChild(doorPanel);
+
+    stage.appendChild(body);
+    stage.appendChild(door);
+    els.body.appendChild(stage);
+
+    function showCup(emoji, name) {
+      const cup = el('div', 'fridge-cup');
+      cup.textContent = emoji;
+      stage.appendChild(cup);
+      setTimeout(function () {
+        if (cup.parentNode) cup.parentNode.removeChild(cup);
+      }, 1300);
+      if (window.DormTalk && window.DormTalk.toast) {
+        window.DormTalk.toast('倒了一杯' + name + '，咕嘟咕嘟喝掉了');
+      }
+    }
+
+    function itemEl(id) {
+      const m = meta(id);
+      const n = stock[id] || 0;
+      const box = el('div', 'fridge-item' + (n <= 0 ? ' empty' : ''));
+      const em = el('span', 'fridge-emoji');
+      em.textContent = m.emoji;
+      const nm = el('span', 'fridge-name');
+      nm.textContent = m.name;
+      const ct = el('span', 'fridge-count');
+      ct.textContent = '×' + n;
+      box.appendChild(em);
+      box.appendChild(nm);
+      box.appendChild(ct);
+
+      if (n > 0) {
+        box.addEventListener('click', function (event) {
+          if (event.target.closest && event.target.closest('.fridge-drink')) return;
+          if (window.DormTalk && window.DormTalk.takeFridge && window.DormTalk.takeFridge(id)) {
+            stock = getStock();
+            paint();
+            if (window.DormTalk.toast) window.DormTalk.toast('拿了 1 个' + m.name + '，放进物品栏');
+          }
+        });
+      }
+
+      if (id === 'milk' || id === 'yogurt') {
+        const drink = el('button', 'fridge-drink');
+        drink.type = 'button';
+        drink.textContent = '喝一杯';
+        drink.disabled = n <= 0;
+        drink.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (!(window.DormTalk && window.DormTalk.drinkFridge)) return;
+          if (window.DormTalk.drinkFridge(id)) {
+            stock = getStock();
+            paint();
+            showCup(m.emoji, m.name);
+          }
+        });
+        box.appendChild(drink);
+      }
+      return box;
+    }
+
+    function paint() {
+      shelves.innerHTML = '';
+      [['milk', 'yogurt', 'egg'], ['bread', 'cheese', 'pasta']].forEach(function (ids) {
+        const shelf = el('div', 'fridge-shelf');
+        ids.forEach(function (id) { shelf.appendChild(itemEl(id)); });
+        shelves.appendChild(shelf);
+      });
+
+      drawerZone.innerHTML = '';
+      const drawer = el('button', 'fridge-drawer' + (drawerOpen ? ' open' : ''));
+      drawer.type = 'button';
+      const lbl = el('span', 'drawer-label');
+      lbl.textContent = '🥬 果蔬抽屉';
+      const arrow = el('span', 'drawer-arrow');
+      arrow.textContent = drawerOpen ? '▾' : '▸';
+      drawer.appendChild(lbl);
+      drawer.appendChild(arrow);
+      drawer.addEventListener('click', function () {
+        drawerOpen = !drawerOpen;
+        paint();
+      });
+      drawerZone.appendChild(drawer);
+
+      if (drawerOpen) {
+        const content = el('div', 'fridge-drawer-content');
+        ['tomato', 'lettuce'].forEach(function (id) {
+          content.appendChild(itemEl(id));
+        });
+        drawerZone.appendChild(content);
+      }
+    }
+
+    paint();
+
+    const restock = document.createElement('button');
+    restock.type = 'button';
+    restock.className = 'activity-btn restock-btn';
+    restock.textContent = '补充食材';
+    restock.addEventListener('click', function () {
+      if (window.DormTalk && window.DormTalk.restockFridge) {
+        window.DormTalk.restockFridge();
+        stock = getStock();
+        paint();
+        if (window.DormTalk.toast) window.DormTalk.toast('冰箱补满了！');
+      }
+    });
+    els.body.appendChild(restock);
+
+    const note = el('p', 'activity-note');
+    note.textContent = '点食材拿 1 个到物品栏；牛奶和酸奶可以点「喝一杯」直接喝。之后去厨房岛台做饭。';
+    els.body.appendChild(note);
+  }
+
+  function renderCook(act) {
+    els.title.textContent = '厨房 · 做菜';
+    els.sub.textContent = '底部是物品栏，中间是用具；按步骤把食材或用具移到目标用具上。';
+    els.body.innerHTML = '';
+    if (els.modal) els.modal.classList.add('cook-full');
+
+    const meta = function (id) {
+      return (window.DormTalk && window.DormTalk.foodMeta)
+        ? window.DormTalk.foodMeta(id) : { name: id, emoji: '🍽️' };
+    };
+    const el = function (tag, cls) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      return n;
+    };
+    const toast = function (msg) {
+      if (window.DormTalk && window.DormTalk.toast) window.DormTalk.toast(msg);
+    };
+    const getCounts = function () {
+      return (window.DormTalk && window.DormTalk.getInventoryCounts)
+        ? window.DormTalk.getInventoryCounts() : {};
+    };
+
+    /* 用具在台面上的摆放位置（x/y 为百分比），模拟真实厨房台面 */
+    const TOOLS = {
+      board: { emoji: '🟫', name: '菜板', x: 12, y: 64, scale: 1.2 },
+      knife: { emoji: '🔪', name: '刀', x: 22, y: 83, scale: .95 },
+      bowl: { emoji: '🥣', name: '碗', x: 34, y: 57, scale: 1.05 },
+      chopsticks: { emoji: '🥢', name: '筷子', x: 47, y: 77, scale: .95 },
+      pot: { emoji: '🍳', name: '锅', x: 66, y: 61, scale: 1.45 },
+      plate: { emoji: '🍽️', name: '盘子', x: 86, y: 76, scale: 1.15 }
+    };
+
+    const RECIPES = [
+      {
+        id: 'cooked-egg',
+        name: '西红柿炒蛋', emoji: '🍳', needs: ['egg', 'tomato'],
+        steps: [
+          { src: { item: 'egg' }, dst: 'bowl', text: '把鸡蛋打进碗里' },
+          { src: { tool: 'chopsticks' }, dst: 'bowl', text: '用筷子把蛋液搅匀', auto: 'stir' },
+          { src: { item: 'tomato' }, dst: 'board', text: '把番茄放到菜板上' },
+          { src: { tool: 'knife' }, dst: 'board', text: '用刀把番茄切成块', auto: 'stir' },
+          { src: { tool: 'bowl' }, dst: 'pot', text: '把蛋液倒进锅里煎' },
+          { src: { tool: 'pot' }, dst: 'plate', text: '把西红柿炒蛋装盘' }
+        ]
+      },
+      {
+        id: 'cooked-sandwich',
+        name: '三明治', emoji: '🥪', needs: ['bread', 'lettuce'],
+        steps: [
+          { src: { item: 'bread' }, dst: 'board', text: '把面包放到菜板上' },
+          { src: { item: 'lettuce' }, dst: 'board', text: '把生菜铺到面包上' },
+          { src: { tool: 'knife' }, dst: 'board', text: '用刀把三明治切开', auto: 'stir' },
+          { src: { tool: 'board' }, dst: 'plate', text: '把三明治移到盘子里' }
+        ]
+      },
+      {
+        id: 'cooked-pasta',
+        name: '芝士意面', emoji: '🍝', needs: ['pasta', 'cheese'],
+        steps: [
+          { src: { item: 'pasta' }, dst: 'pot', text: '把意面放进锅里' },
+          { src: { item: 'cheese' }, dst: 'pot', text: '往锅里撒芝士' },
+          { src: { tool: 'chopsticks' }, dst: 'pot', text: '用筷子把意面拌匀', auto: 'stir' },
+          { src: { tool: 'pot' }, dst: 'plate', text: '把芝士意面装盘' }
+        ]
+      }
+    ];
+
+    // 顶部步骤提示
+    const head = el('div', 'cook-head');
+    const instr = el('div', 'cook-instruction');
+    instr.textContent = '先在桌面上选一道菜谱';
+    const hint = el('div', 'cook-hint');
+    hint.textContent = '按住食材或餐具，拖到目标上松手';
+    head.appendChild(instr);
+    head.appendChild(hint);
+    els.body.appendChild(head);
+
+    // 桌面场景：后墙 + 台面，所有用具都摆在台面上
+    const desk = el('div', 'cook-desk');
+    const wall = el('div', 'desk-wall');
+    wall.appendChild(el('span', 'desk-window'));
+    wall.appendChild(el('span', 'desk-tile'));
+    const surface = el('div', 'desk-surface');
+    const rim = el('div', 'desk-rim');
+    desk.appendChild(wall);
+    desk.appendChild(surface);
+    desk.appendChild(rim);
+    els.body.appendChild(desk);
+
+    const toolEls = {};
+    ['board', 'knife', 'bowl', 'chopsticks', 'pot', 'plate'].forEach(function (id) {
+      const t = TOOLS[id];
+      const b = el('button', 'cook-tool');
+      b.type = 'button';
+      b.dataset.tool = id;
+      b.style.left = t.x + '%';
+      b.style.top = t.y + '%';
+      b.style.setProperty('--tool-scale', t.scale);
+      const art = el('span', 'tool-art');
+      if (id === 'board') {
+        // 菜板用 CSS 画，别用木头 emoji
+        art.appendChild(el('span', 'tool-board'));
+      } else {
+        const ico = el('span', 'tool-ico');
+        ico.textContent = t.emoji;
+        art.appendChild(ico);
+      }
+      const hold = el('span', 'tool-hold');
+      art.appendChild(hold);
+      const nm = el('span', 'tool-name');
+      nm.textContent = t.name;
+      b.appendChild(art);
+      b.appendChild(nm);
+      b.addEventListener('pointerdown', function (event) {
+        beginDrag(event, 'tool', id, b);
+      });
+      toolEls[id] = b;
+      desk.appendChild(b);
+    });
+
+    // 菜谱浮层：选完即隐藏，不占版面
+    const menu = el('div', 'cook-menu');
+    const menuTitle = el('div', 'menu-title');
+    menuTitle.textContent = '今天做什么菜？';
+    const menuList = el('div', 'cook-menu-list');
+    menu.appendChild(menuTitle);
+    menu.appendChild(menuList);
+    desk.appendChild(menu);
+
+    // 底部物品栏
+    const invBar = el('div', 'cook-inventory');
+    const invTag = el('span', 'inv-tag');
+    invTag.textContent = '物品栏';
+    const invList = el('div', 'inv-list');
+    invBar.appendChild(invTag);
+    invBar.appendChild(invList);
+    els.body.appendChild(invBar);
+
+    let recipe = null;
+    let step = 0;
+    let busy = false;
+    let drag = null;
+
+    function clearHints() {
+      desk.querySelectorAll('.cook-tool').forEach(function (t) {
+        t.classList.remove('drop-ok', 'drop-bad', 'drop-target');
+      });
+      invList.querySelectorAll('.inv-chip').forEach(function (c) {
+        c.classList.remove('dragging');
+      });
+    }
+
+    function refreshInstruction() {
+      if (!recipe) {
+        instr.textContent = '先在桌面上选一道菜谱';
+        return;
+      }
+      if (step >= recipe.steps.length) {
+        instr.textContent = '做好了！';
+        return;
+      }
+      const st = recipe.steps[step];
+      instr.innerHTML = '<b>第 ' + (step + 1) + '</b> / ' + recipe.steps.length + '：' + st.text;
+    }
+
+    function renderInventory() {
+      invList.innerHTML = '';
+      const counts = getCounts();
+      const ids = Object.keys(counts);
+      if (!ids.length) {
+        const empty = el('span', 'inv-empty');
+        empty.textContent = '物品栏是空的，先去冰箱拿食材';
+        invList.appendChild(empty);
+        return;
+      }
+      ids.forEach(function (id) {
+        const m = meta(id);
+        const chip = el('button', 'inv-chip');
+        chip.type = 'button';
+        chip.dataset.item = id;
+        const em = el('span', 'chip-emoji');
+        em.textContent = m.emoji;
+        const nm = el('span', 'chip-name');
+        nm.textContent = m.name;
+        const ct = el('span', 'chip-count');
+        ct.textContent = '×' + counts[id];
+        chip.appendChild(em);
+        chip.appendChild(nm);
+        chip.appendChild(ct);
+        chip.addEventListener('pointerdown', function (event) {
+          beginDrag(event, 'item', id, chip);
+        });
+        invList.appendChild(chip);
+      });
+    }
+
+    function fly(fromEl, toEl, icon) {
+      if (!fromEl || !toEl) return;
+      const a = fromEl.getBoundingClientRect();
+      const b = toEl.getBoundingClientRect();
+      const f = el('div', 'cook-fly');
+      f.textContent = icon;
+      f.style.left = (a.left + a.width / 2) + 'px';
+      f.style.top = (a.top + a.height / 2) + 'px';
+      document.body.appendChild(f);
+      requestAnimationFrame(function () {
+        f.style.transform = 'translate(' +
+          (b.left + b.width / 2 - a.left - a.width / 2) + 'px,' +
+          (b.top + b.height / 2 - a.top - a.height / 2) + 'px) scale(1.3)';
+        f.style.opacity = '0.2';
+      });
+      setTimeout(function () {
+        if (f.parentNode) f.parentNode.removeChild(f);
+      }, 520);
+    }
+
+    function perform(st, fromEl, toEl, instant) {
+      busy = true;
+      const src = st.src;
+      const icon = src.item ? meta(src.item).emoji : TOOLS[src.tool].emoji;
+      if (!instant) fly(fromEl, toEl, icon);
+
+      setTimeout(function () {
+        const hold = toEl.querySelector('.tool-hold');
+        if (hold) {
+          const span = el('span', 'hold-item');
+          span.textContent = icon;
+          hold.appendChild(span);
+        }
+
+        if (src.item && window.DormTalk && window.DormTalk.removeInventory) {
+          window.DormTalk.removeInventory([src.item]);
+          renderInventory();
+        }
+
+        if (st.auto === 'stir') {
+          toEl.classList.add('stir');
+          setTimeout(function () { toEl.classList.remove('stir'); }, 700);
+        }
+
+        step += 1;
+
+        if (step >= recipe.steps.length) {
+          const plateEl = toolEls.plate;
+          const hold = plateEl.querySelector('.tool-hold');
+          if (hold) {
+            hold.innerHTML = '';
+            const dish = el('span', 'hold-dish');
+            dish.textContent = recipe.emoji;
+            hold.appendChild(dish);
+          }
+          // 做好的菜先摆在厨房岛台上，等玩家端到餐桌
+          if (window.DormTalk && window.DormTalk.setDish) {
+            window.DormTalk.setDish('kitchen', recipe.id);
+          }
+          instr.innerHTML = '<b>完成</b>：' + recipe.emoji + ' ' + recipe.name +
+            ' 已经放在厨房桌上了，去把它端到外面的餐桌。';
+          toast(recipe.name + '做好了，已经摆在厨房桌上');
+        } else {
+          refreshInstruction();
+        }
+        busy = false;
+      }, instant ? 120 : 460);
+    }
+
+    function moveGhost(x, y) {
+      if (!drag) return;
+      drag.el.style.left = x + 'px';
+      drag.el.style.top = y + 'px';
+    }
+
+    function endDrag() {
+      if (drag && drag.el && drag.el.parentNode) drag.el.parentNode.removeChild(drag.el);
+      clearHints();
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      drag = null;
+    }
+
+    function onPointerMove(event) {
+      if (!drag) return;
+      moveGhost(event.clientX, event.clientY);
+      desk.querySelectorAll('.cook-tool').forEach(function (t) {
+        t.classList.remove('drop-ok', 'drop-bad');
+      });
+      drag.tool = null;
+      if (!recipe) return;
+      const st = recipe.steps[step];
+      if (!st) return;
+      const under = document.elementFromPoint(event.clientX, event.clientY);
+      const tool = under && under.closest ? under.closest('.cook-tool') : null;
+      if (!tool) return;
+      if (tool.dataset.tool === st.dst) {
+        tool.classList.add('drop-ok');
+        drag.tool = tool;
+      } else {
+        tool.classList.add('drop-bad');
+      }
+    }
+
+    function onPointerCancel() {
+      endDrag();
+    }
+
+    function onPointerUp(event) {
+      if (!drag) return;
+      moveGhost(event.clientX, event.clientY);
+      const info = drag;
+      const target = info.tool;
+      endDrag();
+      if (!target || !recipe) return;
+      const st = recipe.steps[step];
+      if (!st) return;
+      const match = info.kind === 'item'
+        ? st.src.item === info.id
+        : st.src.tool === info.id;
+      if (!match) {
+        const label = info.kind === 'item' ? meta(info.id).name : TOOLS[info.id].name;
+        toast('这一步用不到「' + label + '」');
+        return;
+      }
+      perform(st, info.source, target, true);
+    }
+
+    /* 拖拽：按住食材或餐具，拖到目标用具上松手 */
+    function beginDrag(event, kind, id, sourceEl) {
+      if (!recipe) { toast('先在桌面上选一道菜谱'); return; }
+      if (busy || drag) return;
+      if (event.button != null && event.button !== 0) return;
+      const st = recipe.steps[step];
+      if (!st) return;
+      event.preventDefault();
+
+      const icon = kind === 'item' ? meta(id).emoji : TOOLS[id].emoji;
+      const ghost = el('div', 'cook-drag');
+      ghost.textContent = icon;
+      document.body.appendChild(ghost);
+      drag = { kind: kind, id: id, el: ghost, source: sourceEl, tool: null };
+      moveGhost(event.clientX, event.clientY);
+      sourceEl.classList.add('dragging');
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
+
+      const isSource = kind === 'item' ? st.src.item === id : st.src.tool === id;
+      if (isSource && toolEls[st.dst]) toolEls[st.dst].classList.add('drop-target');
+    }
+
+    RECIPES.forEach(function (r) {
+      const counts = getCounts();
+      const can = r.needs.every(function (id) { return (counts[id] || 0) >= 1; });
+      const card = el('button', 'menu-item' + (can ? '' : ' locked'));
+      card.type = 'button';
+      card.disabled = !can;
+
+      const em = el('span', 'mi-emoji');
+      em.textContent = r.emoji;
+      const nm = el('span', 'mi-name');
+      nm.textContent = r.name;
+      card.appendChild(em);
+      card.appendChild(nm);
+
+      const need = el('span', 'mi-need');
+      need.textContent = r.needs.map(function (id) {
+        const m = meta(id);
+        const have = counts[id] || 0;
+        return m.name + ' ' + Math.min(have, 1) + '/1';
+      }).join(' · ');
+      card.appendChild(need);
+
+      card.addEventListener('click', function () {
+        if (recipe || !can) return;
+        recipe = r;
+        step = 0;
+        menu.querySelectorAll('.menu-item').forEach(function (c) {
+          c.disabled = true;
+          c.classList.remove('active');
+        });
+        card.classList.add('active');
+        menu.style.display = 'none';
+        Object.keys(toolEls).forEach(function (tid) {
+          const h = toolEls[tid].querySelector('.tool-hold');
+          if (h) h.innerHTML = '';
+        });
+        refreshInstruction();
+        renderInventory();
+        toast('开始做「' + r.name + '」');
+      });
+
+      menuList.appendChild(card);
+    });
+
+    renderInventory();
+    refreshInstruction();
+  }
+
+  function renderDishChoice(act, dish) {
+    els.title.textContent = '餐桌 · 开饭';
+    els.sub.textContent = dish.meta.emoji + ' ' + dish.meta.name + ' 已经摆在桌上了。';
+    els.body.innerHTML = '';
+    const note = document.createElement('p');
+    note.className = 'activity-note';
+    note.textContent = '菜已经上桌。要自己吃，还是叫上 Emma 一起吃？';
+    els.body.appendChild(note);
+    renderChoice({
+      vocab: act.vocab,
+      options: [
+        {
+          label: '自己吃', solo: true, clearDish: true,
+          result: '一个人把' + dish.meta.name + '吃完了，味道还不错。'
+        },
+        { label: '和室友一起吃', together: true, clearDish: true, result: '' }
+      ]
+    });
+  }
+
   function renderChoice(act) {
     act.options.forEach(function (opt) {
       const btn = document.createElement('button');
@@ -1028,10 +1747,32 @@
       btn.textContent = opt.label;
       btn.addEventListener('click', function () {
         els.body.querySelectorAll('.activity-btn').forEach(function (b) { b.disabled = true; });
+        // 取餐后清掉外卖倒计时
+        if (opt.delivery && window.DormTalk && window.DormTalk.consumeDelivery) window.DormTalk.consumeDelivery();
 
         // 点外卖：手机点餐 → 店铺详情 → 电话订购 → 通话逐句跟读
         if (opt.order) {
           renderPhoneOrder(act, opt);
+          return;
+        }
+
+        // 自己做：引导去冰箱拿食材
+        if (opt.hint) {
+          if (window.DormTalk && window.DormTalk.toast) window.DormTalk.toast(opt.hint);
+          closeActivity();
+          return;
+        }
+
+        // 自己吃：进横版单人吃饭特写
+        if (opt.solo) {
+          if (opt.clearDish && window.DormTalk && window.DormTalk.setDish) window.DormTalk.setDish('none');
+          collect(act.vocab);
+          if (!(window.Cinema && window.Cinema.openDining)) {
+            showResult(opt.result || '一个人把外卖吃完了。', true);
+            return;
+          }
+          closeActivity();
+          window.Cinema.openDining(function () {}, true);
           return;
         }
 
@@ -1050,6 +1791,8 @@
           const openDining = function () {
             if (opened) return;
             opened = true;
+            // 等 Emma 走到桌前，桌上的菜才收走
+            if (opt.clearDish && window.DormTalk && window.DormTalk.setDish) window.DormTalk.setDish('none');
             window.Cinema.openDining(function () {
               if (game && game.resetEmmaHome) game.resetEmmaHome();
             });
@@ -1667,6 +2410,15 @@
       return false;
     }
     if (!activityFor(propId)) return false;
+    // 厨房桌上摆着做好的菜：先端起来，再去餐桌放下
+    if (propId === 'kitchen-table' && window.DormTalk && window.DormTalk.getDish) {
+      const dish = window.DormTalk.getDish();
+      if (dish && dish.id && dish.stage === 'kitchen') {
+        if (window.DormTalk.setDish) window.DormTalk.setDish('carried', dish.id);
+        if (ctx && ctx.toast) ctx.toast('端起了「' + dish.meta.name + '」，去客厅餐桌放下');
+        return true;
+      }
+    }
     openActivity(propId);
     return true;
   }

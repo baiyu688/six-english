@@ -685,6 +685,149 @@
     // 中央花瓶
     circle(ctx, x + w / 2, y + h / 2, 15, '#c9a67c');
     circle(ctx, x + w / 2, y + h / 2, 5, '#8fb39a');
+    // 外卖已送达：长桌上摆出菜品
+    if (f && f.id === 'dining-table' &&
+        window.DormTalk && window.DormTalk.deliveryReady && window.DormTalk.deliveryReady()) {
+      drawDiningFood(ctx, f);
+    }
+    // 做好的菜：厨房岛台上待端走 / 餐桌上已摆好
+    if (f && window.DormTalk && window.DormTalk.getDish) {
+      const dish = window.DormTalk.getDish();
+      if (dish && dish.id &&
+          ((f.id === 'kitchen-island' && dish.stage === 'kitchen') ||
+           (f.id === 'dining-table' && dish.stage === 'dining'))) {
+        drawCookedDish(ctx, f, dish.id);
+      }
+    }
+  }
+
+  /* 做好的菜：白盘 + 对应菜品 + 热气。桌面与角色手上共用 */
+  function drawDishIcon(ctx, x, y, scale, id, steam) {
+    const s = scale || 1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+
+    if (steam) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, .8)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i += 1) {
+        const sx = -10 + i * 10;
+        ctx.beginPath();
+        ctx.moveTo(sx, -22);
+        ctx.quadraticCurveTo(sx + 5, -32, sx, -42);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 盘子
+    circle(ctx, 0, 0, 27, '#fffdf8', '#d8c7a6', 2.5);
+    circle(ctx, 0, 0, 20, '#f5eddf');
+
+    if (id === 'cooked-egg') {
+      // 番茄炒蛋：黄色蛋块 + 红色番茄
+      circle(ctx, -5, -2, 12, '#f2c94c');
+      circle(ctx, 5, -6, 7, '#f6d768');
+      circle(ctx, 8, 5, 6, '#d0553a');
+      circle(ctx, -9, 7, 5, '#c74a32');
+      circle(ctx, -1, 9, 4, '#d9603f');
+    } else if (id === 'cooked-sandwich') {
+      // 三明治：两片面包夹生菜
+      ctx.fillStyle = '#e2b76b';
+      ctx.beginPath();
+      ctx.moveTo(-15, 12);
+      ctx.lineTo(15, 12);
+      ctx.lineTo(0, -13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#bb8d4a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#7cab5f';
+      ctx.fillRect(-10, 3, 20, 4);
+      ctx.fillStyle = '#f0cf8a';
+      ctx.fillRect(-8, -2, 16, 3);
+    } else {
+      // 芝士意面：面条卷 + 芝士
+      ctx.fillStyle = '#dfae5e';
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 16, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#bd8a3d';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 10, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 5, 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      circle(ctx, 5, -5, 4, '#f0cf6a');
+      circle(ctx, -6, -4, 3, '#f4d97a');
+    }
+    ctx.restore();
+  }
+
+  function drawCookedDish(ctx, f, id) {
+    drawDishIcon(ctx, f.x + f.w / 2, f.y + f.h / 2 + 4, 1, id, true);
+  }
+
+  function drawDiningFood(ctx, f) {
+    const { x, y, w, h } = f;
+    const cx = x + w / 2;
+    const cy = y + h / 2 + 8;
+
+    // 大号外卖餐盒
+    fillRR(ctx, cx - 78, cy - 36, 156, 78, 16, '#f7efe0', '#d8b987', 3);
+    fillRR(ctx, cx - 67, cy - 26, 134, 58, 11, '#e7d3ae');
+
+    // 披萨（大、带配料）
+    ctx.save();
+    ctx.translate(cx - 34, cy - 4);
+    circle(ctx, 0, 0, 27, '#f0b25a', '#c8823a', 3);
+    circle(ctx, 0, 0, 21, '#e79a3e');
+    [[-9, -6], [7, -5], [0, 7], [11, 8], [-11, 8]].forEach(function (p) {
+      circle(ctx, p[0], p[1], 3.4, '#c0503a');
+    });
+    ctx.restore();
+
+    // 一碗面
+    circle(ctx, cx + 34, cy + 2, 21, '#fffdf8', '#d8c7a6', 2.5);
+    ctx.fillStyle = '#d9a05a';
+    ctx.beginPath();
+    ctx.ellipse(cx + 34, cy + 2, 15, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#b5793a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx + 34, cy + 2, 9, 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 饮料杯
+    fillRR(ctx, cx + 62, cy - 22, 20, 36, 6, '#d0574a', '#a9453a', 2);
+    fillRR(ctx, cx + 62, cy - 30, 20, 8, 4, '#f4ede0');
+    ctx.fillStyle = '#f4ede0';
+    ctx.fillRect(cx + 70, cy - 42, 4, 13);
+
+    // 热气
+    ctx.strokeStyle = 'rgba(255,255,255,.82)';
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 3; i += 1) {
+      const sx = cx - 40 + i * 26;
+      ctx.beginPath();
+      ctx.moveTo(sx, cy - 34);
+      ctx.quadraticCurveTo(sx + 7, cy - 48, sx, cy - 62);
+      ctx.stroke();
+    }
+
+    // 诱人小光点
+    ctx.fillStyle = 'rgba(255,244,200,.9)';
+    [[cx - 52, cy - 20], [cx + 50, cy - 8], [cx + 4, cy - 30]].forEach(function (p) {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
 
   function drawCounter(ctx, f) {
@@ -1466,9 +1609,28 @@
     { id: 'kettle', label: '拿起浇水壶', x: 1440, y: 440, r: 75, inspect: '浇水壶 watering can 就放在客厅茶几上。' },
     { id: 'fridge', label: '查看冰箱', x: 170, y: 1225, r: 110, inspect: '冰箱里只剩一点牛奶和鸡蛋，得买些 nutritious 的食材。' },
     { id: 'counter', label: '查看厨房台面', x: 400, y: 1062, r: 110, inspect: '台面上还留着昨晚的 pasta，水槽里泡着一只杯子。' },
+    {
+      id: 'kitchen-table',
+      label: function () {
+        var d = window.DormTalk && window.DormTalk.getDish ? window.DormTalk.getDish() : null;
+        return d && d.id && d.stage === 'kitchen' ? '端起做好的菜' : '厨房 · 做饭';
+      },
+      x: 570, y: 1415, r: 130, reach: 84, furnitureId: 'kitchen-island',
+      inspect: '厨房岛台，可以用物品栏里的食材做点吃的。'
+    },
     { id: 'sofa', label: '查看沙发', x: 1465, y: 200, r: 130, inspect: '客厅的沙发 sofa 很软，周末可以窝在这里看一整天剧。' },
     { id: 'tv', label: '查看电视', x: 1470, y: 745, r: 110, inspect: '电视还停在上次的频道，遥控器就放在茶几上。' },
-    { id: 'dining', label: '查看餐桌', x: 1490, y: 1405, r: 115, reach: 74, furnitureId: 'dining-table', inspect: '餐桌上摊着外卖菜单，晚上可以约 Emma 一起点餐。' },
+    {
+      id: 'dining',
+      label: function () {
+        var d = window.DormTalk && window.DormTalk.getDish ? window.DormTalk.getDish() : null;
+        if (d && d.id && d.stage === 'carried') return '把菜放到餐桌上';
+        if (d && d.id && d.stage === 'dining') return '餐桌 · 开饭';
+        return '查看餐桌';
+      },
+      x: 1490, y: 1405, r: 115, reach: 74, furnitureId: 'dining-table',
+      inspect: '餐桌上摊着外卖菜单，晚上可以约 Emma 一起点餐。'
+    },
     { id: 'bathtub', label: '查看浴缸', x: 2080, y: 1120, r: 125, inspect: '浴缸 bathtub 擦得很干净，热水要等一会儿才来。' },
     { id: 'washer', label: '查看洗衣机', x: 1960, y: 1760, r: 100, inspect: '洗衣机里还转着上一桶衣服，得记得一会儿来晾。' }
   ];
@@ -1489,6 +1651,7 @@
     roomAt: roomAt,
     buildBase: buildBase,
     findPath: findPath,
+    drawDish: drawDishIcon,
     isWalkable: function (x, y) { return !pointBlocked(x, y, RADIUS); }
   };
 })();

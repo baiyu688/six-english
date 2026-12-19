@@ -779,7 +779,7 @@
         list.push({
           type: 'prop',
           id: p.id,
-          label: p.label,
+          label: typeof p.label === 'function' ? p.label() : p.label,
           x: p.x,
           y: p.y,
           radius: p.r,
@@ -1217,7 +1217,19 @@
         this.drawHeldKettle(ctx);
       }
 
+      if (isPlayer) this.drawHeldDish(ctx);
+
       ctx.restore();
+    }
+
+    /* 手上端着做好的菜 */
+    drawHeldDish(ctx) {
+      if (!window.DormTalk || !window.DormTalk.getDish) return;
+      const dish = window.DormTalk.getDish();
+      if (!dish || !dish.id || dish.stage !== 'carried') return;
+      const art = window.DORM_WORLD;
+      if (!art || !art.drawDish) return;
+      art.drawDish(ctx, 0, -46, 0.6, dish.id, false);
     }
 
     drawHeldKettle(ctx) {

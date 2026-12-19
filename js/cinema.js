@@ -2826,15 +2826,17 @@
   /* ---------- 和室友一起吃饭特写：横版两人吃饭 → 渐黑 ---------- */
   const diningSys = { t: 0, phase: 'eat', fade: 0, finished: false };
   let diningOnDone = null;
+  let diningSolo = false;
   const EMMA_EAT_PALETTE = {
     hoodie: '#c97b5a', hoodieDark: '#b86a4b', skin: '#f2c9a8',
     hair: '#4a3a30', bun: true, style: 'bun'
   };
 
-  function openDining(onDone) {
+  function openDining(onDone, solo) {
     if (mode || opening) return;
     opening = true;
     mode = 'dining';
+    diningSolo = !!solo;
     diningOnDone = typeof onDone === 'function' ? onDone : null;
     showRoot();
     dialogSec.hidden = true;
@@ -2847,7 +2849,7 @@
     diningSys.fade = 0;
     diningSys.finished = false;
     kicker.textContent = 'FOCUS · 餐桌';
-    title.textContent = '和 Emma 一起吃饭';
+    title.textContent = diningSolo ? '一个人吃饭' : '和 Emma 一起吃饭';
     exitBtn.innerHTML = '结束 <kbd>Esc</kbd>';
     focusHint.hidden = true;
     focusControls.hidden = true;
@@ -2963,9 +2965,13 @@
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, VW, FLOOR_Y);
 
-    // 先画两人（下半会被桌子挡住）
-    drawSeatedEater(430, playerPalette(), 0);
-    drawSeatedEater(1010, EMMA_EAT_PALETTE, 1.4);
+    // 先画人（下半会被桌子挡住）
+    if (diningSolo) {
+      drawSeatedEater(720, playerPalette(), 0);
+    } else {
+      drawSeatedEater(430, playerPalette(), 0);
+      drawSeatedEater(1010, EMMA_EAT_PALETTE, 1.4);
+    }
 
     // 餐桌
     fillRR(230, 600, 980, 170, 20, '#a8805a', '#8a6642', 3);
@@ -2974,11 +2980,18 @@
     fillRR(1074, 760, 36, 70, 8, '#7f5c3b');
 
     // 餐盘
-    drawDiningPlate(430, 664);
-    drawDiningPlate(1010, 664);
+    if (diningSolo) {
+      drawDiningPlate(720, 664);
+    } else {
+      drawDiningPlate(430, 664);
+      drawDiningPlate(1010, 664);
+    }
 
     // 顶部提示
-    drawWardrobeCenteredLines('和 Emma 一起吃饭 · 边吃边聊', 120, 30, 26, '#f6e4c6');
+    drawWardrobeCenteredLines(
+      diningSolo ? '一个人吃外卖 · 慢慢享用' : '和 Emma 一起吃饭 · 边吃边聊',
+      120, 30, 26, '#f6e4c6'
+    );
 
     // 渐黑
     if (diningSys.fade > 0) {

@@ -260,8 +260,7 @@
         },
         options: [
           { label: '叫外賣', order: true, result: '外賣30分鐘就到——等餐嗰陣練咗「外賣」同「落單」。' },
-          { label: '自己煮意粉', result: '廚房好香，Emma 出嚟蹭飯，仲讚你煮嘅意粉好味。' },
-          { label: '同室友一齊食', together: true, result: '' }
+          { label: '自己整', hint: '去雪櫃攞食材煮嘢食' }
         ]
       },
       tv: {

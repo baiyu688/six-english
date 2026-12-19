@@ -118,6 +118,29 @@
     return /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s) && s.length <= 400000 ? s : '';
   }
 
+  function normalizeInventory(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    raw.forEach(function (id) {
+      const s = String(id == null ? '' : id).trim().slice(0, 24);
+      if (s && out.length < 40) out.push(s);
+    });
+    return out;
+  }
+
+  function normalizeFridge(raw) {
+    const out = {};
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      Object.keys(raw).forEach(function (id) {
+        const key = String(id == null ? '' : id).trim().slice(0, 24);
+        if (!key) return;
+        const n = parseInt(raw[id], 10) || 0;
+        out[key] = Math.max(0, Math.min(20, n));
+      });
+    }
+    return out;
+  }
+
   function emptyRecord(gender, appearance, language) {
     const now = new Date().toISOString();
     const normalizedGender = gender === 'male' ? 'male' : 'female';
@@ -128,6 +151,9 @@
       name: '',
       avatar: '',
       affinity: 0,
+      deliveryAt: 0,
+      inventory: [],
+      fridge: {},
       appearance: normalizeAppearance(appearance, normalizedGender),
       createdAt: now,
       savedAt: now,
@@ -179,6 +205,9 @@
       name: normalizeName(record.name),
       avatar: normalizeAvatar(record.avatar),
       affinity: Math.max(0, Math.min(100, parseInt(record.affinity, 10) || 0)),
+      deliveryAt: Math.max(0, Number(record.deliveryAt) || 0),
+      inventory: normalizeInventory(record.inventory),
+      fridge: normalizeFridge(record.fridge),
       appearance: normalizeAppearance(record.appearance, gender),
       createdAt: record.createdAt || record.savedAt || new Date().toISOString(),
       savedAt: record.savedAt || new Date().toISOString(),
@@ -280,6 +309,9 @@
             name: normalized.name,
             avatar: normalized.avatar,
             affinity: normalized.affinity,
+            deliveryAt: normalized.deliveryAt,
+            inventory: normalized.inventory,
+            fridge: normalized.fridge,
             appearance: normalized.appearance,
             x: normalized.action.x,
             y: normalized.action.y,

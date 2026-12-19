@@ -3,6 +3,23 @@
   const $ = function (id) { return document.getElementById(id); };
   const INTRO_KEY = 'dorm302-intro';
 
+  const FOOD_CATALOG = {
+    milk: { name: '牛奶', emoji: '🥛' },
+    egg: { name: '鸡蛋', emoji: '🥚' },
+    bread: { name: '面包', emoji: '🍞' },
+    yogurt: { name: '酸奶', emoji: '🥣' },
+    tomato: { name: '番茄', emoji: '🍅' },
+    cheese: { name: '芝士', emoji: '🧀' },
+    lettuce: { name: '生菜', emoji: '🥬' },
+    pasta: { name: '意大利面', emoji: '🍝' },
+    'cooked-egg': { name: '西红柿炒蛋', emoji: '🍳' },
+    'cooked-sandwich': { name: '三明治', emoji: '🥪' },
+    'cooked-pasta': { name: '芝士意面', emoji: '🍝' }
+  };
+  function foodMeta(id) {
+    return FOOD_CATALOG[id] || { name: id, emoji: '🍽️' };
+  }
+
   const els = {
     canvas: $('worldCanvas'),
     locKicker: document.querySelector('.loc-kicker'),
@@ -58,6 +75,10 @@
     affinityLevel: $('affinityLevel'),
     affinityDetail: $('affinityDetail'),
     affinityText: $('affinityText'),
+    deliveryBadge: $('deliveryBadge'),
+    deliveryIcon: $('deliveryIcon'),
+    deliveryTime: $('deliveryTime'),
+    inventoryList: $('inventoryList'),
     roommateModal: $('roommateModal'),
     closeRoommate: $('closeRoommate'),
     roommateDone: $('roommateDone'),
@@ -1333,6 +1354,195 @@
     if (delta > 0) toast('和 Emma 更亲近了，好感度 +' + delta);
   }
 
+  /* ---------- 外卖倒计时：头像旁的时钟，到点提示去餐桌取餐 ---------- */
+  let deliveryTimer = null;
+
+  function fmtClock(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return m + ':' + s;
+  }
+
+  function deliveryAt() {
+    const at = Number(state.record && state.record.deliveryAt);
+    return Number.isFinite(at) ? at : 0;
+  }
+
+  function renderDeliveryBadge() {
+    if (!els.deliveryBadge) return;
+    const at = deliveryAt();
+    if (!at) { els.deliveryBadge.hidden = true; return; }
+    els.deliveryBadge.hidden = false;
+    const remain = Math.ceil((at - Date.now()) / 1000);
+    if (remain > 0) {
+      els.deliveryBadge.classList.remove('ready');
+      if (els.deliveryIcon) els.deliveryIcon.textContent = '⏰';
+      if (els.deliveryTime) els.deliveryTime.textContent = fmtClock(remain);
+    } else {
+      els.deliveryBadge.classList.add('ready');
+      if (els.deliveryIcon) els.deliveryIcon.textContent = '🔔';
+      if (els.deliveryTime) els.deliveryTime.textContent = '外卖到了';
+    }
+  }
+
+  function tickDelivery() {
+    if (deliveryTimer) { clearInterval(deliveryTimer); deliveryTimer = null; }
+    deliveryTimer = setInterval(function () {
+      renderDeliveryBadge();
+      if (!deliveryAt()) {
+        clearInterval(deliveryTimer);
+        deliveryTimer = null;
+        return;
+      }
+      if (deliveryAt() <= Date.now() && !state.deliveryAnnounced) {
+        state.deliveryAnnounced = true;
+        toast('外卖到了！餐品放在餐桌上，去餐桌前点互动开吃');
+      }
+    }, 1000);
+  }
+
+  function startDelivery(seconds) {
+    if (!state.record) return;
+    const secs = Math.max(1, Number(seconds) || 20);
+    state.record.deliveryAt = Date.now() + secs * 1000;
+    state.deliveryAnnounced = false;
+    scheduleSave();
+    renderDeliveryBadge();
+    tickDelivery();
+  }
+
+  function deliveryReady() {
+    const at = deliveryAt();
+    return at > 0 && at <= Date.now();
+  }
+
+  function consumeDelivery() {
+    if (!state.record) return;
+    state.record.deliveryAt = 0;
+    state.deliveryAnnounced = false;
+    scheduleSave();
+    if (deliveryTimer) { clearInterval(deliveryTimer); deliveryTimer = null; }
+    renderDeliveryBadge();
+  }
+
+  /* ---------- 物品栏（冰箱食材 / 厨房做饭） ---------- */
+  function inventoryItems() {
+    const raw = state.record && state.record.inventory;
+    return Array.isArray(raw) ? raw.slice() : [];
+  }
+
+  function inventoryCounts() {
+    const map = {};
+    inventoryItems().forEach(function (id) {
+      map[id] = (map[id] || 0) + 1;
+    });
+    return map;
+  }
+
+  function renderInventory() {
+    const counts = inventoryCounts();
+    const ids = Object.keys(counts);
+    if (!els.inventoryList) return;
+    if (!ids.length) {
+      els.inventoryList.innerHTML = '<p class="inventory-empty">物品栏是空的。去冰箱拿点食材吧。</p>';
+      return;
+    }
+    els.inventoryList.innerHTML = ids.map(function (id) {
+      const m = foodMeta(id);
+      const n = counts[id];
+      return '<span class="inventory-item"><span class="inv-emoji">' + m.emoji + '</span>' +
+        m.name + '<span class="inv-count">×' + n + '</span></span>';
+    }).join('');
+  }
+
+  function addInventoryItem(id) {
+    if (!state.record) return false;
+    const items = inventoryItems();
+    const s = String(id == null ? '' : id).trim().slice(0, 24);
+    if (!s || items.length >= 40) return false;
+    items.push(s);
+    state.record.inventory = items;
+    scheduleSave();
+    renderInventory();
+    return true;
+  }
+
+  function removeInventoryItems(ids) {
+    if (!state.record) return;
+    const items = inventoryItems();
+    (ids || []).forEach(function (id) {
+      const at = items.indexOf(String(id));
+      if (at !== -1) items.splice(at, 1);
+    });
+    state.record.inventory = items;
+    scheduleSave();
+    renderInventory();
+  }
+
+  /* ---------- 做好的菜：厨房岛台 → 端到餐桌 ---------- */
+  const dishState = { stage: 'none', id: '' };
+
+  function getDish() {
+    return {
+      stage: dishState.stage,
+      id: dishState.id,
+      meta: dishState.id ? foodMeta(dishState.id) : null
+    };
+  }
+
+  /* stage：none 没有菜 / kitchen 在厨房台上 / carried 端在手里 / dining 在餐桌上 */
+  function setDish(stage, id) {
+    const st = stage === 'kitchen' || stage === 'carried' || stage === 'dining' ? stage : 'none';
+    dishState.stage = st;
+    dishState.id = st === 'none' ? '' : String(id || '').slice(0, 24);
+    return dishState.stage;
+  }
+
+  /* ---------- 冰箱库存（逐个取用 / 补货 / 直饮） ---------- */
+  const FRIDGE_DEFAULT = {
+    milk: 3, yogurt: 3, egg: 6, tomato: 4,
+    bread: 4, lettuce: 3, cheese: 4, pasta: 3
+  };
+
+  function fridgeStock() {
+    const raw = state.record && state.record.fridge;
+    const out = {};
+    Object.keys(FRIDGE_DEFAULT).forEach(function (id) {
+      const n = (raw && typeof raw === 'object' && raw[id] != null)
+        ? parseInt(raw[id], 10) : FRIDGE_DEFAULT[id];
+      out[id] = Math.max(0, Math.min(20, isNaN(n) ? 0 : n));
+    });
+    return out;
+  }
+
+  function saveFridge(map) {
+    if (!state.record) return;
+    state.record.fridge = map;
+    scheduleSave();
+    renderProfile();
+  }
+
+  function takeFridgeItem(id) {
+    const stock = fridgeStock();
+    if (!stock[id] || stock[id] <= 0) return false;
+    if (!addInventoryItem(id)) return false;
+    stock[id] -= 1;
+    saveFridge(stock);
+    return true;
+  }
+
+  function drinkFridgeItem(id) {
+    const stock = fridgeStock();
+    if (!stock[id] || stock[id] <= 0) return false;
+    stock[id] -= 1;
+    saveFridge(stock);
+    return true;
+  }
+
+  function restockFridge() {
+    saveFridge(Object.assign({}, FRIDGE_DEFAULT));
+  }
+
   function renderProfile() {
     const record = state.record || {};
     if (els.profileName) els.profileName.textContent = record.name || '室友';
@@ -1342,6 +1552,7 @@
       if (src) els.profileAvatar.src = src;
     }
     renderProfileAffinity();
+    renderInventory();
     updateHudAvatar();
     renderProfileSaves();
   }
@@ -2588,6 +2799,9 @@
 
     updateHudAvatar();
     renderProfileAffinity();
+    renderInventory();
+    renderDeliveryBadge();
+    if (deliveryAt() > 0) tickDelivery();
 
     if (els.saveTag) {
       els.saveTag.textContent = '存档位 ' + state.slot;
@@ -2683,6 +2897,7 @@
     els.wordBookModal.addEventListener('click', function (event) {
       if (event.target === els.wordBookModal) closeWordBook();
     });
+
     els.wordBookModes.addEventListener('click', function (event) {
       const btn = event.target.closest('.wb-mode');
       if (!btn) return;
@@ -2840,6 +3055,22 @@
     getSlot: function () { return state.slot; },
     toast: toast,
     addAffinity: addAffinity,
+    startDelivery: startDelivery,
+    deliveryReady: deliveryReady,
+    consumeDelivery: consumeDelivery,
+    foodCatalog: FOOD_CATALOG,
+    foodMeta: foodMeta,
+    getInventory: inventoryItems,
+    getInventoryCounts: inventoryCounts,
+    addInventory: addInventoryItem,
+    removeInventory: removeInventoryItems,
+    refreshInventory: renderInventory,
+    getFridge: fridgeStock,
+    takeFridge: takeFridgeItem,
+    drinkFridge: drinkFridgeItem,
+    restockFridge: restockFridge,
+    getDish: getDish,
+    setDish: setDish,
     refresh: refreshCoach
   };
 

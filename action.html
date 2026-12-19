@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>CET-6 Dorm Talk · 留学生公寓探索</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261219d">
   <script>
     try {
       if (localStorage.getItem('dorm302-intro') === '1') {
@@ -28,9 +28,15 @@
           <p class="goal" id="goalLabel">先熟悉合租公寓，去敲 Emma 的房门</p>
         </div>
 
-        <button class="profile-fab" id="profileBtn" type="button" aria-label="我的主页" title="我的主页">
-          <img id="hudAvatar" alt="我的头像" width="52" height="52">
-        </button>
+        <div class="hud-profile-row">
+          <button class="profile-fab" id="profileBtn" type="button" aria-label="我的主页" title="我的主页">
+            <img id="hudAvatar" alt="我的头像" width="52" height="52">
+          </button>
+          <div class="delivery-badge" id="deliveryBadge" hidden title="外卖倒计时">
+            <span class="db-icon" id="deliveryIcon">⏰</span>
+            <span class="db-time" id="deliveryTime">00:20</span>
+          </div>
+        </div>
       </div>
 
       <div class="top-actions">
@@ -386,6 +392,9 @@
         <p id="affinityText">—</p>
         <p class="affinity-tip">邀请室友一起吃饭（餐桌互动）可以增加好感度。</p>
       </div>
+
+      <p class="modal-sub">物品栏</p>
+      <div class="inventory-grid" id="inventoryList"></div>
 
       <p class="modal-sub">该账号下的所有存档</p>
       <div class="profile-saves" id="profileSaves"></div>
