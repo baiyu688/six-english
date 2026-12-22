@@ -166,6 +166,16 @@
     return (prop && map[prop.id]) || (prop && prop.inspect) || '';
   }
 
+  /* 记忆方式三个按钮按 data-mode 分别取词，避免下标错位导致文案重复 */
+  function applyModeLabels() {
+    Array.prototype.forEach.call(document.querySelectorAll('.wb-mode'), function (btn) {
+      const mode = btn.getAttribute('data-mode');
+      if (mode === 'hide-en') btn.textContent = uiText('modeHideText', '遮英猜中');
+      else if (mode === 'hide-zh') btn.textContent = uiText('modeHideMeaning', '遮中猜英');
+      else btn.textContent = uiText('modeShowAll', '查看单词');
+    });
+  }
+
   /* 把静态界面文案同步到当前语言包（词汇本、输入框、语音提示等） */
   function applyLanguageUi() {
     const ui = UI();
@@ -179,9 +189,7 @@
     if (coach) coach.textContent = uiText('coachHint', '试着用上本轮的目标词');
     const label = document.querySelector('.word-label');
     if (label) label.textContent = uiText('coachLabel', '本轮目标词');
-    const modes = document.querySelectorAll('.wb-mode');
-    if (modes[0]) modes[0].textContent = uiText('modeHideText', '遮原文猜中文');
-    if (modes[1]) modes[1].textContent = uiText('modeHideMeaning', '遮中文猜原文');
+    applyModeLabels();
     syncVoiceWarning();
   }
 
@@ -1156,8 +1164,7 @@
     if (els.wordBookSaveName) els.wordBookSaveName.textContent = '存档位 ' + state.slot;
 
     const modeButtons = document.querySelectorAll('.wb-mode');
-    if (modeButtons[0]) modeButtons[0].textContent = uiText('modeHideText', '遮原文猜中文');
-    if (modeButtons[1]) modeButtons[1].textContent = uiText('modeHideMeaning', '遮中文猜原文');
+    if (modeButtons.length) applyModeLabels();
 
     Array.prototype.forEach.call(document.querySelectorAll('.wb-view'), function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-view') === state.wordView);
@@ -1180,7 +1187,7 @@
   function renderCollectedList() {
     const list = sortedCollected();
     els.wordBookCount.textContent = String(list.length);
-    els.wordBookCountLabel.textContent = '存档位 ' + state.slot + ' · 已触发单词';
+    els.wordBookCountLabel.textContent = '已触发单词';
 
     Array.prototype.forEach.call(document.querySelectorAll('.wb-mode'), function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-mode') === state.wordMode);
@@ -2808,7 +2815,7 @@
       els.saveTag.title = '切换存档请回到首页';
     }
     if (els.wordBookSaveName) els.wordBookSaveName.textContent = '存档位 ' + state.slot;
-    if (els.wordBookCountLabel) els.wordBookCountLabel.textContent = '存档位 ' + state.slot + ' · 已触发单词';
+    if (els.wordBookCountLabel) els.wordBookCountLabel.textContent = '已触发单词';
 
     const savedBeat = state.record.dialogue ? Number(state.record.dialogue.beatIndex) : 0;
     state.beatIndex = Math.min(Number.isFinite(savedBeat) ? savedBeat : 0, STORY.length - 1);
