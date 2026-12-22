@@ -11,6 +11,7 @@
     tomato: { name: '番茄', emoji: '🍅' },
     cheese: { name: '芝士', emoji: '🧀' },
     lettuce: { name: '生菜', emoji: '🥬' },
+    ham: { name: '火腿', emoji: '🥓' },
     pasta: { name: '意大利面', emoji: '🍝' },
     'cooked-egg': { name: '西红柿炒蛋', emoji: '🍳' },
     'cooked-sandwich': { name: '三明治', emoji: '🥪' },
@@ -1508,7 +1509,7 @@
   /* ---------- 冰箱库存（逐个取用 / 补货 / 直饮） ---------- */
   const FRIDGE_DEFAULT = {
     milk: 3, yogurt: 3, egg: 6, tomato: 4,
-    bread: 4, lettuce: 3, cheese: 4, pasta: 3
+    bread: 4, lettuce: 3, cheese: 4, pasta: 3, ham: 4
   };
 
   function fridgeStock() {

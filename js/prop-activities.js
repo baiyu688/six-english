@@ -33,7 +33,7 @@
       title: '冰箱 · 早餐',
       sub: '冰箱里还剩这些，挑两样做早餐：',
       kind: 'fridge',
-      stock: ['milk', 'egg', 'bread', 'yogurt', 'tomato', 'cheese'],
+      stock: ['milk', 'egg', 'bread', 'yogurt', 'tomato', 'cheese', 'ham'],
       vocab: ['nutritious', 'ingredient', 'protein'],
       items: ['牛奶 milk', '鸡蛋 eggs', '意大利面 pasta', '酸奶 yogurt'],
       valid: [['牛奶', '鸡蛋'], ['牛奶', '酸奶'], ['鸡蛋', '牛奶'], ['酸奶', '牛奶']],
@@ -1270,7 +1270,7 @@
 
     function paint() {
       shelves.innerHTML = '';
-      [['milk', 'yogurt', 'egg'], ['bread', 'cheese', 'pasta']].forEach(function (ids) {
+      [['milk', 'yogurt', 'egg'], ['bread', 'cheese', 'pasta', 'ham']].forEach(function (ids) {
         const shelf = el('div', 'fridge-shelf');
         ids.forEach(function (id) { shelf.appendChild(itemEl(id)); });
         shelves.appendChild(shelf);
@@ -1346,12 +1346,13 @@
 
     /* 用具在台面上的摆放位置（x/y 为百分比），模拟真实厨房台面 */
     const TOOLS = {
-      board: { emoji: '🟫', name: '菜板', x: 12, y: 64, scale: 1.2 },
-      knife: { emoji: '🔪', name: '刀', x: 22, y: 83, scale: .95 },
-      bowl: { emoji: '🥣', name: '碗', x: 34, y: 57, scale: 1.05 },
-      chopsticks: { emoji: '🥢', name: '筷子', x: 47, y: 77, scale: .95 },
-      pot: { emoji: '🍳', name: '锅', x: 66, y: 61, scale: 1.45 },
-      plate: { emoji: '🍽️', name: '盘子', x: 86, y: 76, scale: 1.15 }
+      board: { emoji: '🟫', name: '菜板', x: 11, y: 63, scale: 1.15 },
+      knife: { emoji: '🔪', name: '刀', x: 20, y: 83, scale: .95 },
+      bowl: { emoji: '🥣', name: '碗', x: 31, y: 57, scale: 1.05 },
+      chopsticks: { emoji: '🥢', name: '筷子', x: 43, y: 77, scale: .95 },
+      cup: { emoji: '🥛', name: '杯子', x: 54, y: 50, scale: .95 },
+      pot: { emoji: '🍳', name: '锅', x: 67, y: 63, scale: 1.4 },
+      plate: { emoji: '🍽️', name: '盘子', x: 86, y: 77, scale: 1.1 }
     };
 
     const RECIPES = [
@@ -1359,21 +1360,24 @@
         id: 'cooked-egg',
         name: '西红柿炒蛋', emoji: '🍳', needs: ['egg', 'tomato'],
         steps: [
-          { src: { item: 'egg' }, dst: 'bowl', text: '把鸡蛋打进碗里' },
+          { src: { item: 'egg' }, dst: 'bowl', text: '把鸡蛋打进碗里', put: 'egg-liquid' },
           { src: { tool: 'chopsticks' }, dst: 'bowl', text: '用筷子把蛋液搅匀', auto: 'stir' },
           { src: { item: 'tomato' }, dst: 'board', text: '把番茄放到菜板上' },
-          { src: { tool: 'knife' }, dst: 'board', text: '用刀把番茄切成块', auto: 'stir' },
-          { src: { tool: 'bowl' }, dst: 'pot', text: '把蛋液倒进锅里煎' },
-          { src: { tool: 'pot' }, dst: 'plate', text: '把西红柿炒蛋装盘' }
+          { src: { tool: 'knife' }, dst: 'board', text: '用刀把番茄切成块', auto: 'chop', chopInto: 'tomato-chunks' },
+          { src: { tool: 'bowl' }, dst: 'pot', text: '把蛋液倒进锅里煎', put: 'fried-egg', fly: '🍳' },
+          { src: { tool: 'board' }, dst: 'pot', text: '把番茄块倒进锅里一起炒', put: 'tomato-chunks', fly: '🍅' },
+          { src: { tool: 'pot' }, dst: 'plate', text: '把番茄和蛋一起盛到盘子里', takeAll: true }
         ]
       },
       {
         id: 'cooked-sandwich',
-        name: '三明治', emoji: '🥪', needs: ['bread', 'lettuce'],
+        name: '三明治', emoji: '🥪', needs: ['bread', 'ham', 'lettuce'],
         steps: [
           { src: { item: 'bread' }, dst: 'board', text: '把面包放到菜板上' },
-          { src: { item: 'lettuce' }, dst: 'board', text: '把生菜铺到面包上' },
-          { src: { tool: 'knife' }, dst: 'board', text: '用刀把三明治切开', auto: 'stir' },
+          { src: { tool: 'knife' }, dst: 'board', text: '用刀把面包切成两片', auto: 'chop', chopInto: 'bread-slices' },
+          { src: { item: 'ham' }, dst: 'board', text: '把火腿铺到面包上' },
+          { src: { tool: 'knife' }, dst: 'board', text: '用刀把火腿切成片', auto: 'chop', chopInto: 'ham-slices' },
+          { src: { item: 'lettuce' }, dst: 'board', text: '再铺上一层生菜' },
           { src: { tool: 'board' }, dst: 'plate', text: '把三明治移到盘子里' }
         ]
       },
@@ -1412,7 +1416,7 @@
     els.body.appendChild(desk);
 
     const toolEls = {};
-    ['board', 'knife', 'bowl', 'chopsticks', 'pot', 'plate'].forEach(function (id) {
+    ['board', 'knife', 'bowl', 'chopsticks', 'cup', 'pot', 'plate'].forEach(function (id) {
       const t = TOOLS[id];
       const b = el('button', 'cook-tool');
       b.type = 'button';
@@ -1424,6 +1428,12 @@
       if (id === 'board') {
         // 菜板用 CSS 画，别用木头 emoji
         art.appendChild(el('span', 'tool-board'));
+      } else if (id === 'pot') {
+        // 锅也用 CSS 画，一开始是空锅，等食材下锅才显示内容
+        art.appendChild(el('span', 'tool-pot'));
+      } else if (id === 'cup') {
+        // 空玻璃杯：牛奶、酸奶直接拖进来
+        art.appendChild(el('span', 'tool-cup'));
       } else {
         const ico = el('span', 'tool-ico');
         ico.textContent = t.emoji;
@@ -1435,9 +1445,11 @@
       nm.textContent = t.name;
       b.appendChild(art);
       b.appendChild(nm);
-      b.addEventListener('pointerdown', function (event) {
-        beginDrag(event, 'tool', id, b);
-      });
+      if (id !== 'cup') {
+        b.addEventListener('pointerdown', function (event) {
+          beginDrag(event, 'tool', id, b);
+        });
+      }
       toolEls[id] = b;
       desk.appendChild(b);
     });
@@ -1538,18 +1550,77 @@
       }, 520);
     }
 
+    /* 用具里显示的东西：煎蛋、番茄块、蛋液用 CSS 画，其余用 emoji */
+    function makeHold(kind) {
+      const span = el('span', 'hold-item');
+      if (kind === 'egg-liquid') {
+        span.classList.add('hold-egg-liquid');
+      } else if (kind === 'fried-egg') {
+        span.classList.add('hold-fried-egg');
+      } else if (kind === 'tomato-chunks') {
+        span.classList.add('hold-tomato-chunks');
+        span.appendChild(el('i'));
+        span.appendChild(el('i'));
+        span.appendChild(el('i'));
+        span.appendChild(el('i'));
+      } else if (kind === 'bread-slices') {
+        span.classList.add('hold-bread-slices');
+        span.appendChild(el('i'));
+        span.appendChild(el('i'));
+      } else if (kind === 'ham-slices') {
+        span.classList.add('hold-ham-slices');
+        span.appendChild(el('i'));
+        span.appendChild(el('i'));
+        span.appendChild(el('i'));
+      } else {
+        span.textContent = kind;
+      }
+      return span;
+    }
+
+    /* 装盘后的成品：番茄炒蛋把蛋和番茄块一起摆出来 */
+    function makeDish() {
+      if (recipe && recipe.id === 'cooked-egg') {
+        const dish = el('span', 'hold-dish hold-dish-egg');
+        dish.appendChild(el('i', 'df-egg'));
+        dish.appendChild(el('i', 'df-t1'));
+        dish.appendChild(el('i', 'df-t2'));
+        dish.appendChild(el('i', 'df-t3'));
+        return dish;
+      }
+      const dish = el('span', 'hold-dish');
+      dish.textContent = recipe ? recipe.emoji : '🍽️';
+      return dish;
+    }
+
     function perform(st, fromEl, toEl, instant) {
       busy = true;
       const src = st.src;
       const icon = src.item ? meta(src.item).emoji : TOOLS[src.tool].emoji;
-      if (!instant) fly(fromEl, toEl, icon);
+      if (!instant) fly(fromEl, toEl, st.fly || icon);
 
       setTimeout(function () {
         const hold = toEl.querySelector('.tool-hold');
-        if (hold) {
-          const span = el('span', 'hold-item');
-          span.textContent = icon;
-          hold.appendChild(span);
+        // 搅拌 / 切这类动作只播动画，不往用具里塞东西
+        if (hold && !st.auto) {
+          hold.appendChild(makeHold(st.put || icon));
+        }
+        // 切：只把菜板上最后放的那样东西切成小块
+        if (st.auto === 'chop' && st.chopInto && hold) {
+          const last = hold.querySelector('.hold-item:last-child');
+          const cut = makeHold(st.chopInto);
+          if (last && last.parentNode) last.parentNode.replaceChild(cut, last);
+          else hold.appendChild(cut);
+        }
+        // 从来源用具上把东西拿走（碗里的蛋液、菜板上的番茄块）
+        if (src.tool && !st.auto && fromEl && fromEl !== toEl) {
+          const srcHold = fromEl.querySelector('.tool-hold');
+          if (st.takeAll) {
+            if (srcHold) srcHold.innerHTML = '';
+          } else {
+            const last = srcHold ? srcHold.querySelector('.hold-item:last-child') : null;
+            if (last && last.parentNode) last.parentNode.removeChild(last);
+          }
         }
 
         if (src.item && window.DormTalk && window.DormTalk.removeInventory) {
@@ -1565,13 +1636,14 @@
         step += 1;
 
         if (step >= recipe.steps.length) {
+          // 出锅：锅里的蛋和番茄一起盛到盘子里
+          const potHold = toolEls.pot ? toolEls.pot.querySelector('.tool-hold') : null;
+          if (potHold) potHold.innerHTML = '';
           const plateEl = toolEls.plate;
           const hold = plateEl.querySelector('.tool-hold');
           if (hold) {
             hold.innerHTML = '';
-            const dish = el('span', 'hold-dish');
-            dish.textContent = recipe.emoji;
-            hold.appendChild(dish);
+            hold.appendChild(makeDish());
           }
           // 做好的菜先摆在厨房岛台上，等玩家端到餐桌
           if (window.DormTalk && window.DormTalk.setDish) {
@@ -1585,6 +1657,32 @@
         }
         busy = false;
       }, instant ? 120 : 460);
+    }
+
+    /* 把牛奶 / 酸奶拖进杯子：倒一杯喝掉 */
+    function drinkFromCup(id) {
+      const counts = getCounts();
+      if (!(counts[id] > 0)) {
+        toast('物品栏里没有' + meta(id).name + '了');
+        return;
+      }
+      if (window.DormTalk && window.DormTalk.removeInventory) {
+        window.DormTalk.removeInventory([id]);
+        renderInventory();
+      }
+      const cup = toolEls.cup;
+      const hold = cup ? cup.querySelector('.tool-hold') : null;
+      if (hold) {
+        hold.innerHTML = '';
+        const liquid = el('span', 'hold-liquid' + (id === 'yogurt' ? ' liquid-yogurt' : ' liquid-milk'));
+        hold.appendChild(liquid);
+        setTimeout(function () {
+          if (hold.parentNode) hold.innerHTML = '';
+        }, 1400);
+      }
+      cup.classList.add('stir');
+      setTimeout(function () { cup.classList.remove('stir'); }, 700);
+      toast('倒了一杯' + meta(id).name + '，咕嘟咕嘟喝掉了');
     }
 
     function moveGhost(x, y) {
@@ -1609,12 +1707,19 @@
         t.classList.remove('drop-ok', 'drop-bad');
       });
       drag.tool = null;
-      if (!recipe) return;
-      const st = recipe.steps[step];
-      if (!st) return;
       const under = document.elementFromPoint(event.clientX, event.clientY);
       const tool = under && under.closest ? under.closest('.cook-tool') : null;
       if (!tool) return;
+      // 牛奶 / 酸奶可以直接拖进杯子
+      if (drag.kind === 'item' && (drag.id === 'milk' || drag.id === 'yogurt') &&
+          tool.dataset.tool === 'cup') {
+        tool.classList.add('drop-ok');
+        drag.tool = tool;
+        return;
+      }
+      if (!recipe) return;
+      const st = recipe.steps[step];
+      if (!st) return;
       if (tool.dataset.tool === st.dst) {
         tool.classList.add('drop-ok');
         drag.tool = tool;
@@ -1633,7 +1738,13 @@
       const info = drag;
       const target = info.tool;
       endDrag();
-      if (!target || !recipe) return;
+      if (!target) return;
+      if (info.kind === 'item' && (info.id === 'milk' || info.id === 'yogurt') &&
+          target.dataset.tool === 'cup') {
+        drinkFromCup(info.id);
+        return;
+      }
+      if (!recipe) return;
       const st = recipe.steps[step];
       if (!st) return;
       const match = info.kind === 'item'
@@ -1649,11 +1760,11 @@
 
     /* 拖拽：按住食材或餐具，拖到目标用具上松手 */
     function beginDrag(event, kind, id, sourceEl) {
-      if (!recipe) { toast('先在桌面上选一道菜谱'); return; }
       if (busy || drag) return;
       if (event.button != null && event.button !== 0) return;
-      const st = recipe.steps[step];
-      if (!st) return;
+      const cupDrink = kind === 'item' && (id === 'milk' || id === 'yogurt');
+      const st = recipe ? recipe.steps[step] : null;
+      if (!cupDrink && !st) { toast('先在桌面上选一道菜谱'); return; }
       event.preventDefault();
 
       const icon = kind === 'item' ? meta(id).emoji : TOOLS[id].emoji;
@@ -1667,13 +1778,20 @@
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerCancel);
 
+      if (cupDrink) {
+        if (toolEls.cup) toolEls.cup.classList.add('drop-target');
+        return;
+      }
       const isSource = kind === 'item' ? st.src.item === id : st.src.tool === id;
       if (isSource && toolEls[st.dst]) toolEls[st.dst].classList.add('drop-target');
     }
-
     RECIPES.forEach(function (r) {
       const counts = getCounts();
-      const can = r.needs.every(function (id) { return (counts[id] || 0) >= 1; });
+      const needCount = {};
+      r.needs.forEach(function (id) { needCount[id] = (needCount[id] || 0) + 1; });
+      const can = Object.keys(needCount).every(function (id) {
+        return (counts[id] || 0) >= needCount[id];
+      });
       const card = el('button', 'menu-item' + (can ? '' : ' locked'));
       card.type = 'button';
       card.disabled = !can;
@@ -1686,10 +1804,10 @@
       card.appendChild(nm);
 
       const need = el('span', 'mi-need');
-      need.textContent = r.needs.map(function (id) {
+      need.textContent = Object.keys(needCount).map(function (id) {
         const m = meta(id);
         const have = counts[id] || 0;
-        return m.name + ' ' + Math.min(have, 1) + '/1';
+        return m.name + ' ' + Math.min(have, needCount[id]) + '/' + needCount[id];
       }).join(' · ');
       card.appendChild(need);
 
