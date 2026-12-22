@@ -1421,8 +1421,8 @@
       const b = el('button', 'cook-tool');
       b.type = 'button';
       b.dataset.tool = id;
-      b.style.left = t.x + '%';
-      b.style.top = t.y + '%';
+      b.style.setProperty('--tool-x-base', t.x + '%');
+      b.style.setProperty('--tool-y-base', t.y + '%');
       b.style.setProperty('--tool-scale', t.scale);
       const art = el('span', 'tool-art');
       if (id === 'board') {

@@ -3882,6 +3882,8 @@ html.intro-boot .intro-veil {
 /* 台面上的用具 */
 .cook-tool {
   position: absolute;
+  left: var(--tool-x, var(--tool-x-base, 50%));
+  top: var(--tool-y, var(--tool-y-base, 62%));
   transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
@@ -3913,6 +3915,7 @@ html.intro-boot .intro-veil {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transform: scale(var(--tool-k, 1));
 }
 .tool-art::after {
   content: '';
@@ -4170,7 +4173,10 @@ html.intro-boot .intro-veil {
   to { transform: scale(1); opacity: 1; }
 }
 .cook-tool[data-tool="board"] .tool-hold { bottom: 30%; }
-.cook-tool.stir .tool-art { animation: stirShake .18s linear infinite; }
+.cook-tool.stir .tool-ico,
+.cook-tool.stir .tool-board,
+.cook-tool.stir .tool-pot,
+.cook-tool.stir .tool-cup { animation: stirShake .18s linear infinite; }
 @keyframes stirShake {
   0% { transform: rotate(-9deg); }
   50% { transform: rotate(9deg); }
@@ -4308,3 +4314,101 @@ html.intro-boot .intro-veil {
   pointer-events: none;
   filter: drop-shadow(0 6px 10px rgba(40, 24, 10, .4));
 }
+
+/* ============ 平板 / 手机适配 ============ */
+@media (max-width: 1024px) {
+  .cook-desk { --tool-k: .88; }
+}
+
+@media (max-width: 900px) {
+  .modal {
+    width: min(560px, calc(100vw - 24px));
+    max-height: calc(100dvh - 32px);
+    padding: 18px 16px 14px;
+    border-radius: 16px;
+  }
+  .modal-backdrop { padding: 12px; }
+  .activity-body { max-height: 48vh; }
+  .cook-desk { --tool-k: .8; }
+  .cook-head { padding: 10px 44px 6px; }
+  .cook-inventory { padding: 8px 10px; gap: 8px; }
+  .inv-chip { width: 58px; padding: 5px 3px; }
+  .chip-emoji { font-size: 18px; }
+}
+
+@media (max-width: 640px) {
+  .location-card, .hud-topleft { max-width: calc(100% - 20px); }
+  .top-actions {
+    top: 132px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  .top-actions .ghost-btn { font-size: 10px; padding: 5px 8px; }
+
+  .modal {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 20px);
+    padding: 15px 13px 12px;
+  }
+  .modal-head h2 { font-size: 16px; }
+  .modal-sub { font-size: 11px; }
+  .modal-actions { gap: 8px; }
+  .primary-btn, .modal-actions .ghost-btn { padding: 9px 12px; font-size: 12px; }
+
+  .wordbook-views { gap: 6px; }
+  .wb-view { font-size: 11px; padding: 7px 8px; }
+  .wordbook-modes { flex-wrap: wrap; gap: 5px; }
+  .wb-mode { flex: 1 1 30%; font-size: 10px; padding: 6px 4px; }
+
+  .fridge-stage { width: 100%; padding: 6px 2px 0; }
+  .fridge-item { padding: 2px 3px; }
+  .fridge-emoji { font-size: 20px; }
+  .fridge-name { font-size: 9.5px; }
+  .fridge-count { font-size: 9px; }
+  .fridge-drink { font-size: 9px; padding: 2px 5px; }
+
+  /* 做饭：用具缩小并改成两行摆开，避免挤在一起 */
+  .cook-head { padding: 8px 34px 5px; }
+  .cook-instruction { font-size: 12px; padding: 6px 12px; }
+  .cook-hint { font-size: 10px; }
+  .cook-desk { --tool-k: .62; }
+  .cook-tool[data-tool="board"] { --tool-x: 18%; --tool-y: 56%; }
+  .cook-tool[data-tool="knife"] { --tool-x: 40%; --tool-y: 55%; }
+  .cook-tool[data-tool="bowl"] { --tool-x: 62%; --tool-y: 54%; }
+  .cook-tool[data-tool="chopsticks"] { --tool-x: 82%; --tool-y: 58%; }
+  .cook-tool[data-tool="cup"] { --tool-x: 20%; --tool-y: 84%; }
+  .cook-tool[data-tool="pot"] { --tool-x: 50%; --tool-y: 84%; }
+  .cook-tool[data-tool="plate"] { --tool-x: 80%; --tool-y: 84%; }
+  .cook-menu { padding: 12px 10px 13px; gap: 8px; }
+  .cook-menu-list { flex-wrap: nowrap; width: 100%; gap: 6px; }
+  .menu-title { font-size: 13px; }
+  .menu-item { flex: 1 1 0; min-width: 0; max-width: none; padding: 8px 4px; }
+  .menu-item .mi-emoji { font-size: 22px; }
+  .menu-item .mi-name { font-size: 11.5px; }
+  .menu-item .mi-need { font-size: 8.5px; line-height: 1.35; }
+  .cook-inventory { padding: 7px 8px; gap: 6px; }
+  .inv-tag { display: none; }
+  .inv-list { gap: 6px; }
+  .inv-chip { width: 52px; }
+  .chip-name { font-size: 9.5px; }
+  .chip-count { font-size: 9px; }
+  .cook-drag { font-size: 30px; }
+}
+
+@media (max-width: 420px) {
+  .cook-desk { --tool-k: .55; }
+  .cook-tool[data-tool="chopsticks"] { --tool-x: 80%; }
+  .cook-tool[data-tool="plate"] { --tool-x: 78%; }
+  .inv-chip { width: 48px; }
+}
+
+/* 手机横屏等矮视口：压缩顶部提示与物品栏 */
+@media (max-height: 460px) {
+  .cook-head { padding: 4px 30px 3px; }
+  .cook-hint { display: none; }
+  .cook-inventory { padding: 5px 8px; }
+  .inv-chip { padding: 3px 2px; }
+  .chip-emoji { font-size: 16px; }
+}
+
